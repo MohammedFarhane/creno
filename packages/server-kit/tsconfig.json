@@ -1,0 +1,11 @@
+{
+  // Configuration TypeScript du paquet server-kit, tests compris (vérification et éditeur).
+  // Code exécuté par Node.js uniquement : types de Node.js chargés.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "types": ["node"]
+  },
+  "include": ["src"]
+}

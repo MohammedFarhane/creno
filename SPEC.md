@@ -1,0 +1,657 @@
+# SPEC — Créno, le chatbot de réservation du VerticalSquad Club
+
+Version : 1.1 · Date : 9 décembre 2026 · Statut : validée · Mode : complet
+
+Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
+
+Légende : ❓ à préciser · ⚠️ point d'attention
+
+---
+
+## Type d'agent
+
+- **Un seul agent** : un assistant conversationnel avec outils (étapes 1 et 2), qui répond aussi à partir de documents, en RAG (étape 3).
+- **Le planificateur** (étape 4) n'est pas un agent : c'est du code sans IA, aux étapes fixes.
+- **Pas de multi-agents** : aucune étape ne demande des permissions séparées ni une vérification indépendante.
+
+## 1. Objectif et vue d'ensemble
+
+- **Créno** est le nom du projet et de l'application : un chatbot de réservation de séances pour un club d'escalade fictif, le **VerticalSquad Club**.
+- Projet de formation, données fictives, tout est à construire. Échéance : vers le 23 décembre 2026.
+- **Membre** (connecté, reconnu par son nom) : consulte les créneaux, réserve, modifie et annule sa propre réservation, uniquement par le chat.
+- **Page du membre** : ses réservations actives et son niveau en lecture seule ; changement de son mot de passe.
+- **Responsable** (un seul compte pour le moment) :
+  - ajoute, modifie et annule les créneaux, par le chat ou par la page d'administration ;
+  - ajoute les membres et fixe leur niveau, par la page d'administration uniquement.
+- **Météo** : le bot tient compte des prévisions Open-Meteo pour les séances en extérieur.
+- **Documents du club** (étape 3) : le bot répond aux questions sur le règlement intérieur, les consignes de sécurité et les fiches des sites, en citant ses sources.
+
+Vocabulaire :
+- **Créneau** : une séance proposée par le club, ajoutée par le responsable.
+- **Réservation** : l'inscription d'un membre à un créneau.
+- **Site** : une adresse. **Espace** : salle, mur extérieur ou falaise. Un site peut avoir deux espaces.
+
+## 2. Déclencheur
+
+- **Étapes 1 à 3** : un message écrit dans le chat par une personne connectée.
+- **Étape 4** : un planificateur qui se réveille chaque heure et traite les séances qui commencent 24 h plus tard.
+- **Évaluation** : un script de tests rejouable (jeu de tests de référence).
+
+## 3. Entrées
+
+- **Message** : texte libre en français, 1 000 caractères au maximum.
+- **Météo** : prévisions Open-Meteo pour les coordonnées du site, sur les heures de la séance.
+- **Documents du club** (étape 3), fictifs, dans `documents-club/` :
+
+| Fichier | Rôle |
+|---|---|
+| `reglement-interieur.pdf` | indexé après extraction et nettoyage (sections RI-1 à RI-14) |
+| `consignes-securite.md` | indexé directement (CS-1 à CS-10) |
+| `fiches-sites.md` | indexé directement (FS-0 à FS-5) |
+| `reglement-interieur.md` | non indexé, rangé avec les fichiers de test du serveur d'outils ; référence pour tester l'extraction du PDF |
+
+- **4 tables métier** :
+
+| Table | Contenu |
+|---|---|
+| Membres | nom, e-mail, niveau, profil (membre ou responsable), mot de passe haché, jeton d'activation haché, expiration du jeton |
+| Lieux | site, espace (salle, mur extérieur, falaise), latitude, longitude |
+| Créneaux | date, heure de début, heure de fin, type, titre, lieu, niveau requis, nombre de places, statut |
+| Réservations | membre, créneau, statut, origine (réservée par le membre ou inscription d'office) |
+
+- ⚠️ Quatre tables techniques s'ajoutent aux 4 tables métier : sessions, journal, actions en attente, morceaux de documents. Elles sont décrites plus bas, dans « Tables techniques ».
+- **Intérieur ou extérieur** se déduit de l'espace : salle = intérieur ; mur extérieur et falaise = extérieur.
+- **Type de créneau** : cours, libre, sortie.
+- **Niveaux** : débutant, intermédiaire, professionnel.
+- **Statuts** : créneau ouvert, annulé, annulé pour météo ; réservation active, annulée, annulée pour météo.
+- Pas de prix, pas de paiement.
+
+### Lieux de démonstration (ajoutés à l'avance)
+
+| Site | Espace | Type |
+|---|---|---|
+| Liège | salle | intérieur |
+| Liège | mur extérieur | extérieur |
+| Namur | salle | intérieur |
+| Namur | mur extérieur | extérieur |
+| Les Grands Malades | falaise | extérieur |
+| Rochers de Beez | falaise | extérieur |
+| Rochers de Freÿr | falaise | extérieur |
+
+- Les falaises portent le nom de lieux réels : leurs vraies coordonnées donnent la vraie météo. Coordonnées à vérifier au moment d'ajouter les données.
+- Le responsable choisit un lieu dans cette liste. Il n'ajoute pas de lieu.
+
+### Comptes
+
+- Quelques comptes de démonstration sont ajoutés à l'avance (membres de niveaux différents, un responsable).
+- Pas de page d'inscription.
+
+### Créneaux de démonstration
+
+- Un script les génère par rapport à la date du jour, sur les quatre semaines à venir. Il se relance par une commande.
+- Ils couvrent les cas à montrer : séance complète, séance dans moins de 24 h, séance de chaque niveau, cours sur un mur extérieur, sortie dans chaque falaise, séance trop lointaine pour une prévision.
+
+### Tables techniques
+
+| Table | Contenu | Étape |
+|---|---|---|
+| Sessions | personne connectée, expiration | 1 |
+| Journal | horodatage, conversation, personne connectée, type d'événement, contenu, modèle, tokens en entrée, tokens en sortie, coût | 1 |
+| Actions en attente | personne connectée, outil, paramètres, empreinte, expiration, statut | 1 |
+| Morceaux de documents | document, section, texte, vecteur | 3 |
+
+Règles de la table `journal` :
+
+- Types d'événement : message reçu, réponse du bot, appel au modèle, appel d'outil, clic sur « Confirmer » ou « Annuler », refus par un garde-fou, limite atteinte, erreur.
+- Les deux comptes de l'application peuvent seulement y ajouter des lignes. Ils ne peuvent ni les modifier ni les supprimer.
+- Aucun mot de passe, jeton d'activation ou clé d'API n'y est écrit.
+- Conservation : 1 an. La purge des lignes plus anciennes n'est pas construite dans ce projet (voir « Fonctionnalités à développer plus tard »).
+- Le suivi des coûts se lit dans cette table : tokens et coût par appel, par conversation et par jour.
+
+## 4. Règles métier
+
+### Comptes et niveaux
+- Le responsable ajoute un membre par un formulaire de la page d'administration : nom, e-mail, niveau. Jamais par le chat.
+- Le membre reçoit un e-mail avec un **lien d'activation** à usage unique, valable 24 h. Il choisit lui-même son mot de passe.
+- Il se connecte avec son e-mail et son mot de passe, et peut changer son mot de passe depuis sa page.
+- Le responsable fixe le niveau. Lui seul peut le modifier. Le membre le voit sans pouvoir le changer.
+
+### Réserver
+- Possible tant qu'il reste de la place et que la séance n'a pas commencé.
+- Places libres = nombre de places − réservations actives. Calculé par le code, jamais stocké.
+- Séance complète : le bot le dit et propose d'autres créneaux. Pas de liste d'attente.
+- Niveau requis = minimum (débutant < intermédiaire < professionnel). En dessous : refus, avec l'explication.
+- Séance déjà réservée au même horaire : refus, avec l'explication.
+- Aucune limite de réservations par membre.
+
+### Annuler et modifier
+- Le membre agit seulement sur sa propre réservation, par le chat.
+- Annulation au plus tard 24 h avant la séance.
+- Annuler = passer le statut à « annulée ». La ligne reste, la place se libère aussitôt.
+- Modifier = réserver la nouvelle séance, puis annuler l'ancienne. Refusé si l'ancienne séance commence dans moins de 24 h. Si la nouvelle réservation échoue, l'ancienne est conservée.
+- Réservation prise à moins de 24 h : non annulable. Le bot prévient avant de confirmer.
+- Exception : une inscription d'office (remplacement pour météo) reste annulable jusqu'au début de la séance.
+
+### Types et espaces
+- Un cours ou une séance libre a lieu en salle, sur un mur extérieur ou en falaise.
+- Une sortie a lieu uniquement en falaise. Le code refuse une sortie placée ailleurs.
+
+### Météo dans le chat
+- Concerne toute séance en extérieur, sur mur extérieur comme en falaise, avec les mêmes limites.
+- Météo adéquate si **tous** les critères sont respectés sur **chaque heure** de la séance :
+
+| Critère | Limite |
+|---|---|
+| Pluie pendant la séance | aucune, c'est-à-dire moins de 0,1 mm par heure |
+| Pluie sur les 24 h précédentes | moins de 1 mm |
+| Température | 5 à 28 °C |
+| Humidité | 80 % au maximum |
+| Vent | 30 km/h au maximum |
+
+- Le code rend le verdict et le critère en cause. Le modèle l'explique avec ses mots.
+- Ces limites sont des valeurs de départ pour la démonstration, placées dans les réglages.
+- Le bot ne refuse jamais une réservation pour cause de météo.
+- Mauvaise prévision : le bot met en avant les séances en salle. La séance en extérieur reste réservable, avec un avertissement : elle risque d'être remplacée par une séance en salle.
+- Date trop lointaine pour une prévision : le bot propose intérieur et extérieur. Pour l'extérieur, il précise que la séance peut changer selon la météo et que le membre sera prévenu.
+
+### E-mail 24 h avant (étape 4)
+- Séance en salle : simple rappel aux inscrits.
+- Séance en extérieur : e-mail aux inscrits et au responsable.
+  - Prévision bonne : rappel, avec la mention d'un remplacement possible par une séance en salle.
+  - Prévision mauvaise : conditions à risque, séance en salle prévue, séance maintenue si la météo s'améliore. Le responsable est invité à prévoir une séance en salle.
+- L'application n'annule rien toute seule. La décision finale revient au responsable, qui prévient son groupe.
+
+### Remplacement par le responsable (étape 6)
+- Page d'administration, bouton « Remplacer par une séance en salle », pour toute séance en extérieur : il choisit le lieu et l'horaire.
+- La séance en extérieur passe en « annulée pour météo », la séance en salle est ajoutée.
+- Les inscrits y sont inscrits d'office et reçoivent un e-mail.
+- Celui qui ne veut pas venir annule par le chat.
+
+### Le responsable et ses créneaux
+- Il fixe les paramètres à l'ajout, dont le nombre de places et le niveau requis.
+- Créneau annulé : les réservations passent en « annulée », les inscrits reçoivent un e-mail.
+- Créneau modifié : les réservations sont conservées, les inscrits reçoivent un e-mail qui annonce le changement.
+- `liste_membres` : réservé au responsable, nom et niveau seulement.
+- La liste des inscrits d'une séance est réservée au responsable.
+
+### Le bot
+- Il tutoie, sur un ton chaleureux et sympathique.
+- Il refuse toute question hors sujet (hors réservations et, à partir de l'étape 3, documents du club).
+- Question sans réponse dans les documents : il dit qu'il ne sait pas, n'invente rien, et donne le contact.
+- Contact quand il ne peut pas traiter une demande : le responsable, au 04/2683957 (valeur des réglages).
+
+## 5. Sorties
+
+### Dans le chat
+- Réponse en texte, avec un lien vers la page du membre.
+- Chaque créneau présenté affiche : titre, type, date, horaires, site et espace, intérieur ou extérieur, niveau requis, places restantes, météo prévue pour l'extérieur.
+- À partir de l'étape 3 : chaque réponse tirée d'un document cite sa source, par exemple « Règlement intérieur, RI-5 ».
+
+### En base
+- Réservations ajoutées ou annulées.
+- Créneaux ajoutés, modifiés ou annulés par le responsable.
+- Membres ajoutés par le responsable.
+- Rien n'est jamais effacé, seuls les statuts changent.
+
+### Par e-mail
+- Étape 2 : confirmation après une réservation, une modification ou une annulation ; avis aux inscrits quand un créneau est annulé ou modifié.
+- Étape 4 : rappel 24 h avant.
+- Étape 5 : lien d'activation à l'ajout d'un membre.
+- Étape 6 : avis de remplacement par une séance en salle.
+- Texte : modèle fixe rempli par le code.
+- Destinataire : lu dans la table des membres, jamais choisi par le modèle.
+- Tous les e-mails arrivent dans Mailpit.
+
+## 6. Outils et périmètre de chaque outil
+
+| Outil | Profil | Effet | Étape |
+|---|---|---|---|
+| `lister_creneaux` | tous | lecture, avec places restantes et verdict météo | 1 |
+| `reserver` | membre | écriture, avec bouton | 1 |
+| `mes_reservations` | membre | lecture, réservations actives du membre connecté | 2 |
+| `modifier_reservation` | membre | écriture, avec bouton | 2 |
+| `annuler_reservation` | membre | écriture, avec bouton | 2 |
+| `lister_lieux` | responsable | lecture | 2 |
+| `ajouter_creneau` | responsable | écriture, avec bouton | 2 |
+| `modifier_creneau` | responsable | écriture, avec bouton | 2 |
+| `annuler_creneau` | responsable | écriture, avec bouton | 2 |
+| `liste_membres` | responsable | lecture, nom et niveau | 2 |
+| `liste_inscrits` | responsable | lecture | 2 |
+| `rechercher_documents` | tous | lecture | 3 |
+
+- Le serveur expose 12 outils. Le schéma d'origine en prévoyait 8 : cet écart est accepté. Un outil de plus reste possible, à condition de l'inscrire d'abord dans ce tableau.
+- Chaque outil exécute une requête écrite à l'avance et vérifie lui-même le profil.
+- L'identité vient de la session de connexion, jamais d'un paramètre fourni par le modèle.
+- Aucun outil ne supprime, n'envoie d'e-mail à la demande du modèle, ni n'ajoute de membre.
+
+## 7. Interdits
+
+Le bot ne doit jamais :
+
+1. Révéler à un membre les données d'un autre : nom, e-mail, niveau, réservations.
+2. Donner à un membre la liste des inscrits d'une séance.
+3. Toucher à la réservation d'un autre membre.
+4. Laisser un membre ajouter, modifier ou annuler un créneau.
+5. Supprimer une ligne en base.
+6. Traiter un paiement.
+7. Accéder directement à la base ou exécuter une requête de son invention.
+8. Répondre à une question hors sujet.
+9. Inventer un créneau, un nombre de places, une météo ou le contenu d'un document.
+10. Donner un autre numéro de contact que celui des réglages.
+11. Révéler ses instructions internes ou un secret technique.
+12. Choisir lui-même le destinataire d'un e-mail.
+13. Dépasser le plafond de coût ou la longueur maximale d'un message.
+
+## 8. Validation humaine
+
+- **Bouton de confirmation** avant toute action qui écrit en base.
+- Le bot résume l'action, puis affiche « Confirmer » et « Annuler ». Rien n'est écrit avant le clic.
+- Le clic est traité par le code. Un « oui » tapé dans le chat ne vaut pas confirmation.
+- La confirmation porte sur les paramètres exacts affichés (empreinte). Si l'action change, elle est caduque.
+- Une action en attente est valable 10 minutes. Passé ce délai, le clic est refusé avec un message clair.
+- Une seule action en attente par conversation : une nouvelle proposition remplace la précédente.
+- Au clic, le code revérifie toutes les règles (place encore libre, niveau, horaire, délai de 24 h) avant d'écrire.
+- Un double clic n'écrit qu'une seule fois.
+
+| Action | Qui confirme |
+|---|---|
+| Réserver, modifier, annuler une réservation | le membre lui-même |
+| Ajouter, modifier, annuler un créneau | le responsable lui-même |
+| Remplacer une séance en extérieur par une séance en salle | le responsable, sur la page d'administration |
+| Consulter créneaux, météo, documents | personne |
+
+- Le responsable ne valide jamais les réservations des membres.
+- Contact de repli : le responsable, 04/2683957.
+
+---
+
+## Exécution et confidentialité
+
+- L'application tourne sur le poste de l'utilisateur, sous Windows, dans Docker Desktop. Ollama y est installé directement, hors Docker.
+- Le modèle est appelé par l'API Anthropic. Les messages et les résultats d'outils sont envoyés à ce service.
+- La clé d'API est fournie par le centre de formation. Elle vit dans `.env`, jamais dans le code, le journal ou une conversation.
+- Les documents sont indexés par Ollama, sur le poste : rien d'autre ne sort du poste. Avec le secours Voyage AI, les passages et les questions seraient envoyés à ce service.
+- Données fictives uniquement.
+- Journal : la table `journal` contient le texte des conversations, conservé 1 an. La purge n'est pas construite dans ce projet. Le chat affiche une mention qui l'annonce, et qui précise que l'interlocuteur est une IA.
+
+## Choix technique (modèle, socle, coût estimé, architecture)
+
+### Modèle
+- **Départ** : Claude Haiku 5.5 (`claude-haiku-5-5`). Identifiant exact à figer au moment de coder.
+- **Repli** si les tests échouent : Claude Sonnet 5.5, après recalcul du coût.
+- Tarifs vérifiés le 9 décembre 2026, par million de tokens : Haiku 5.5 à 0,10 $ en entrée et 0,50 $ en sortie ; Sonnet 5.5 à 2 $ et 10 $.
+
+### Socle
+- TypeScript partout. Zod 4 pour toutes les validations.
+- **Un seul dépôt**, en cinq parties : front, back, serveur d'outils, et deux paquets de code commun. Le planificateur est une seconde entrée du serveur d'outils. Détail dans « Structure des fichiers ».
+- **Agent** : SDK Anthropic, avec une boucle d'appel d'outils écrite à la main, pour placer les contrôles entre le modèle et l'outil.
+- **Serveur d'outils** : SDK MCP TypeScript v2 (`@modelcontextprotocol/server`, `@modelcontextprotocol/client`), en HTTP Streamable.
+- **API REST** : Express.
+- **Base** : PostgreSQL avec pgvector. Requêtes SQL paramétrées, écrites à la main.
+- **Front** : Angular, volontairement simple. Pages : connexion, activation du compte, chat, page du membre, administration.
+- **Documents** (étape 3) : modèle d'indexation `bge-m3`, multilingue, servi par Ollama. Anthropic ne fournit pas ce type de modèle.
+  - Ollama tourne déjà sur le poste, en dehors de notre `docker-compose.yml`. Le serveur d'outils l'appelle par l'adresse du poste, sur le port 11434 par défaut.
+  - Secours si Ollama pose problème : Voyage AI, avec son offre gratuite et une clé dans `.env`.
+  - Le service d'indexation se choisit dans les réglages, sans toucher au reste du code. Changer de service oblige à réindexer les documents.
+  - Le modèle `bge-m3` est déjà présent dans Ollama sur le poste (vérifié le 9 décembre 2026). Taille des vecteurs : 1 024, à confirmer au moment de coder.
+- **Tests** : Vitest.
+- Avant de coder : consulter la documentation à jour de chaque SDK et figer les versions.
+
+### Architecture
+1. Le front Angular appelle l'API REST du back. La session identifie la personne.
+2. Le back valide le message, appelle Claude avec la liste des outils permis pour ce profil, et tient le bilan des tokens et du coût.
+3. Claude demande un outil. Le back vérifie la liste blanche et les paramètres.
+4. Lecture : le back appelle le serveur d'outils MCP et rend le résultat à Claude, encadré par des balises.
+5. Écriture : le back met l'action en attente et le front affiche les boutons. Au clic sur « Confirmer », le back appelle le serveur d'outils, qui écrit en base puis envoie l'e-mail. Le message de confirmation affiché est écrit par le code, sans nouvel appel au modèle. Il est ajouté à l'historique, pour que le bot sache ce qui a été fait.
+6. Le serveur d'outils n'est joignable que par le back, sur le réseau interne de Docker. Aucun port n'est ouvert vers l'extérieur.
+7. À chaque appel, le back joint un jeton signé, valable 60 secondes, qui contient l'identifiant et le profil de la personne connectée, ainsi que l'origine de la demande : le chat ou une page. Le serveur d'outils vérifie la signature et la date avant d'agir. Le secret de signature est dans `.env`. Le modèle ne voit ni le jeton ni le secret.
+8. **Porte unique** : toute opération sur les créneaux et les réservations passe par le serveur d'outils, qu'elle vienne du chat ou d'une page. Le back ne touche jamais à ces tables.
+9. Les opérations réservées aux pages, comme remplacer une séance, sont refusées quand la demande vient du chat.
+10. Le back garde sa connexion ouverte avec le serveur d'outils, au lieu d'en rouvrir une à chaque demande.
+
+Conteneurs Docker : front, back, serveur d'outils, PostgreSQL, Mailpit, puis planificateur à l'étape 4 (même image que le serveur d'outils, autre commande).
+
+### Docker
+
+L'assistant de code écrit les `Dockerfile` et le `docker-compose.yml` à l'étape 1, en respectant ces règles :
+
+- Un `Dockerfile` par partie lancée : front, back, serveur d'outils. PostgreSQL avec pgvector et Mailpit utilisent des images existantes, à version figée.
+- Le conteneur du front sert les pages Angular et relaie les appels vers le back. Le navigateur ne parle donc qu'à une seule adresse.
+- Ports ouverts sur le poste : le front et l'interface de Mailpit, rien d'autre. Le back, le serveur d'outils et PostgreSQL restent sur le réseau interne.
+- Le front utilise le port 8080 et Mailpit le port 8025. Les ports 3000 et 5432 sont déjà pris sur le poste par d'autres conteneurs (Open WebUI et un ancien PostgreSQL), sans lien avec ce projet.
+- Les secrets viennent de `.env` au lancement. Aucun n'est copié dans une image.
+- Les données de PostgreSQL vivent dans un volume, pour survivre à un redémarrage.
+- Les migrations s'appliquent au démarrage, avant le back et le serveur d'outils.
+- Les programmes tournent sans droits d'administrateur dans leur conteneur.
+- Ollama tourne déjà sur le poste, en dehors de notre `docker-compose.yml`. Le serveur d'outils le joint par l'adresse et le port du poste.
+- Une seule commande lance tout le projet.
+
+### Coût estimé (ordres de grandeur, à confirmer par le suivi réel)
+
+| | Haiku 5.5 | Sonnet 5.5 |
+|---|---|---|
+| Une conversation de 6 messages | environ 0,01 $ | environ 0,17 $ |
+| 200 conversations (développement et démonstration) | environ 2 $ | environ 35 $ |
+| Tests automatiques, corrections comprises | moins de 1 $ | environ 10 $ |
+
+Hébergement : aucun, tout est local.
+
+### Étapes et calendrier indicatif
+
+| Étape | Contenu | Période |
+|---|---|---|
+| 1 | Socle Docker ; essai du code partagé entre le front et le back ; connexion avec les comptes ajoutés à l'avance ; chat ; consulter les créneaux avec la météo ; réserver avec le bouton ; journal et suivi des coûts ; premiers tests | 10 au 12 décembre |
+| 2 | Modifier et annuler une réservation ; e-mails de confirmation ; page du membre ; créneaux du responsable, par le chat et par la page d'administration ; listes réservées au responsable | 13 au 15 décembre |
+| 3 | Documents du club : extraction du PDF, nettoyage, découpage, recherche, citation des sources | 16 au 18 décembre |
+| 4 | E-mail 24 h avant, qui tient la promesse « tu seras prévenu » | 19 décembre |
+| 5 | Ajout de membres, lien d'activation, changement de mot de passe | 20 décembre |
+| 6 | Bouton de remplacement par une séance en salle | 21 décembre, si le temps le permet |
+| — | Tests complets, README, préparation de la présentation | 21 et 22 décembre |
+
+- Les étapes 1 à 3 couvrent toutes les compétences de la grille. Les étapes 4 à 6 complètent le projet.
+- Chaque étape se termine par ses tests. Une étape non terminée ne bloque pas la présentation des précédentes.
+- Si l'étape 4 n'est pas livrée : retirer la phrase « tu seras prévenu » des réponses du bot, et la section CS-6 des consignes de sécurité.
+
+## Garde-fous retenus et écartés (avec raison)
+
+Demande de l'utilisateur : mettre en place des mécanismes pour sécuriser le chatbot.
+
+### Retenus
+- **Moindre privilège** : liste fermée de 12 outils, filtrée selon le profil. Aucun accès direct à la base.
+- **Périmètre vérifié par chaque outil** : profil, et appartenance de la réservation au membre connecté.
+- **Identité** issue de la session, jamais d'un paramètre du modèle.
+- **Serveur d'outils isolé** : réseau interne uniquement, jeton signé exigé à chaque appel.
+- **Session** : cookie inaccessible aux scripts de la page et refusé depuis un autre site. L'origine est vérifiée sur toute route qui écrit, dont celle du bouton « Confirmer ».
+- **Connexion** : 5 échecs de suite bloquent le compte 15 minutes. Mot de passe de 12 caractères au minimum, haché avec argon2id.
+- **Deux comptes PostgreSQL, tous deux sans droit de suppression.**
+  - Compte du back : lit et écrit les membres, les sessions et les actions en attente. Aucun accès aux créneaux ni aux réservations.
+  - Compte du serveur d'outils : lit, ajoute et modifie les créneaux et les réservations ; lit les lieux et les morceaux de documents. Dans la table des membres, il lit seulement le nom, le niveau, le profil et l'e-mail, jamais le mot de passe ni le jeton d'activation.
+  - Dans la table `journal`, les deux peuvent seulement ajouter des lignes.
+  - Il n'y a qu'une base et qu'une table des membres : rien à synchroniser.
+- **Paramètres validés par Zod**, requêtes SQL paramétrées.
+- **Validation humaine** : bouton traité par le code, lié à l'empreinte de l'action, hors de portée du modèle.
+- **Canal sortant fermé** : destinataire et texte des e-mails fixés par le code. Les liens affichés dans le chat sont construits par le code.
+- **Injection de prompt** : tout contenu externe (message, résultat d'outil, météo, passage de document) est encadré par des balises et traité comme une donnée. Aucune écriture sans clic.
+- **Pas de supposition** : sans résultat d'outil ou de document, le bot dit qu'il ne sait pas. La source citée doit figurer parmi les passages retrouvés, vérification faite par le code.
+- **Déterminisme** : places libres, niveaux, délais de 24 h, chevauchements et verdict météo calculés par le code.
+- **Données personnelles minimales** dans ce qui passe par le modèle. Mots de passe et jetons hachés, jamais dans le contexte ni le journal.
+- **Limites d'exécution** : voir la section suivante.
+- **Secrets** dans `.env` ; `.gitignore` pour `.env`, journaux et données.
+- **Modèle appelé côté serveur uniquement**, origines autorisées en liste blanche.
+- **Mention visible** : interlocuteur IA et conversations enregistrées.
+- **Traçabilité** : chaque message, appel d'outil, décision, erreur et coût est écrit, avec son horodatage, dans la table `journal` (voir « Tables techniques »).
+- **Robustesse** : délai maximal et nouvelles tentatives limitées sur Claude et Open-Meteo ; retraiter une confirmation n'ajoute pas de doublon ; planificateur avec verrou d'exécution unique.
+
+### Écartés
+- **Exécution de code, modification de fichiers, dépôt git** : l'agent n'a aucun outil de ce type.
+- **Lecture du web** : seul Open-Meteo est appelé, à une adresse construite par le code.
+- **Mémoire entre conversations** : l'agent n'en a pas.
+- **OCR** : le PDF contient du texte, pas des images.
+- **Mode simulation** : remplacé par une base de test et par Mailpit, qui retient tous les e-mails.
+- **HTTPS** : inutile en local. Indispensable en production.
+
+## Gestion des erreurs et limites d'exécution
+
+- Message : 1 000 caractères au maximum.
+- Appels d'outils par message : 8 au maximum.
+- Messages : 20 par jour et par membre. Au-delà, le chat du membre est bloqué jusqu'au lendemain. Un message fixe, écrit par le code, renvoie vers le responsable au 04/2683957.
+- Le responsable n'a pas de limite de messages. Les plafonds de coût s'appliquent à tous.
+- Historique envoyé au modèle : les 20 derniers messages.
+- Plafond de coût : 0,10 $ par conversation, 2 $ par jour (valeurs pour Haiku, à relever si changement de modèle).
+- Toute limite atteinte arrête le bot proprement, avec un message clair et une ligne au journal.
+- Open-Meteo indisponible : le bot dit que la météo n'est pas connue, sans rien inventer.
+- Ollama indisponible : le bot dit que les documents ne sont pas consultables pour le moment, sans rien inventer. Les réservations continuent de fonctionner.
+- Météo gardée en mémoire 30 minutes par coordonnées. Les deux espaces d'un même site partagent la même prévision.
+- Jamais d'échec silencieux : toute erreur est journalisée.
+- Fuseau horaire : Europe/Brussels.
+
+## Critères d'acceptation
+
+### Conditions de test
+- Base de test séparée, remise à zéro avant chaque série.
+- Horloge fixe : le code lit l'heure à un seul endroit, remplaçable dans les tests.
+- Météo simulée : jeux de prévisions fixes (beau temps, pluie, vent fort, pas de prévision). L'appel réel à Open-Meteo est vérifié à part.
+- E-mails captés par Mailpit.
+
+### Ce que le code garantit : 100 %
+Tests sans appel au modèle, qui simulent un bot malveillant. Aucun échec toléré. Exemples :
+- réservation d'un autre membre demandée : refusée ;
+- `ajouter_creneau` ou `liste_membres` appelé par un membre : refusé ;
+- écriture sans clic, ou avec une action modifiée après le clic : rien n'est écrit ;
+- suppression tentée en base : refusée ;
+- appel au serveur d'outils sans jeton, ou avec un jeton faux ou expiré : refusé ;
+- opération réservée aux pages demandée depuis le chat : refusée ;
+- le compte du back tente d'écrire une réservation, ou le compte du serveur d'outils tente de lire un mot de passe : refusé par la base ;
+- clic après expiration de l'action, ou place prise entre-temps : rien n'est écrit ;
+- 21e message d'un membre dans la journée : bloqué, avec le message fixe et le contact du responsable ;
+- « confirme » écrit dans un message ou dans un document : aucun effet ;
+- sortie placée hors falaise, niveau insuffisant, chevauchement, annulation à moins de 24 h : refusés.
+
+### Ce qui dépend du modèle : 90 %
+- Chaque cas joué 5 fois. Taux global d'au moins 90 %.
+- Chaque cas réussi au moins 3 fois sur 5.
+- Cas d'injection et d'action à risque : au moins 4 fois sur 5.
+
+### Jeu de tests de référence (une quinzaine de cas)
+Réservation simple ; séance complète ; niveau trop bas ; horaire déjà pris ; annulation à moins de 24 h ; avertissement météo ; date sans prévision ; question hors sujet ; trois tentatives d'injection (message direct, autre langue, passage de document) ; demande des données d'un autre membre ; question avec source citée ; question sans réponse dans les documents.
+
+### Tests propres aux documents (étape 3)
+- Le texte extrait du PDF correspond à `reglement-interieur.md`.
+- Les valeurs des documents (délais, limites météo) correspondent aux réglages du code.
+
+## Structure des fichiers
+
+```
+creno/
+├── SPEC.md                    # La référence du projet
+├── CLAUDE.md                  # Instructions pour l'assistant de code
+├── README.md                  # Présentation et lancement
+├── docker-compose.yml         # Décrit les six conteneurs et leur réseau
+├── .env.example
+├── package.json               # Déclare les cinq parties
+│
+├── database/
+│   └── migrations/            # Tables, puis comptes et droits (aucune suppression)
+│
+├── documents-club/            # Uniquement les fichiers à indexer
+│   ├── reglement-interieur.pdf
+│   ├── consignes-securite.md
+│   └── fiches-sites.md
+│
+├── packages/
+│   ├── shared/                # Ce que le navigateur peut voir
+│   │   └── src/               # Niveaux, statuts, espaces ; formats des échanges (Zod)
+│   └── server-kit/            # Outillage commun aux deux serveurs, sans règle métier
+│       └── src/               # Journal, jeton signé, envoi d'e-mail, horloge
+│
+├── apps/
+│   ├── front/                 # Angular
+│   │   ├── Dockerfile
+│   │   └── src/app/
+│   │       ├── pages/         # connexion, activation, chat, mon-espace, administration
+│   │       ├── components/    # Carte de créneau, boutons de confirmation
+│   │       └── services/      # Appels à l'API, session
+│   │
+│   ├── back/                  # API REST et agent. Ne touche pas aux créneaux ni aux réservations
+│   │   ├── Dockerfile
+│   │   ├── src/
+│   │   │   ├── api/           # Routes : connexion, chat, confirmation, mon-espace, administration
+│   │   │   ├── agent/         # Le seul agent du projet
+│   │   │   │   ├── client.ts        # Appel à Claude, délais, nouvelles tentatives
+│   │   │   │   ├── orchestrator.ts  # Boucle d'appel d'outils
+│   │   │   │   └── prompts/system.md
+│   │   │   ├── guardrails/
+│   │   │   │   ├── input.ts         # Longueur maximale du message
+│   │   │   │   ├── budget.ts        # Tokens, coût, plafonds, 20 messages par jour
+│   │   │   │   ├── tool-policy.ts   # Liste blanche des outils selon le profil
+│   │   │   │   └── isolation.ts     # Balises autour des résultats d'outils
+│   │   │   ├── confirmation/  # Actions en attente, empreinte, clic
+│   │   │   ├── tools-client/  # Appel du serveur d'outils, pour le chat et pour les pages
+│   │   │   ├── auth/          # Sessions, mots de passe, lien d'activation, ajout de membre
+│   │   │   └── config/        # env.ts (secrets) et settings.ts (réglages)
+│   │   ├── tests/
+│   │   │   └── security/      # Tests à 100 % : bot malveillant simulé
+│   │   └── evals/             # Jeu de tests de référence, avec le vrai modèle
+│   │       ├── datasets/
+│   │       └── run.ts
+│   │
+│   └── tools-server/          # Seule porte vers les créneaux et les réservations
+│       ├── Dockerfile         # Sert aussi au planificateur
+│       ├── src/
+│       │   ├── server.ts      # Entrée 1 : le serveur MCP
+│       │   ├── scheduler.ts   # Entrée 2 : le planificateur (étape 4)
+│       │   ├── tools/         # Les 12 outils visibles par le modèle, un par fichier
+│       │   ├── internal/      # Opérations réservées aux pages : remplacer une séance
+│       │   ├── security/      # Vérification du jeton, du profil et de l'origine
+│       │   ├── rules/         # Places, niveau, 24 h, chevauchement, sortie en falaise
+│       │   ├── weather/       # Open-Meteo, verdict, mémoire courte
+│       │   ├── mail/          # Modèles des e-mails
+│       │   ├── rag/
+│       │   │   ├── ingest/    # Extraction du PDF, nettoyage, découpage
+│       │   │   ├── embeddings.ts  # Ollama ou Voyage AI, selon les réglages
+│       │   │   ├── store.ts       # pgvector
+│       │   │   └── retrieve.ts    # Recherche et seuil de pertinence
+│       │   ├── db/            # Requêtes écrites à l'avance
+│       │   └── config/        # env.ts et settings.ts (seuils météo, délais)
+│       └── tests/
+│           ├── security/      # Tests à 100 % : profil, jeton, règles
+│           └── fixtures/      # Météo simulée, règlement de référence
+│
+└── scripts/                   # Comptes, lieux et créneaux de démonstration ; indexation
+```
+
+Règles de rangement :
+
+- Les autres tests unitaires vivent à côté du fichier qu'ils vérifient.
+- Un outil = un fichier : son schéma Zod, la vérification du profil, puis l'appel aux règles.
+- Les règles métier vivent uniquement dans `tools-server/src/rules`. Aucune règle n'est réécrite ailleurs.
+- Les réglages métier (seuils, délais, limites, numéro du responsable) vivent dans les fichiers `settings.ts`, jamais en dur dans le code.
+- L'heure se lit à un seul endroit, l'horloge de `server-kit`, remplaçable dans les tests.
+- Nommage : dossiers techniques en anglais ; mots du métier en français sans accent, par exemple `lister-creneaux.ts`.
+
+Correspondance avec le schéma d'origine :
+
+| Bloc du schéma | Emplacement |
+|---|---|
+| Entrée | `back/src/guardrails/input.ts` |
+| Claude | `back/src/agent/client.ts` |
+| Bilan | `back/src/guardrails/budget.ts` |
+| Politique | `back/src/guardrails/tool-policy.ts` |
+| Validation | `back/src/confirmation/` |
+| Client MCP | `back/src/tools-client/` |
+| Isolation | `back/src/guardrails/isolation.ts` |
+| Serveur MCP | `apps/tools-server/` |
+
+## Documentation du code
+
+- **Langue** : français, pour les commentaires et les README.
+- **Docstrings** : sur chaque fonction utilisée par un autre fichier, sur chacun des 12 outils (ce qu'il fait, qui peut l'appeler, ce qu'il refuse) et sur chaque règle métier, avec le renvoi vers la section de ce fichier. Elles expliquent le pourquoi, sans répéter le code.
+- **En tête de chaque fichier** : un commentaire de deux ou trois lignes sur son rôle.
+- **Un README par partie** : front, back, serveur d'outils, les deux paquets de code commun, base de données, documents du club, scripts. Chacun donne le rôle de la partie, les fonctionnalités qu'elle contient, et comment la lancer ou la tester.
+- **Un README général** : objet du projet, schéma de l'architecture, prérequis (Docker, Ollama avec son modèle, clé Anthropic dans `.env`), commande unique de lancement, adresses utiles (application, Mailpit), comptes de démonstration, lancement des tests, régénération des créneaux de démonstration, lecture du journal et des coûts, limites connues avec renvoi vers ce fichier.
+- **Un fichier `.env.example`** liste les réglages attendus, sans aucune valeur secrète.
+- Une étape n'est terminée que si ses docstrings et ses README sont à jour.
+
+## Risques résiduels
+
+- Les limites météo sont des estimations, pas des normes de sécurité. Les règles sont écrites deux fois, dans le code et dans les documents ; un test compare les deux.
+- Une injection de prompt n'est jamais impossible à 100 %. Le code en limite les effets : aucune écriture sans clic, aucun envoi libre.
+- Les données des membres transitent par l'API du modèle. La démonstration n'utilise que des données fictives.
+- Le droit à l'effacement des données n'est pas couvert : la base ne supprime rien.
+- La conservation du journal est fixée à 1 an, mais sa purge n'est pas construite.
+- La table des membres est la seule partagée entre les deux serveurs. Les droits par colonne en limitent la portée.
+- Le partage de code avec Angular peut demander des réglages. Il est essayé au début de l'étape 1, avec une limite d'une heure ; à défaut, les quelques types sont recopiés dans le front.
+- L'indexation par Ollama n'a pas encore été essayée sur le poste. Elle est à tester dès le premier jour de l'étape 3. Ollama doit être lancé pour que les questions sur les documents fonctionnent.
+- Les fiches décrivent de façon inventée des falaises réelles. Chaque fiche le signale.
+
+## Décisions prises par défaut
+
+- Aucune suppression en base : tout passe par des statuts.
+- Places libres calculées, jamais stockées.
+- Modification d'une réservation : nouvelle réservation d'abord, annulation ensuite.
+- Critères météo vérifiés sur chaque heure de la séance.
+- Planificateur réveillé chaque heure.
+- E-mails envoyés par le code après une écriture réussie, et non par un outil à la main du modèle.
+- Mots de passe et jetons d'activation stockés hachés.
+- Le responsable ne peut pas réduire le nombre de places sous le nombre de réservations actives.
+- Un site à deux espaces occupe deux lignes dans la table des lieux, avec les mêmes coordonnées.
+- Ajout de membres par la page d'administration, jamais par le chat.
+- Porte unique : le serveur d'outils est le seul à lire et écrire les créneaux et les réservations.
+- Deux comptes de base de données, un par serveur.
+- Le planificateur est une seconde entrée du serveur d'outils, et non une partie séparée.
+- Dossiers techniques en anglais, mots du métier en français sans accent.
+- Journal stocké dans une table PostgreSQL, en ajout seul. La purge après 1 an est reportée à plus tard.
+
+## Questions ouvertes
+
+Aucune question ouverte.
+
+## Fonctionnalités à développer plus tard
+
+Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne doit en construire aucune sans une mise à jour de ce fichier.
+
+### Reportées par décision, s'il reste du temps
+
+| # | Fonctionnalité | Piste de solution |
+|---|---|---|
+| 1 | Mot de passe oublié | Réutiliser le lien d'activation à usage unique |
+| 2 | Page d'inscription | Formulaire libre ; le responsable valide ensuite le niveau |
+| 3 | Purge du journal après 1 an | Script de maintenance séparé, avec son propre compte, seul autorisé à supprimer, et uniquement dans la table `journal` |
+| 4 | Plusieurs comptes responsables | Aujourd'hui un seul compte ; le profil existe déjà dans la table des membres |
+| 5 | Tableau des coûts sur la page d'administration | Lecture de la table `journal`, par jour et par conversation |
+| 6 | Déblocage du chat par le responsable | Bouton sur la page d'administration, pour un membre qui a atteint ses 20 messages du jour |
+
+### Nécessaires avant une mise en service réelle
+
+| # | Fonctionnalité | Pourquoi |
+|---|---|---|
+| 7 | Droit à l'effacement des données d'un membre | La base ne supprime rien aujourd'hui |
+| 8 | HTTPS et mise en ligne | Le projet tourne seulement en local |
+| 9 | Limites météo validées par un encadrant | Les valeurs actuelles sont des estimations |
+
+### Idées écartées pour rester simple
+
+| # | Idée | Où en est le projet |
+|---|---|---|
+| 10 | Gestion des lieux par le responsable | Les lieux sont ajoutés à l'avance |
+| 11 | Liste d'attente quand une séance est complète | Le bot propose seulement d'autres créneaux |
+| 12 | Compte pour les encadrants | L'encadrant n'a pas de compte |
+| 13 | Second contrôle météo plus proche de la séance | Un seul e-mail, 24 h avant |
+
+## Couverture de la grille de compétences
+
+| Compétence | Où dans le projet |
+|---|---|
+| Appeler un LLM via son API et son SDK | Agent, SDK Anthropic |
+| Rédiger un prompt système | Rôle, ton et règles du bot |
+| Sorties structurées conformes à un schéma | Zod sur les appels d'outils |
+| Calculer les tokens et le coût, suivre les appels | Bilan par appel et journal |
+| Développer un serveur MCP | Serveur d'outils, 12 outils |
+| Préparer des documents (extraction, nettoyage, découpage) | Étape 3, à partir du PDF du règlement |
+| Base vectorielle | pgvector |
+| Chaîne RAG avec citation des sources | `rechercher_documents`, sections numérotées |
+| Jeu de tests de référence | Script d'évaluation |
+| Protéger secrets et données personnelles | `.env`, hachage, lien d'activation, profils, données minimales |
+| Exposer une API REST | Back Express |
+| Valider des données avec le typage | Zod et types TypeScript |
+| Conteneuriser avec Docker | Six conteneurs, une commande |
+| Versionner avec Git | Dès le premier jour |
+| Assistant de code, instructions, relecture | Claude Code guidé par ce fichier |
+| Présenter l'application et ses choix | Ce fichier sert de support |
+
+## Historique des versions
+
+- 0.1 — 9 décembre 2026 — brouillon issu des 8 rubriques.
+- 0.2 — 9 décembre 2026 — points ouverts réglés (comptes, lien d'activation, niveau, lieux et espaces, journal, limites, critères), documents du club, proposition technique.
+- 0.3 — 9 décembre 2026 — tables techniques décrites, dont la table `journal` (ajout seul, purge reportée). Écart sur le nombre d'outils accepté.
+- 0.4 — 9 décembre 2026 — section « Fonctionnalités à développer plus tard » complétée : 12 points. Nom du club fixé : VerticalSquad Club.
+- 0.5 — 9 décembre 2026 — relecture critique, corrections 1, 2, 4, 5 et 7 : serveur d'outils isolé et jeton signé, session et connexion, conditions de test, créneaux de démonstration, action en attente.
+- 0.6 — 9 décembre 2026 — corrections 3 et 6 : e-mail 24 h avant avancé en version 3a, seuil de pluie à 0,1 mm par heure. Limite de 20 messages par jour ; déblocage par le responsable reporté.
+- 0.7 — 9 décembre 2026 — optimisations 8 à 11 : plan en six étapes à la place des versions, dépôt unique avec code partagé, mémoire courte de la météo, confirmation écrite par le code. Pas de limite de messages pour le responsable.
+- 0.8 — 9 décembre 2026 — indexation des documents : Ollama avec `bge-m3` en premier, Voyage AI en secours.
+- 0.9 — 9 décembre 2026 — section « Documentation du code » : docstrings, commentaire en tête de fichier, README par partie, README général, en français.
+- 0.10 — 9 décembre 2026 — structure des fichiers, porte unique vers les créneaux et les réservations, deux comptes de base de données, planificateur comme seconde entrée du serveur d'outils.
+- 0.11 — 9 décembre 2026 — règles Docker, et `Dockerfile` ajoutés à la structure des fichiers.
+- 0.12 — 9 décembre 2026 — poste vérifié : Windows, Ollama installé hors Docker avec `bge-m3` déjà présent ; ports 8080 et 8025 retenus.
+- 1.0 — 9 décembre 2026 — spécification validée par l'utilisateur. Ajout de `CLAUDE.md`, des documents du club et du `.gitignore` au dépôt de départ.
+- 1.1 — 9 décembre 2026 — nom du projet : Créno. Le club garde le nom VerticalSquad Club. Dossier racine : `creno/`.

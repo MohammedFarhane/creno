@@ -1,0 +1,22 @@
+# Secrets : ne jamais les envoyer dans Git
+.env
+.env.*
+!.env.example
+
+# Dépendances et fichiers générés
+node_modules/
+dist/
+build/
+.angular/
+coverage/
+
+# Journaux et données locales
+*.log
+logs/
+data/
+
+# Système et éditeurs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

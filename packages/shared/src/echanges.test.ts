@@ -1,0 +1,128 @@
+/**
+ * Tests des formats d'échange : ce qui doit passer passe, ce qui doit être refusé l'est.
+ * Ils vérifient surtout les limites (longueur du message) et le refus des clés inattendues.
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  chatDemandeSchema,
+  confirmationDemandeSchema,
+  connexionDemandeSchema,
+  creneauAfficheSchema,
+} from './echanges.js';
+import { MESSAGE_MAX_CARACTERES } from './settings.js';
+
+describe('chatDemandeSchema', () => {
+  it('accepte un message de la longueur maximale', () => {
+    const message = 'a'.repeat(MESSAGE_MAX_CARACTERES);
+    expect(chatDemandeSchema.safeParse({ message }).success).toBe(true);
+  });
+
+  it('refuse un message trop long d’un caractère', () => {
+    const message = 'a'.repeat(MESSAGE_MAX_CARACTERES + 1);
+    const resultat = chatDemandeSchema.safeParse({ message });
+    expect(resultat.success).toBe(false);
+    expect(resultat.error?.issues[0]?.message).toBe(
+      `Le message dépasse ${MESSAGE_MAX_CARACTERES} caractères.`,
+    );
+  });
+
+  it('refuse un message vide ou fait seulement d’espaces', () => {
+    expect(chatDemandeSchema.safeParse({ message: '' }).success).toBe(false);
+    expect(chatDemandeSchema.safeParse({ message: '   \n ' }).success).toBe(false);
+  });
+
+  it('retire les espaces autour du message', () => {
+    expect(chatDemandeSchema.parse({ message: '  bonjour  ' }).message).toBe('bonjour');
+  });
+
+  it('refuse une identité ou une conversation fournie par le navigateur', () => {
+    expect(chatDemandeSchema.safeParse({ message: 'salut', membreId: 2 }).success).toBe(false);
+    expect(
+      chatDemandeSchema.safeParse({ message: 'salut', conversationId: crypto.randomUUID() }).success,
+    ).toBe(false);
+  });
+});
+
+describe('connexionDemandeSchema', () => {
+  it('accepte un e-mail et un mot de passe', () => {
+    const demande = { email: 'lea@example.org', motDePasse: 'un mot de passe' };
+    expect(connexionDemandeSchema.safeParse(demande).success).toBe(true);
+  });
+
+  it('refuse un e-mail invalide ou un mot de passe vide', () => {
+    expect(connexionDemandeSchema.safeParse({ email: 'lea', motDePasse: 'x' }).success).toBe(false);
+    expect(
+      connexionDemandeSchema.safeParse({ email: 'lea@example.org', motDePasse: '' }).success,
+    ).toBe(false);
+  });
+});
+
+describe('confirmationDemandeSchema', () => {
+  const actionId = crypto.randomUUID();
+
+  it('accepte les deux décisions prévues', () => {
+    expect(confirmationDemandeSchema.safeParse({ actionId, decision: 'confirmer' }).success).toBe(true);
+    expect(confirmationDemandeSchema.safeParse({ actionId, decision: 'annuler' }).success).toBe(true);
+  });
+
+  it('refuse une autre décision, par exemple un « oui »', () => {
+    expect(confirmationDemandeSchema.safeParse({ actionId, decision: 'oui' }).success).toBe(false);
+  });
+
+  it('refuse un identifiant d’action qui n’est pas un UUID', () => {
+    expect(confirmationDemandeSchema.safeParse({ actionId: '42', decision: 'confirmer' }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe('creneauAfficheSchema', () => {
+  const creneau = {
+    id: 12,
+    titre: 'Initiation en falaise',
+    type: 'sortie',
+    debut: '2026-12-19T09:00:00+01:00',
+    fin: '2026-12-19T16:00:00+01:00',
+    site: 'Les Grands Malades',
+    espace: 'falaise',
+    exterieur: true,
+    niveauRequis: 'debutant',
+    placesRestantes: 3,
+    statut: 'ouvert',
+    meteo: {
+      verdict: 'mauvaise',
+      critereEnCause: 'vent',
+      previsions: {
+        temperatureMinC: 6,
+        temperatureMaxC: 9.5,
+        pluieSeanceMm: 0,
+        pluie24hAvantMm: 0.4,
+        humiditeMaxPourcent: 78,
+        ventMaxKmh: 42,
+      },
+    },
+  };
+
+  it('accepte un créneau complet', () => {
+    expect(creneauAfficheSchema.safeParse(creneau).success).toBe(true);
+  });
+
+  it('accepte une séance en salle sans météo', () => {
+    const enSalle = { ...creneau, espace: 'salle', exterieur: false, meteo: null };
+    expect(creneauAfficheSchema.safeParse(enSalle).success).toBe(true);
+  });
+
+  it('refuse un niveau inconnu', () => {
+    expect(creneauAfficheSchema.safeParse({ ...creneau, niveauRequis: 'expert' }).success).toBe(false);
+  });
+
+  it('refuse un nombre de places négatif', () => {
+    expect(creneauAfficheSchema.safeParse({ ...creneau, placesRestantes: -1 }).success).toBe(false);
+  });
+
+  it('refuse une date sans décalage horaire', () => {
+    expect(creneauAfficheSchema.safeParse({ ...creneau, debut: '2026-12-19T09:00:00' }).success).toBe(
+      false,
+    );
+  });
+});

@@ -3,7 +3,9 @@
  * Chaque liste donne les valeurs stockées en base (sans accent) et leur libellé affiché.
  * Aucune règle métier ici : comparer des niveaux ou juger la météo se fait dans tools-server/src/rules.
  */
-import { z } from 'zod';
+// Import en espace de noms, forme recommandée par Zod 4 : le build du front ne garde
+// que ce qui sert. Avec `import { z }`, il embarquait toutes les traductions (656 Ko au lieu de 292 Ko).
+import * as z from 'zod';
 
 // --- Niveaux (SPEC.md, « Entrées » et « Comptes et niveaux ») -----------------
 

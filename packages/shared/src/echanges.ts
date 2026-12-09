@@ -3,7 +3,9 @@
  * Le back valide chaque demande avec ces schémas ; le front s'en sert pour typer ses appels.
  * Les objets sont stricts : une clé inattendue (par exemple un identifiant de membre) est refusée.
  */
-import { z } from 'zod';
+// Import en espace de noms, forme recommandée par Zod 4 : le build du front ne garde
+// que ce qui sert. Avec `import { z }`, il embarquait toutes les traductions (656 Ko au lieu de 292 Ko).
+import * as z from 'zod';
 import {
   critereMeteoSchema,
   espaceSchema,

@@ -1,6 +1,6 @@
 # SPEC — Créno, le chatbot de réservation du VerticalSquad Club
 
-Version : 1.4 · Date : 9 décembre 2026 · Statut : validée · Mode : complet
+Version : 1.5 · Date : 9 décembre 2026 · Statut : validée · Mode : complet
 
 Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
 
@@ -99,7 +99,7 @@ Vocabulaire :
 
 | Table | Contenu | Étape |
 |---|---|---|
-| Sessions | personne connectée, expiration | 1 |
+| Sessions | personne connectée, conversation en cours, expiration | 1 |
 | Journal | horodatage, conversation, personne connectée, type d'événement, contenu, modèle, tokens en entrée, tokens en sortie, coût | 1 |
 | Actions en attente | personne connectée, conversation, outil, paramètres, empreinte, expiration, statut | 1 |
 | Migrations appliquées | nom du fichier de migration, date d'application | 1 |
@@ -107,7 +107,7 @@ Vocabulaire :
 
 Conversation :
 
-- Une conversation est identifiée par un numéro créé par le back, à la connexion et à chaque clic sur le bouton « Nouvelle conversation ».
+- Une conversation est identifiée par un numéro créé par le back, à la connexion et à chaque clic sur le bouton « Nouvelle conversation ». Le numéro de la conversation en cours est gardé dans la session : le navigateur ne l'envoie jamais, il ne peut donc pas le choisir.
 - Il n'y a pas de table des conversations : l'identifiant figure dans le journal et dans les actions en attente.
 - L'historique envoyé au modèle est relu dans `journal` (messages reçus, réponses du bot, appels et résultats d'outils de la conversation).
 
@@ -510,7 +510,7 @@ creno/
 │
 ├── packages/
 │   ├── shared/                # Ce que le navigateur peut voir
-│   │   └── src/               # Niveaux, statuts, espaces ; formats des échanges (Zod)
+│   │   └── src/               # Niveaux, statuts, espaces ; formats des échanges (Zod) ; settings.ts des réglages visibles par le navigateur
 │   └── server-kit/            # Outillage commun aux deux serveurs, sans règle métier
 │       └── src/               # Journal, jeton signé, envoi d'e-mail, horloge
 │
@@ -714,3 +714,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.2 — 9 décembre 2026 — réponses aux points relevés avant l'étape 1 : conversation définie, journal lisible, plafond journalier global et jour de minuit à minuit (Bruxelles), session de 8 h, colonnes de blocage dans Membres, conteneur et table de migrations, mot de passe de démonstration dans `.env`, origine `confirmation` dans le jeton, chevauchement, horizon météo de 7 jours, responsable sans réservation, `liste_inscrits` (nom et niveau), créneaux annulés visibles par le responsable, réglages et météo figés dans les tests, risque lié à l'humidité. Versions et identifiant du modèle figés. `.gitattributes` ajouté.
 - 1.3 — 9 décembre 2026 — plafond journalier de 2 $ limité aux conversations des membres, sans le responsable. Créneaux annulés visibles par le responsable, avec leur statut affiché.
 - 1.4 — 9 décembre 2026 — fichiers de configuration à la racine (`package-lock.json`, `.npmrc`, `tsconfig.base.json`), version de `@types/node` figée, variable `DEMO_PASSWORD` (nom technique en anglais, comme les autres variables de `.env`).
+- 1.5 — 9 décembre 2026 — conversation en cours gardée dans la session (colonne ajoutée à la table Sessions), jamais envoyée par le navigateur. `packages/shared` reçoit un `settings.ts` pour la longueur maximale du message, seul réglage dont le front a besoin.

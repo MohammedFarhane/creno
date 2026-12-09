@@ -1,0 +1,23 @@
+{
+  "name": "@creno/shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Code commun que le navigateur peut voir : valeurs du domaine et formats des échanges (Zod).",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

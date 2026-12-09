@@ -1,0 +1,11 @@
+{
+  // Configuration TypeScript du paquet shared, tests compris (vérification et éditeur).
+  // Aucun type de Node.js : ce code doit aussi tourner dans le navigateur.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "types": []
+  },
+  "include": ["src"]
+}

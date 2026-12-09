@@ -1,0 +1,29 @@
+{
+  "name": "@creno/front",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Front Angular de Créno : connexion, activation, chat, page du membre, administration.",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "ng build",
+    "test": "ng test --watch=false"
+  },
+  "dependencies": {
+    "@angular/common": "22.3.2",
+    "@angular/compiler": "22.3.2",
+    "@angular/core": "22.3.2",
+    "@angular/forms": "22.3.2",
+    "@angular/platform-browser": "22.3.2",
+    "@angular/router": "22.3.2",
+    "@creno/shared": "0.1.0",
+    "rxjs": "7.8.2",
+    "tslib": "2.9.1"
+  },
+  "devDependencies": {
+    "@angular/build": "22.3.0",
+    "@angular/cli": "22.3.0",
+    "@angular/compiler-cli": "22.3.2",
+    "jsdom": "31.0.1"
+  }
+}

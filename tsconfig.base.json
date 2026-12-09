@@ -1,0 +1,34 @@
+{
+  // Configuration TypeScript commune aux paquets et aux deux serveurs (pas au front Angular,
+  // qui a la sienne). Chaque partie l'étend dans son propre tsconfig.json.
+  // Base : les réglages recommandés par `tsc --init` de TypeScript 6.0.3.
+  "compilerOptions": {
+    // Modules ES de Node.js : imports avec extension `.js`, comme Node.js les exécute.
+    "module": "nodenext",
+    "target": "es2024",
+
+    // TypeScript 6 ne charge plus aucun type global par défaut : chaque partie déclare
+    // ceux dont elle a besoin (par exemple "types": ["node"]).
+    "types": [],
+
+    // Vérifications strictes : elles attrapent les oublis avant l'exécution.
+    "strict": true,
+    // Un accès tableau[i] peut valoir undefined : TypeScript oblige à le vérifier.
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+
+    // Un import de type s'écrit `import type`, pour que le code compilé reste lisible.
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+
+    // Fichiers produits : JavaScript, déclarations de types et cartes pour le débogage.
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true
+  }
+}

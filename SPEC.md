@@ -1,6 +1,6 @@
 # SPEC — Créno, le chatbot de réservation du VerticalSquad Club
 
-Version : 1.2 · Date : 9 décembre 2026 · Statut : validée · Mode : complet
+Version : 1.3 · Date : 9 décembre 2026 · Statut : validée · Mode : complet
 
 Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
 
@@ -185,7 +185,7 @@ Règles de la table `journal` :
 - Créneau modifié : les réservations sont conservées, les inscrits reçoivent un e-mail qui annonce le changement.
 - `liste_membres` : réservé au responsable, nom et niveau seulement.
 - La liste des inscrits d'une séance est réservée au responsable : nom et niveau de chaque inscrit.
-- `lister_creneaux` montre aussi au responsable les créneaux annulés ou annulés pour météo. Le membre ne voit que les créneaux ouverts.
+- `lister_creneaux` montre aussi au responsable les créneaux annulés ou annulés pour météo. Chaque créneau porte alors son statut, pour qu'un créneau annulé se distingue clairement d'un créneau ouvert, dans le chat comme sur la page d'administration. Le membre ne voit que les créneaux ouverts.
 
 ### Le bot
 - Il tutoie, sur un ton chaleureux et sympathique.
@@ -197,7 +197,7 @@ Règles de la table `journal` :
 
 ### Dans le chat
 - Réponse en texte, avec un lien vers la page du membre.
-- Chaque créneau présenté affiche : titre, type, date, horaires, site et espace, intérieur ou extérieur, niveau requis, places restantes, météo prévue pour l'extérieur.
+- Chaque créneau présenté affiche : titre, type, date, horaires, site et espace, intérieur ou extérieur, niveau requis, places restantes, météo prévue pour l'extérieur. Pour le responsable, s'y ajoute le statut : ouvert, annulé ou annulé pour météo, affiché de façon visible.
 - À partir de l'étape 3 : chaque réponse tirée d'un document cite sa source, par exemple « Règlement intérieur, RI-5 ».
 
 ### En base
@@ -438,9 +438,9 @@ Demande de l'utilisateur : mettre en place des mécanismes pour sécuriser le ch
 - Message : 1 000 caractères au maximum.
 - Appels d'outils par message : 8 au maximum.
 - Messages : 20 par jour et par membre. Au-delà, le chat du membre est bloqué jusqu'au lendemain. Un message fixe, écrit par le code, renvoie vers le responsable au 04/2683957.
-- Le responsable n'a pas de limite de messages. Les plafonds de coût s'appliquent à tous.
+- Le responsable n'a pas de limite de messages. Le plafond par conversation s'applique à tous ; le plafond journalier ne concerne que les membres.
 - Historique envoyé au modèle : les 20 derniers messages.
-- Plafond de coût : 0,10 $ par conversation ; 2 $ par jour pour l'ensemble des conversations du chat, toutes personnes confondues (valeurs pour Haiku, à relever si changement de modèle).
+- Plafond de coût : 0,10 $ par conversation ; 2 $ par jour pour l'ensemble des conversations de tous les membres. Les conversations du responsable n'entrent pas dans ce plafond journalier (valeurs pour Haiku, à relever si changement de modèle).
 - Un jour va de minuit à minuit, heure de Bruxelles, pour le plafond journalier comme pour les 20 messages par jour.
 - Toute limite atteinte arrête le bot proprement, avec un message clair et une ligne au journal.
 - Open-Meteo indisponible : le bot dit que la météo n'est pas connue, sans rien inventer.
@@ -708,3 +708,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.0 — 9 décembre 2026 — spécification validée par l'utilisateur. Ajout de `CLAUDE.md`, des documents du club et du `.gitignore` au dépôt de départ.
 - 1.1 — 9 décembre 2026 — nom du projet : Créno. Le club garde le nom VerticalSquad Club. Dossier racine : `creno/`.
 - 1.2 — 9 décembre 2026 — réponses aux points relevés avant l'étape 1 : conversation définie, journal lisible, plafond journalier global et jour de minuit à minuit (Bruxelles), session de 8 h, colonnes de blocage dans Membres, conteneur et table de migrations, mot de passe de démonstration dans `.env`, origine `confirmation` dans le jeton, chevauchement, horizon météo de 7 jours, responsable sans réservation, `liste_inscrits` (nom et niveau), créneaux annulés visibles par le responsable, réglages et météo figés dans les tests, risque lié à l'humidité. Versions et identifiant du modèle figés. `.gitattributes` ajouté.
+- 1.3 — 9 décembre 2026 — plafond journalier de 2 $ limité aux conversations des membres, sans le responsable. Créneaux annulés visibles par le responsable, avec leur statut affiché.

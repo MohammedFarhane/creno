@@ -38,7 +38,7 @@ La durée (60 secondes selon la SPEC) n'est pas écrite ici : chaque serveur la 
 
 32 tests. Ceux du jeton jouent le rôle d'un attaquant : chaque jeton falsifié doit être refusé.
 
-Pour vérifier que ces tests servent vraiment, chaque protection a été retirée une fois du code ; à chaque fois, au moins un test a échoué. La vérification contre la vraie table `journal` viendra avec les migrations (sous-étape 1.5).
+Pour vérifier que ces tests servent vraiment, chaque protection a été retirée une fois du code ; à chaque fois, au moins un test a échoué. La vérification contre la vraie table `journal` se trouve dans les tests du serveur d'outils (`tests/security/droits-base.test.ts`).
 
 ## Commandes (PowerShell, depuis la racine du dépôt)
 

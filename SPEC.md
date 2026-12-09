@@ -1,6 +1,6 @@
 # SPEC — Créno, le chatbot de réservation du VerticalSquad Club
 
-Version : 1.6 · Date : 9 décembre 2026 · Statut : validée · Mode : complet
+Version : 1.7 · Date : 9 décembre 2026 · Statut : validée · Mode : complet
 
 Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
 
@@ -59,7 +59,7 @@ Vocabulaire :
 | Créneaux | date, heure de début, heure de fin, type, titre, lieu, niveau requis, nombre de places, statut |
 
 - Les horaires d'un créneau sont stockés en deux colonnes : début et fin, chacune une date et une heure avec fuseau (`timestamptz`). Les calculs de 24 h et de chevauchement restent justes au changement d'heure.
-| Réservations | membre, créneau, statut, origine (réservée par le membre ou inscription d'office) |
+| Réservations | membre, créneau, statut, origine (réservée par le membre ou inscription d'office), date et heure de la réservation |
 
 - ⚠️ Cinq tables techniques s'ajoutent aux 4 tables métier : sessions, journal, actions en attente, morceaux de documents, migrations appliquées. Elles sont décrites plus bas, dans « Tables techniques ».
 - **Intérieur ou extérieur** se déduit de l'espace : salle = intérieur ; mur extérieur et falaise = extérieur.
@@ -80,7 +80,9 @@ Vocabulaire :
 | Rochers de Beez | falaise | extérieur |
 | Rochers de Freÿr | falaise | extérieur |
 
-- Les falaises portent le nom de lieux réels : leurs vraies coordonnées donnent la vraie météo. Coordonnées à vérifier au moment d'ajouter les données.
+- Les falaises portent le nom de lieux réels : leurs vraies coordonnées donnent la vraie météo. Coordonnées relevées le 9 décembre 2026 (sources dans `database/migrations/003_lieux.sql`).
+- ⚠️ Aucune source ne donne la position de la falaise des Rochers de Beez : le point retenu est celui du panneau d'escalade qui porte son nom (OpenStreetMap). L'écart n'a pas d'effet sur la météo, dont la grille est plus large.
+- Liège et Namur sont des sites fictifs du club : leurs coordonnées sont celles de la commune. Les deux espaces d'un même site partagent les mêmes coordonnées.
 - Le responsable choisit un lieu dans cette liste. Il n'ajoute pas de lieu.
 
 ### Comptes
@@ -99,11 +101,19 @@ Vocabulaire :
 
 | Table | Contenu | Étape |
 |---|---|---|
-| Sessions | personne connectée, conversation en cours, expiration | 1 |
+| Sessions | personne connectée, empreinte du cookie, conversation en cours, création, expiration, fermeture | 1 |
 | Journal | horodatage, conversation, personne connectée, type d'événement, contenu, modèle, tokens en entrée, tokens en sortie, coût | 1 |
-| Actions en attente | personne connectée, conversation, outil, paramètres, empreinte, expiration, statut | 1 |
+| Actions en attente | personne connectée, conversation, outil, paramètres, empreinte, création, expiration, statut | 1 |
 | Migrations appliquées | nom du fichier de migration, date d'application | 1 |
 | Morceaux de documents | document, section, texte, vecteur | 3 |
+
+Précisions sur les tables techniques :
+
+- **Sessions** : le cookie n'est jamais stocké, seulement son empreinte (SHA-256). La déconnexion remplit la date de fermeture : la ligne reste.
+- **Actions en attente** : statuts en attente, confirmée, abandonnée (clic sur « Annuler »), remplacée (nouvelle proposition dans la même conversation), refusée (la revérification a échoué), expirée. Une seule action en attente par conversation. L'identifiant est tiré au hasard par le code.
+- **Réservations** : la date et l'heure de la réservation servent à la règle « réservation prise à moins de 24 h : non annulable ». Une seule réservation active par membre et par créneau, garantie aussi par la base.
+- La base ne vérifie que la cohérence des données : valeurs permises, fin après début, au moins une place, profil et niveau compatibles. Les règles métier restent dans `tools-server/src/rules`.
+- Aucune date n'est remplie par la base elle-même : le code fournit l'heure, lue dans l'horloge de `server-kit`.
 
 Conversation :
 
@@ -321,7 +331,7 @@ Le bot ne doit jamais :
 | `@modelcontextprotocol/server`, `@modelcontextprotocol/client` | 2.5.0 | Ils demandent Zod 4.2 ou plus |
 | `zod` | 4.6.7 | |
 | `express` | 5.3.0, types `@types/express` 5.0.6 | |
-| `pg` | 8.23.1 | Pilote PostgreSQL, pour le SQL écrit à la main |
+| `pg` | 8.23.1, types `@types/pg` 8.23.1 | Pilote PostgreSQL, pour le SQL écrit à la main |
 | `argon2` | 0.45.2 | Hachage des mots de passe (argon2id) |
 | `jose` | 6.3.1 | Jeton signé au format standard JWT, sans réécrire à la main les vérifications délicates |
 | Angular (`@angular/core`, `@angular/cli`) | 22.3.2, 22.3.0 | |
@@ -355,7 +365,7 @@ Le bot ne doit jamais :
 
 Conteneurs Docker : front, back, serveur d'outils, PostgreSQL, Mailpit, migrations, puis planificateur à l'étape 4.
 
-- **Migrations** : conteneur éphémère (il s'arrête une fois son travail fini). Même image que le serveur d'outils, autre commande. Il se connecte avec le compte administrateur de PostgreSQL, applique les fichiers de `database/migrations` qui ne figurent pas encore dans la table des migrations appliquées, crée les deux comptes et leurs droits. Le back et le serveur d'outils démarrent seulement après sa réussite.
+- **Migrations** : conteneur éphémère (il s'arrête une fois son travail fini). Même image que le serveur d'outils, autre commande. Il se connecte avec le compte administrateur de PostgreSQL, applique les fichiers de `database/migrations` qui ne figurent pas encore dans la table des migrations appliquées, crée les deux comptes et leurs droits. À chaque démarrage, il règle aussi les deux comptes : mot de passe lu dans `.env`, et aucun droit d'administration (les comptes existent pour tout le serveur PostgreSQL, un droit ajouté à la main est donc retiré). Aucun fichier SQL ne contient de mot de passe. Chaque fichier passe dans une transaction : en cas d'échec, rien de ce fichier n'est gardé. Le back et le serveur d'outils démarrent seulement après sa réussite.
 - **Planificateur** : même image que le serveur d'outils, autre commande.
 
 ### Docker
@@ -365,6 +375,7 @@ L'assistant de code écrit les `Dockerfile` et le `docker-compose.yml` à l'éta
 - Un `Dockerfile` par partie lancée : front, back, serveur d'outils. PostgreSQL avec pgvector et Mailpit utilisent des images existantes, à version figée.
 - Le conteneur du front sert les pages Angular et relaie les appels vers le back. Le navigateur ne parle donc qu'à une seule adresse.
 - Ports ouverts sur le poste : le front et l'interface de Mailpit, rien d'autre. Le back, le serveur d'outils et PostgreSQL restent sur le réseau interne.
+- Seule exception, pour les tests : le conteneur `postgres-test` (profil `test`, jamais lancé par la commande de lancement du projet) écoute sur `127.0.0.1:55432`, joignable depuis le poste seulement. Ses données vivent en mémoire.
 - Le front utilise le port 8080 et Mailpit le port 8025. Les ports 3000 et 5432 sont déjà pris sur le poste par d'autres conteneurs (Open WebUI et un ancien PostgreSQL), sans lien avec ce projet.
 - Les secrets viennent de `.env` au lancement. Aucun n'est copié dans une image.
 - Les données de PostgreSQL vivent dans un volume, pour survivre à un redémarrage.
@@ -457,7 +468,8 @@ Demande de l'utilisateur : mettre en place des mécanismes pour sécuriser le ch
 ## Critères d'acceptation
 
 ### Conditions de test
-- Base de test séparée, remise à zéro avant chaque série.
+- Base de test séparée, remise à zéro avant chaque série : conteneur `postgres-test`, base `creno_test`, sur `127.0.0.1:55432`. Les tests le démarrent eux-mêmes (Docker Desktop doit tourner), suppriment et recréent la base, puis appliquent les migrations. Garde-fou : seule une base dont le nom finit par `_test` peut être remise à zéro.
+- Les droits des deux comptes sont vérifiés sur cette vraie base : tout ce qui doit être refusé l'est par PostgreSQL lui-même.
 - Horloge fixe : le code lit l'heure à un seul endroit, remplaçable dans les tests.
 - Météo simulée : jeux de prévisions fixes (beau temps, pluie, vent fort, pas de prévision). Chaque jeu fige toutes les valeurs, humidité comprise. L'appel réel à Open-Meteo est vérifié à part.
 - Réglages figés : les tests reçoivent leurs seuils (dont l'humidité de 80 %) par un jeu de réglages fixe. Un test compare ces seuils à `settings.ts` et aux consignes CS-5.
@@ -496,7 +508,7 @@ creno/
 ├── SPEC.md                    # La référence du projet
 ├── CLAUDE.md                  # Instructions pour l'assistant de code
 ├── README.md                  # Présentation et lancement
-├── docker-compose.yml         # Décrit les conteneurs (dont migrations, éphémère) et leur réseau
+├── docker-compose.yml         # Décrit les conteneurs (dont migrations, éphémère, et postgres-test, pour les tests) et leur réseau
 ├── .env.example
 ├── .gitattributes             # Fins de ligne LF, PDF en binaire
 ├── package.json               # Déclare les cinq parties
@@ -505,7 +517,8 @@ creno/
 ├── tsconfig.base.json         # Réglages TypeScript communs aux paquets et aux serveurs
 │
 ├── database/
-│   └── migrations/            # Tables, puis comptes et droits (aucune suppression)
+│   ├── README.md
+│   └── migrations/            # Tables, puis comptes et droits (aucune suppression), puis lieux
 │
 ├── documents-club/            # Uniquement les fichiers à indexer
 │   ├── reglement-interieur.pdf
@@ -569,7 +582,9 @@ creno/
 │       │   ├── db/            # Requêtes écrites à l'avance
 │       │   └── config/        # env.ts et settings.ts (seuils météo, délais)
 │       └── tests/
-│           ├── security/      # Tests à 100 % : profil, jeton, règles
+│           ├── base-de-test.ts         # Connexions et remise à zéro de la base de test
+│           ├── preparation-globale.ts  # Démarre la base de test avant tous les tests
+│           ├── security/      # Tests à 100 % : profil, jeton, règles, droits en base
 │           └── fixtures/      # Météo simulée, règlement de référence
 │
 └── scripts/                   # Comptes, lieux et créneaux de démonstration ; indexation
@@ -720,3 +735,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.4 — 9 décembre 2026 — fichiers de configuration à la racine (`package-lock.json`, `.npmrc`, `tsconfig.base.json`), version de `@types/node` figée, variable `DEMO_PASSWORD` (nom technique en anglais, comme les autres variables de `.env`).
 - 1.5 — 9 décembre 2026 — conversation en cours gardée dans la session (colonne ajoutée à la table Sessions), jamais envoyée par le navigateur. `packages/shared` reçoit un `settings.ts` pour la longueur maximale du message, seul réglage dont le front a besoin.
 - 1.6 — 9 décembre 2026 — essai du partage de code avec Angular réussi ; risque résiduel mis à jour. Versions du front figées.
+- 1.7 — 9 décembre 2026 — base de données : base de test séparée (`postgres-test`, `127.0.0.1:55432`, données en mémoire). Colonnes ajoutées : date de réservation (règle des 24 h), empreinte du cookie et fermeture des sessions, création des actions en attente. Statuts des actions en attente. Comptes réglés à chaque démarrage, mots de passe hors des fichiers SQL. Coordonnées des lieux relevées. `@types/pg` figé.

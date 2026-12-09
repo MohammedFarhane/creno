@@ -1,0 +1,24 @@
+# Conteneurs de Créno (SPEC.md, « Docker »).
+# À cette sous-étape, seulement la base de test ; les autres conteneurs arrivent à la sous-étape 1.10.
+# Les valeurs ${...} viennent du fichier .env, lu automatiquement par Docker Compose.
+name: creno
+
+services:
+  # Base de test : lancée seulement par les tests (profil « test »), jamais par « docker compose up ».
+  # Joignable uniquement depuis le poste (127.0.0.1), sur le port 55432.
+  # Données en mémoire (tmpfs) : elles disparaissent à l'arrêt du conteneur.
+  postgres-test:
+    image: pgvector/pgvector:1.0.0-pg18
+    profiles: ["test"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant dans .env}
+      POSTGRES_DB: creno_test
+    ports:
+      - "127.0.0.1:55432:5432"
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d creno_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

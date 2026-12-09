@@ -1,0 +1,17 @@
+<!-- Page provisoire de l'essai du code partagé (sous-étape 1.3). Remplacée à la sous-étape 1.9. -->
+<main>
+  <h1>Créno</h1>
+  <p>Essai du code partagé avec <code>&#64;creno/shared</code>.</p>
+
+  <h2>Niveaux</h2>
+  <ul class="niveaux">
+    @for (niveau of niveaux; track niveau) {
+      <li>{{ niveau }}</li>
+    }
+  </ul>
+
+  <p class="max">Longueur maximale d'un message : {{ maxCaracteres }} caractères.</p>
+  <p class="zod">Message trop long refusé par le schéma partagé : {{ messageTropLongRefuse ? 'oui' : 'non' }}</p>
+</main>
+
+<router-outlet />

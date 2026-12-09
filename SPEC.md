@@ -1,6 +1,6 @@
 # SPEC — Créno, le chatbot de réservation du VerticalSquad Club
 
-Version : 1.3 · Date : 9 décembre 2026 · Statut : validée · Mode : complet
+Version : 1.4 · Date : 9 décembre 2026 · Statut : validée · Mode : complet
 
 Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
 
@@ -86,7 +86,7 @@ Vocabulaire :
 ### Comptes
 
 - Quelques comptes de démonstration sont ajoutés à l'avance (membres de niveaux différents, un responsable).
-- Leur mot de passe commun vient de la variable `DEMO_MOT_DE_PASSE` de `.env`, jamais du code. Le README renvoie vers elle.
+- Leur mot de passe commun vient de la variable `DEMO_PASSWORD` de `.env`, jamais du code. Le README renvoie vers elle.
 - Pas de page d'inscription.
 
 ### Créneaux de démonstration
@@ -326,6 +326,7 @@ Le bot ne doit jamais :
 | `jose` | 6.3.1 | Jeton signé au format standard JWT, sans réécrire à la main les vérifications délicates |
 | Angular (`@angular/core`, `@angular/cli`) | 22.3.2, 22.3.0 | |
 | `vitest` | 5.1.2 | |
+| `@types/node` | 24.19.4 | Types de Node.js 24. TypeScript 6 ne charge plus de types globaux par défaut |
 | Image PostgreSQL | `pgvector/pgvector:1.0.0-pg18` | PostgreSQL 18 plutôt que 19 : un an de correctifs |
 | Image Mailpit | `axllent/mailpit:v1.34.1` | |
 | Image nginx | `nginxinc/nginx-unprivileged:1.31.7-alpine` | Sert le front sans droits d'administrateur |
@@ -495,6 +496,9 @@ creno/
 ├── .env.example
 ├── .gitattributes             # Fins de ligne LF, PDF en binaire
 ├── package.json               # Déclare les cinq parties
+├── package-lock.json          # Versions exactes de toutes les dépendances, y compris indirectes
+├── .npmrc                     # npm enregistre les versions exactes et vérifie la version de Node.js
+├── tsconfig.base.json         # Réglages TypeScript communs aux paquets et aux serveurs
 │
 ├── database/
 │   └── migrations/            # Tables, puis comptes et droits (aucune suppression)
@@ -709,3 +713,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.1 — 9 décembre 2026 — nom du projet : Créno. Le club garde le nom VerticalSquad Club. Dossier racine : `creno/`.
 - 1.2 — 9 décembre 2026 — réponses aux points relevés avant l'étape 1 : conversation définie, journal lisible, plafond journalier global et jour de minuit à minuit (Bruxelles), session de 8 h, colonnes de blocage dans Membres, conteneur et table de migrations, mot de passe de démonstration dans `.env`, origine `confirmation` dans le jeton, chevauchement, horizon météo de 7 jours, responsable sans réservation, `liste_inscrits` (nom et niveau), créneaux annulés visibles par le responsable, réglages et météo figés dans les tests, risque lié à l'humidité. Versions et identifiant du modèle figés. `.gitattributes` ajouté.
 - 1.3 — 9 décembre 2026 — plafond journalier de 2 $ limité aux conversations des membres, sans le responsable. Créneaux annulés visibles par le responsable, avec leur statut affiché.
+- 1.4 — 9 décembre 2026 — fichiers de configuration à la racine (`package-lock.json`, `.npmrc`, `tsconfig.base.json`), version de `@types/node` figée, variable `DEMO_PASSWORD` (nom technique en anglais, comme les autres variables de `.env`).

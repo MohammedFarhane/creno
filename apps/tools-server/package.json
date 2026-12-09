@@ -8,6 +8,7 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
+    "test:meteo-reelle": "vitest run --config vitest.meteo-reelle.config.ts",
     "migrate": "node dist/migrate.js"
   },
   "dependencies": {

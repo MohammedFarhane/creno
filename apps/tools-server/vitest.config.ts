@@ -18,6 +18,8 @@ process.env.DB_NAME = 'creno_test';
 export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
+    // Le test de l'appel réel à Open-Meteo a sa propre commande (npm run test:meteo-reelle).
+    exclude: ['tests/manuel/**'],
     // Démarre la base de test et la remet à zéro une fois, avant la série de tests.
     globalSetup: ['./tests/preparation-globale.ts'],
     // Les fichiers de test partagent la même base : on les lance l'un après l'autre.

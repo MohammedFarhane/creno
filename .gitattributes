@@ -1,0 +1,9 @@
+# Fins de ligne : LF partout, pour que les fichiers copiés dans les conteneurs Linux
+# (scripts, SQL, configuration) fonctionnent même si le dépôt est extrait sous Windows.
+* text=auto eol=lf
+
+# Fichiers binaires : jamais de conversion.
+*.pdf binary
+*.png binary
+*.jpg binary
+*.ico binary

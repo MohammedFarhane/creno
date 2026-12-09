@@ -1,0 +1,51 @@
+# @creno/server-kit
+
+Outillage commun aux deux serveurs, le back et le serveur d'outils. Il ne contient **aucune règle métier** : places, niveaux, délai de 24 h et météo restent dans `apps/tools-server/src/rules` (`SPEC.md`, « Structure des fichiers »).
+
+Ce paquet n'est jamais importé par le front : il dépend de Node.js.
+
+## Contenu
+
+| Fichier | Rôle |
+|---|---|
+| `src/horloge.ts` | Le seul endroit où le code serveur lit l'heure (`maintenant()`). Les tests la figent (`figerHorloge`) et l'avancent (`avancerHorloge`) |
+| `src/jeton.ts` | Jeton signé que le back joint à chaque appel du serveur d'outils : identité, profil, origine (`chat`, `page` ou `confirmation`), durée courte |
+| `src/journal.ts` | Ajout d'une ligne dans la table `journal`, par une requête paramétrée, après masquage des secrets |
+| `src/index.ts` | Point d'entrée : réexporte les trois fichiers |
+
+L'envoi d'e-mail s'ajoutera à l'étape 2.
+
+## Choix à retenir
+
+**Horloge.** Tout calcul lié à l'heure passe par `maintenant()`, jamais par `new Date()` ou `Date.now()`. Les tests peuvent ainsi vérifier un délai de 24 h ou l'expiration d'un jeton sans attendre (`SPEC.md`, « Règles à ne jamais enfreindre », n° 10).
+
+**Jeton.** Format standard JWT, signé en HMAC-SHA256 avec `TOKEN_SECRET` (bibliothèque `jose`). La vérification refuse :
+
+- un jeton absent, expiré, signé avec un autre secret, modifié après signature ou sans signature ;
+- un jeton destiné à un autre service ;
+- un profil, une origine ou un identifiant de membre inventés ;
+- un jeton plus vieux que la durée maximale, même si sa date d'expiration est plus lointaine.
+
+La durée (60 secondes selon la SPEC) n'est pas écrite ici : chaque serveur la passe depuis son `settings.ts`.
+
+**Journal.** Le journal ne sait qu'ajouter des lignes, comme le permettent les droits de la base. Les secrets sont masqués de trois façons avant l'écriture :
+
+1. par le nom du champ (`motDePasse`, `jeton`, `apiKey`, `authorization`…) ;
+2. par la valeur exacte des secrets de `.env`, où qu'elle apparaisse ;
+3. par leur forme reconnaissable : clé Anthropic, JWT, mot de passe haché avec argon2.
+
+## Tests
+
+32 tests. Ceux du jeton jouent le rôle d'un attaquant : chaque jeton falsifié doit être refusé.
+
+Pour vérifier que ces tests servent vraiment, chaque protection a été retirée une fois du code ; à chaque fois, au moins un test a échoué. La vérification contre la vraie table `journal` viendra avec les migrations (sous-étape 1.5).
+
+## Commandes (PowerShell, depuis la racine du dépôt)
+
+```powershell
+npm install                                  # une seule fois
+npm run build -w @creno/shared               # server-kit importe le paquet partagé compilé
+npm run test -w @creno/server-kit            # tests (Vitest)
+npm run typecheck -w @creno/server-kit       # vérification des types, tests compris
+npm run build -w @creno/server-kit           # compile vers packages/server-kit/dist
+```

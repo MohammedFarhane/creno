@@ -1,0 +1,27 @@
+{
+  "name": "creno",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Créno : chatbot de réservation de séances du VerticalSquad Club (projet de formation). Ce fichier déclare les cinq parties du dépôt.",
+  "type": "module",
+  "workspaces": [
+    "packages/shared",
+    "packages/server-kit",
+    "apps/tools-server",
+    "apps/back",
+    "apps/front"
+  ],
+  "engines": {
+    "node": ">=24.15.0 <25"
+  },
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

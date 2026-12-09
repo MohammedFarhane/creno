@@ -1,6 +1,6 @@
 # SPEC — Créno, le chatbot de réservation du VerticalSquad Club
 
-Version : 1.5 · Date : 9 décembre 2026 · Statut : validée · Mode : complet
+Version : 1.6 · Date : 9 décembre 2026 · Statut : validée · Mode : complet
 
 Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
 
@@ -327,6 +327,10 @@ Le bot ne doit jamais :
 | Angular (`@angular/core`, `@angular/cli`) | 22.3.2, 22.3.0 | |
 | `vitest` | 5.1.2 | |
 | `@types/node` | 24.19.4 | Types de Node.js 24. TypeScript 6 ne charge plus de types globaux par défaut |
+| `@angular/build` | 22.3.0 | Compilation et tests du front (Vitest) |
+| Autres paquets `@angular/*` (common, compiler, forms, platform-browser, router, compiler-cli) | 22.3.2 | |
+| `rxjs`, `tslib` | 7.8.2, 2.9.1 | Demandés par Angular |
+| `jsdom` | 31.0.1 | Navigateur simulé pour les tests du front |
 | Image PostgreSQL | `pgvector/pgvector:1.0.0-pg18` | PostgreSQL 18 plutôt que 19 : un an de correctifs |
 | Image Mailpit | `axllent/mailpit:v1.34.1` | |
 | Image nginx | `nginxinc/nginx-unprivileged:1.31.7-alpine` | Sert le front sans droits d'administrateur |
@@ -612,7 +616,7 @@ Correspondance avec le schéma d'origine :
 - Le droit à l'effacement des données n'est pas couvert : la base ne supprime rien.
 - La conservation du journal est fixée à 1 an, mais sa purge n'est pas construite.
 - La table des membres est la seule partagée entre les deux serveurs. Les droits par colonne en limitent la portée.
-- Le partage de code avec Angular peut demander des réglages. Il est essayé au début de l'étape 1, avec une limite d'une heure ; à défaut, les quelques types sont recopiés dans le front.
+- Le partage de code avec Angular a été essayé le 9 décembre 2026 : il fonctionne sans recopier de types. Seul réglage nécessaire : importer Zod avec `import * as z from 'zod'`, sinon le front embarque toutes les traductions de Zod (656 Ko au lieu de 292 Ko).
 - L'indexation par Ollama n'a pas encore été essayée sur le poste. Elle est à tester dès le premier jour de l'étape 3. Ollama doit être lancé pour que les questions sur les documents fonctionnent.
 - Les fiches décrivent de façon inventée des falaises réelles. Chaque fiche le signale.
 
@@ -715,3 +719,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.3 — 9 décembre 2026 — plafond journalier de 2 $ limité aux conversations des membres, sans le responsable. Créneaux annulés visibles par le responsable, avec leur statut affiché.
 - 1.4 — 9 décembre 2026 — fichiers de configuration à la racine (`package-lock.json`, `.npmrc`, `tsconfig.base.json`), version de `@types/node` figée, variable `DEMO_PASSWORD` (nom technique en anglais, comme les autres variables de `.env`).
 - 1.5 — 9 décembre 2026 — conversation en cours gardée dans la session (colonne ajoutée à la table Sessions), jamais envoyée par le navigateur. `packages/shared` reçoit un `settings.ts` pour la longueur maximale du message, seul réglage dont le front a besoin.
+- 1.6 — 9 décembre 2026 — essai du partage de code avec Angular réussi ; risque résiduel mis à jour. Versions du front figées.

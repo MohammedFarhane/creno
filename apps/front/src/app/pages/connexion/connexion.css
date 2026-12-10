@@ -1,0 +1,22 @@
+/* Mise en page de la page de connexion : un formulaire étroit et centré. */
+.connexion {
+  max-width: 24rem;
+  margin: 3rem auto;
+}
+
+.champ {
+  display: grid;
+  gap: 0.375rem;
+  margin-block-end: 1rem;
+}
+
+.case {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9375rem;
+}
+
+button[type='submit'] {
+  width: 100%;
+}

@@ -3,6 +3,7 @@
  * une requête, réponses d'erreur. Toutes les erreurs ont la même forme : { erreur, message }.
  */
 import type { Journal, EntreeJournal } from '@creno/server-kit';
+import type { ErreurReponse } from '@creno/shared';
 import type { Response } from 'express';
 import type pg from 'pg';
 import type { Modele } from '../agent/client.js';
@@ -52,7 +53,8 @@ export async function journaliser(journal: Journal, entree: EntreeJournal): Prom
 
 /** Envoie une erreur au format commun. */
 export function repondreErreur(reponse: Response, statut: number, erreur: string, message: string): void {
-  reponse.status(statut).json({ erreur, message });
+  const corps: ErreurReponse = { erreur, message };
+  reponse.status(statut).json(corps);
 }
 
 /** La session de la requête, posée par `exigerSession`. Appelée ailleurs, c'est une erreur de programmation. */

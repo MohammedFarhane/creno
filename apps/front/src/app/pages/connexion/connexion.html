@@ -1,0 +1,46 @@
+<!-- Formulaire de connexion. Les attributs autocomplete laissent le gestionnaire de mots de passe du navigateur le remplir. -->
+<section class="connexion" aria-labelledby="titre-connexion">
+  <h1 id="titre-connexion">Connexion</h1>
+  <p>Connecte-toi avec l’e-mail et le mot de passe donnés par le club.</p>
+
+  <form #formulaire (submit)="seConnecter($event, formulaire)">
+    <div class="champ">
+      <label for="email">E-mail</label>
+      <input
+        type="email"
+        id="email"
+        name="email"
+        autocomplete="username"
+        spellcheck="false"
+        enterkeyhint="next"
+        required
+      />
+    </div>
+
+    <div class="champ">
+      <label for="mot-de-passe">Mot de passe</label>
+      <input
+        [type]="motDePasseVisible() ? 'text' : 'password'"
+        id="mot-de-passe"
+        name="motDePasse"
+        autocomplete="current-password"
+        enterkeyhint="done"
+        required
+      />
+      <div class="case">
+        <input
+          #caseAfficher
+          type="checkbox"
+          id="afficher-mot-de-passe"
+          (change)="motDePasseVisible.set(caseAfficher.checked)"
+        />
+        <label for="afficher-mot-de-passe">Afficher le mot de passe</label>
+      </div>
+    </div>
+
+    <button type="submit">{{ enCours() ? 'Connexion en cours…' : 'Se connecter' }}</button>
+
+    <!-- Toujours présent, vide sans erreur : un lecteur d'écran annonce le message dès qu'il change. -->
+    <p class="erreur" role="alert">{{ erreur() }}</p>
+  </form>
+</section>

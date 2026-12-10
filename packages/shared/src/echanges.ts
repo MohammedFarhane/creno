@@ -20,6 +20,18 @@ import { MESSAGE_MAX_CARACTERES } from './settings.js';
 /** Date et heure au format ISO 8601, avec le décalage horaire, par exemple 2026-12-12T18:00:00+01:00. */
 const dateHeureSchema = z.iso.datetime({ offset: true, error: 'Date et heure invalides.' });
 
+// --- Erreurs ---------------------------------------------------------------------
+
+/**
+ * Forme commune de toutes les erreurs du back : un code stable, que le front peut tester,
+ * et un message écrit pour la personne, que le front affiche tel quel.
+ */
+export const erreurReponseSchema = z.strictObject({
+  erreur: z.string(),
+  message: z.string(),
+});
+export type ErreurReponse = z.infer<typeof erreurReponseSchema>;
+
 // --- Connexion (SPEC.md, « Comptes et niveaux » et « Garde-fous retenus ») -----
 
 /** Demande de connexion par e-mail et mot de passe. La longueur minimale ne vaut qu'au choix du mot de passe (étape 5). */

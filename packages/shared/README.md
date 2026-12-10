@@ -10,7 +10,7 @@ Il ne contient **aucune règle métier** : comparer des niveaux, calculer des pl
 |---|---|
 | `src/settings.ts` | Réglages dont le front a besoin : longueur maximale d'un message (1 000 caractères) |
 | `src/domaine.ts` | Valeurs fermées du domaine et leurs libellés : niveaux, profils, espaces, types de créneau, statuts, origines de réservation, verdicts et critères météo |
-| `src/echanges.ts` | Schémas Zod des échanges entre le front et le back (connexion, message du chat, réponse du chat, créneau affiché en carte, action en attente, clic sur « Confirmer » ou « Annuler »), puis entre le back et le serveur d'outils (nom, description, paramètres et résultats de `lister_creneaux` et `reserver`) |
+| `src/echanges.ts` | Schémas Zod des échanges entre le front et le back (forme commune des erreurs, connexion, message du chat, réponse du chat, créneau affiché en carte, action en attente, clic sur « Confirmer » ou « Annuler »), puis entre le back et le serveur d'outils (nom, description, paramètres et résultats de `lister_creneaux` et `reserver`) |
 | `src/index.ts` | Point d'entrée : réexporte les trois fichiers |
 
 Choix à retenir :

@@ -1,16 +1,11 @@
 /**
- * Composant racine du front. Provisoire : il sert seulement à l'essai du code partagé (sous-étape 1.3).
- * Il affiche des valeurs importées de @creno/shared et valide un message avec un schéma Zod partagé.
- * Les vraies pages (connexion, chat) arrivent à la sous-étape 1.9.
+ * Composant racine : l'en-tête commun à toutes les pages, puis la page du moment.
+ * Une fois la personne connectée, l'en-tête affiche son prénom et son nom, avec le bouton « Se déconnecter ».
  */
-import { Component } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import {
-  LIBELLES_NIVEAU,
-  MESSAGE_MAX_CARACTERES,
-  NIVEAUX,
-  chatDemandeSchema,
-} from '@creno/shared';
+import { Api, ErreurApi, TEXTE_SERVICE_INJOIGNABLE } from './services/api';
+import { Session } from './services/session';
 
 @Component({
   imports: [RouterOutlet],
@@ -19,14 +14,30 @@ import {
   templateUrl: './app.html',
 })
 export class App {
-  /** Libellés des niveaux, lus dans le paquet partagé. */
-  protected readonly niveaux = NIVEAUX.map((niveau) => LIBELLES_NIVEAU[niveau]);
+  private readonly api = inject(Api);
+  protected readonly session = inject(Session);
 
-  /** Longueur maximale d'un message, lue dans le settings.ts partagé. */
-  protected readonly maxCaracteres = MESSAGE_MAX_CARACTERES;
+  /** Message affiché si la déconnexion échoue, ou chaîne vide. */
+  protected readonly erreurDeconnexion = signal('');
 
-  /** Vrai si le schéma Zod partagé refuse bien, dans le navigateur, un message trop long. */
-  protected readonly messageTropLongRefuse = !chatDemandeSchema.safeParse({
-    message: 'a'.repeat(MESSAGE_MAX_CARACTERES + 1),
-  }).success;
+  /**
+   * Ferme la session côté back, puis oublie la personne côté front.
+   * Si le back ne répond pas, la personne reste connectée et le voit : sur un poste partagé,
+   * croire être déconnecté alors que la session reste ouverte serait trompeur.
+   * Une session déjà expirée (401) compte comme une déconnexion réussie.
+   */
+  protected async seDeconnecter(): Promise<void> {
+    this.erreurDeconnexion.set('');
+    try {
+      await this.api.deconnexion();
+    } catch (echec) {
+      if (!(echec instanceof ErreurApi && echec.statut === 401)) {
+        this.erreurDeconnexion.set(
+          `La déconnexion a échoué. ${echec instanceof ErreurApi ? echec.message : TEXTE_SERVICE_INJOIGNABLE}`,
+        );
+        return;
+      }
+    }
+    await this.session.terminer();
+  }
 }

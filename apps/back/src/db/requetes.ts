@@ -148,3 +148,59 @@ export async function fermerSession(db: pg.Pool, id: number, instant: Date): Pro
 export async function changerConversation(db: pg.Pool, id: number, conversationId: string): Promise<void> {
   await db.query('UPDATE sessions SET conversation_id = $2 WHERE id = $1', [id, conversationId]);
 }
+
+// --- Journal : limites du chat et historique (SPEC.md, « Gestion des erreurs et limites d'exécution ») ---
+// Le compte du back peut seulement lire et ajouter des lignes dans le journal.
+
+/** Messages reçus d'un membre entre deux instants (le jour de Bruxelles en cours). */
+export async function compterMessagesRecus(db: pg.Pool, membreId: number, debut: Date, fin: Date): Promise<number> {
+  const { rows } = await db.query<{ nombre: number }>(
+    `SELECT count(*)::int AS nombre
+       FROM journal
+      WHERE membre_id = $1 AND type_evenement = 'message_recu' AND horodatage >= $2 AND horodatage < $3`,
+    [membreId, debut, fin],
+  );
+  return rows[0]?.nombre ?? 0;
+}
+
+/** Coût total, en dollars, des appels au modèle d'une conversation. */
+export async function coutDeLaConversation(db: pg.Pool, conversationId: string): Promise<number> {
+  const { rows } = await db.query<{ total: number }>(
+    `SELECT coalesce(sum(cout_dollars), 0)::float8 AS total FROM journal WHERE conversation_id = $1`,
+    [conversationId],
+  );
+  return rows[0]?.total ?? 0;
+}
+
+/** Coût total, en dollars, des conversations des membres entre deux instants. Le responsable n'y entre pas. */
+export async function coutDesMembres(db: pg.Pool, debut: Date, fin: Date): Promise<number> {
+  const { rows } = await db.query<{ total: number }>(
+    `SELECT coalesce(sum(j.cout_dollars), 0)::float8 AS total
+       FROM journal j
+       JOIN membres m ON m.id = j.membre_id
+      WHERE m.profil = 'membre' AND j.horodatage >= $1 AND j.horodatage < $2`,
+    [debut, fin],
+  );
+  return rows[0]?.total ?? 0;
+}
+
+/** Une ligne du journal qui sert à reconstruire la conversation. */
+export interface LigneDeConversation {
+  readonly type: 'message_recu' | 'reponse_bot' | 'appel_outil';
+  readonly contenu: unknown;
+}
+
+/**
+ * Messages reçus, réponses du bot et appels d'outils d'une conversation, dans l'ordre d'écriture.
+ * L'ordre suit l'identifiant de la ligne : avec une horloge figée, plusieurs lignes ont le même horodatage.
+ */
+export async function lireConversation(db: pg.Pool, conversationId: string): Promise<LigneDeConversation[]> {
+  const { rows } = await db.query<{ type_evenement: LigneDeConversation['type']; contenu: unknown }>(
+    `SELECT type_evenement, contenu
+       FROM journal
+      WHERE conversation_id = $1 AND type_evenement IN ('message_recu', 'reponse_bot', 'appel_outil')
+      ORDER BY id`,
+    [conversationId],
+  );
+  return rows.map((ligne) => ({ type: ligne.type_evenement, contenu: ligne.contenu }));
+}

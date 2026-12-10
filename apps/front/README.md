@@ -92,6 +92,7 @@ Le conteneur `front` sert le front sur http://localhost:8080 (commande de lancem
 
 - renvoie `index.html` pour toute adresse inconnue : Angular choisit alors la page (`/chat`, `/connexion`…) ;
 - relaie `/api` vers le back (`http://back:3200`), joignable seulement sur le réseau de Docker. Il attend la réponse 120 s, car une réponse du back peut durer environ 95 s (3 appels de 30 s à Claude) ;
+- fait revérifier `index.html` à chaque visite (`Cache-Control: no-cache`) : après une reconstruction, le navigateur ne garde pas une ancienne page qui pointerait vers des fichiers disparus. Les fichiers JavaScript et CSS, dont le nom change à chaque compilation, restent en cache ;
 - ajoute trois protections aux pages : pas d'affichage dans le cadre d'un autre site (`X-Frame-Options`), pas de devinette du type de fichier (`X-Content-Type-Options`), aucune adresse envoyée aux autres sites (`Referrer-Policy`).
 
 Après une modification du front, reconstruis seulement son image :
@@ -99,3 +100,5 @@ Après une modification du front, reconstruis seulement son image :
 ```powershell
 docker compose up -d --build front
 ```
+
+Si http://localhost:8080 affiche un autre projet alors que seul Créno tourne, le navigateur ressert une ancienne copie, souvent par un service worker laissé par ce projet. Supprime-le une fois : `chrome://serviceworker-internals` (ou `edge://serviceworker-internals`), « Unregister » sur la ligne `http://localhost:8080/`, puis F12, onglet « Application », « Clear site data ».

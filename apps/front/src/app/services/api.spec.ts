@@ -94,6 +94,38 @@ describe('Api', () => {
     expect((await echecDe(promesse)).statut).toBe(503);
   });
 
+  it('nouvelleConversation : envoie un POST sans corps et accepte la réponse vide (204)', async () => {
+    const promesse = api.nouvelleConversation();
+    const requete = back.expectOne('/api/conversation');
+    expect([requete.request.method, requete.request.body]).toEqual(['POST', null]);
+    requete.flush(null, { status: 204, statusText: 'No Content' });
+    await expect(promesse).resolves.toBeUndefined();
+  });
+
+  it('envoyerMessage : envoie le seul texte du message, rend la réponse du bot vérifiée', async () => {
+    const reponse = { texte: 'Salut !', creneaux: [], actionEnAttente: null };
+    const promesse = api.envoyerMessage('Bonjour');
+    const requete = back.expectOne('/api/chat');
+    expect([requete.request.method, requete.request.body]).toEqual(['POST', { message: 'Bonjour' }]);
+    requete.flush(reponse);
+    expect(await promesse).toEqual(reponse);
+  });
+
+  it('envoyerMessage : une carte qui ne suit pas le format partagé fait refuser toute la réponse', async () => {
+    const promesse = api.envoyerMessage('Bonjour');
+    back.expectOne('/api/chat').flush({ texte: 'Salut !', creneaux: [{ titre: 'Sans le reste' }], actionEnAttente: null });
+    expect((await echecDe(promesse)).code).toBe('reponse_invalide');
+  });
+
+  it('cliquer : envoie l’action et la décision, rend le résultat écrit par le code', async () => {
+    const id = '0b6e4f2a-1c3d-4e5f-8a9b-0c1d2e3f4a5b';
+    const promesse = api.cliquer({ actionId: id, decision: 'confirmer' });
+    const requete = back.expectOne('/api/confirmation');
+    expect([requete.request.method, requete.request.body]).toEqual(['POST', { actionId: id, decision: 'confirmer' }]);
+    requete.flush({ resultat: 'effectue', texte: 'Réservé.' });
+    expect(await promesse).toEqual({ resultat: 'effectue', texte: 'Réservé.' });
+  });
+
   it('deconnexion : envoie un POST sans corps et accepte la réponse vide (204)', async () => {
     const promesse = api.deconnexion();
     const requete = back.expectOne('/api/deconnexion');

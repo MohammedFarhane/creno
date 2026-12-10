@@ -1,0 +1,66 @@
+/* Carte d'un créneau : titre, horaires, puis une liste de détails sur deux colonnes. */
+.carte {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--bordure);
+  border-radius: 0.5rem;
+  background: var(--fond-carte);
+}
+
+.carte.annule {
+  border-color: var(--erreur);
+}
+
+h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.quand {
+  margin: 0 0 0.5rem;
+  color: var(--texte-doux);
+}
+
+.statut {
+  display: inline-block;
+  margin: 0 0 0.5rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  font-weight: 700;
+  background: var(--fond-erreur);
+  color: var(--erreur);
+}
+
+.statut.ouvert {
+  background: var(--fond);
+  color: var(--accent);
+}
+
+dl {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+}
+
+dl > div {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: 0.5rem;
+}
+
+dt {
+  color: var(--texte-doux);
+}
+
+dd {
+  margin: 0;
+}
+
+.meteo.risque dd {
+  color: var(--erreur);
+}
+
+.previsions {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--texte-doux);
+}

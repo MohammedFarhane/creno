@@ -1,6 +1,6 @@
 # SPEC — Créno, le chatbot de réservation du VerticalSquad Club
 
-Version : 1.16 · Date : 10 décembre 2026 · Statut : validée · Mode : complet
+Version : 1.17 · Date : 10 décembre 2026 · Statut : validée · Mode : complet
 
 Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
 
@@ -219,6 +219,7 @@ Règles de la table `journal` :
 
 ### Le bot
 - Il tutoie, sur un ton chaleureux et sympathique.
+- Il écrit en texte simple, sans Markdown (ni astérisques, ni titres, ni tableaux) : le site affiche son texte tel quel. Les listes à tirets restent permises.
 - Il refuse toute question hors sujet (hors réservations et, à partir de l'étape 3, documents du club).
 - Question sans réponse dans les documents : il dit qu'il ne sait pas, n'invente rien, et donne le contact.
 - Contact quand il ne peut pas traiter une demande : le responsable, au 04/2683957 (valeur des réglages).
@@ -229,6 +230,9 @@ Règles de la table `journal` :
 - Réponse en texte, avec un lien vers la page du membre.
 - Les cartes affichées sous la réponse sont les créneaux rendus par `lister_creneaux` pendant ce message, sans doublon, tels que le serveur d'outils les a calculés. Le texte du modèle ne les modifie jamais.
 - Chaque créneau présenté affiche : titre, type, date, horaires, site et espace, intérieur ou extérieur, niveau requis, places restantes, météo prévue pour l'extérieur. Pour le responsable, s'y ajoute le statut : ouvert, annulé ou annulé pour météo, affiché de façon visible.
+- La réponse du bot apparaît lettre par lettre, en 1,5 s au plus. L'effet est seulement visuel : la réponse est déjà arrivée en entier. Si le système demande moins d'animations, elle s'affiche d'un coup. Les cartes et les boutons apparaissent une fois le texte écrit (décision du 10 décembre 2026).
+- Un refus du back (message en cours, limite atteinte, service indisponible, action inconnue) s'affiche dans le fil avec le texte écrit par le code. Une session finie ramène à la page de connexion.
+- Chaque ouverture de la page du chat, rechargement compris, commence une nouvelle conversation : ce qui est affiché correspond toujours à ce que le bot sait. Un rechargement fait donc perdre le fil affiché (décision du 10 décembre 2026).
 - À partir de l'étape 3 : chaque réponse tirée d'un document cite sa source, par exemple « Règlement intérieur, RI-5 ».
 
 ### En base
@@ -790,3 +794,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.14 — 10 décembre 2026 — un seul message à la fois par personne : un message envoyé pendant que le bot répond encore est refusé (409), sans appel au modèle et sans compter dans les 20 messages du jour.
 - 1.15 — 10 décembre 2026 — essai avec le vrai modèle (0,006 $ pour deux essais) : placé du côté du bot, le résultat du clic lui faisait croire qu'il avait annoncé la réservation avant le clic, et il se corrigeait à tort. Le résultat du clic revient désormais du côté de la personne, entre balises `<clic_bouton>`, et fait foi.
 - 1.16 — 10 décembre 2026 — le nom « Créno », en haut à gauche, mène à l'accueil. Page d'accueil ajoutée aux pages prévues, contenu à définir (« Questions ouvertes ») ; en attendant, l'accueil mène au chat.
+- 1.17 — 10 décembre 2026 — page du chat : le bot écrit en texte simple, sans Markdown ; sa réponse apparaît lettre par lettre (1,5 s au plus, d'un coup si le système demande moins d'animations) ; les refus du back s'affichent dans le fil ; chaque ouverture de la page commence une nouvelle conversation.

@@ -19,7 +19,7 @@ Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne
 | `src/agent/orchestrator.ts` | La boucle d'appel d'outils : limites, journal, historique, modèle, liste blanche, serveur d'outils, cartes |
 | `src/agent/client.ts` | Appel à Claude Haiku 5.5 : 30 s par appel, 3 appels au total, attente totale bornée |
 | `src/agent/consignes.ts` | Consignes du bot : `prompts/system.md`, complété par le code (prénom, profil, niveau, date, contact) |
-| `src/agent/prompts/system.md` | Le texte des consignes, en français. La compilation le copie dans `dist` |
+| `src/agent/prompts/system.md` | Le texte des consignes, en français. La compilation le copie dans `dist`. Le bot y est prié d'écrire en texte simple, sans Markdown : le front affiche son texte tel quel |
 | `src/agent/historique.ts` | Reconstruit la conversation à partir du journal : les 20 derniers messages, avec leurs appels d'outils |
 | `src/guardrails/input.ts` | Message reçu : 1 000 caractères au plus, aucune clé en trop |
 | `src/guardrails/tool-policy.ts` | Liste blanche des outils selon le profil, et vérification de chaque appel demandé par le modèle |
@@ -117,7 +117,7 @@ Mot de passe commun : la valeur de `DEMO_PASSWORD` dans ton `.env`.
 
 ## Tests
 
-156 tests, sans appel au vrai modèle : un faux modèle joue Claude, y compris un Claude malveillant. Le serveur d'outils est le vrai, lancé dans les tests. Docker Desktop doit être lancé : ils utilisent la même base de test que le serveur d'outils (`127.0.0.1:55432`).
+157 tests, sans appel au vrai modèle : un faux modèle joue Claude, y compris un Claude malveillant. Le serveur d'outils est le vrai, lancé dans les tests. Docker Desktop doit être lancé : ils utilisent la même base de test que le serveur d'outils (`127.0.0.1:55432`).
 
 Pour vérifier que les tests servent vraiment, des protections ont été retirées une par une. À chaque fois, au moins un test a échoué :
 

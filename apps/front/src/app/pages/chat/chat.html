@@ -1,0 +1,73 @@
+<!--
+  Page du chat. Tous les textes sont affichés comme du texte, jamais comme du HTML :
+  une balise écrite par le bot ou par la personne s'affiche telle quelle.
+-->
+<section class="chat" aria-labelledby="titre-chat">
+  <div class="barre">
+    <h1 id="titre-chat">Chat</h1>
+    <button type="button" class="secondaire" [disabled]="attente()" (click)="recommencer()">Nouvelle conversation</button>
+  </div>
+
+  <!-- role="log" : les lecteurs d'écran annoncent chaque nouvelle bulle, sans interrompre. -->
+  <div class="fil" role="log" aria-label="Conversation avec Créno">
+    @for (entree of fil(); track entree) {
+      @if (entree.type === 'personne') {
+        <div #bulle class="bulle personne"><span class="visuellement-cache">Toi : </span>{{ entree.texte }}</div>
+      } @else if (entree.type === 'bot') {
+        <div #bulle class="bulle bot">
+          <span class="visuellement-cache">Créno : </span>
+          <app-texte-progressif [texte]="entree.reponse.texte" (fini)="entree.ecrit.set(true)" />
+          <!-- Cartes et boutons arrivent une fois le texte écrit. -->
+          @if (entree.ecrit()) {
+            @if (entree.reponse.creneaux.length > 0) {
+              <div class="cartes">
+                @for (creneau of entree.reponse.creneaux; track creneau.id) {
+                  <app-carte-creneau [creneau]="creneau" [afficherStatut]="estResponsable()" />
+                }
+              </div>
+            }
+            @if (entree.reponse.actionEnAttente; as action) {
+              <app-boutons-confirmation
+                [action]="action"
+                [cliquable]="actionCliquable() === action.id"
+                [enCours]="clicEnCours()"
+                (decision)="cliquer(action.id, $event)"
+              />
+            }
+          }
+        </div>
+      } @else if (entree.type === 'clic') {
+        <div #bulle class="bulle clic" [class.effectue]="entree.resultat === 'effectue'">
+          <span class="visuellement-cache">Résultat : </span>{{ entree.texte }}
+        </div>
+      } @else {
+        <div #bulle class="bulle refus"><span class="visuellement-cache">Refus : </span>{{ entree.texte }}</div>
+      }
+    } @empty {
+      <p class="vide">Demande-moi les créneaux disponibles, ou réserve une séance.</p>
+    }
+  </div>
+
+  <!-- Toujours présent, vide hors attente : un lecteur d'écran annonce « Créno écrit… » dès qu'il apparaît. -->
+  <p class="attente" role="status">{{ attente() ? 'Créno écrit…' : '' }}</p>
+
+  <form #formulaire class="saisie" (submit)="envoyer($event)">
+    <label for="message">Ton message</label>
+    <textarea
+      #zone
+      id="message"
+      name="message"
+      rows="3"
+      [maxLength]="maxCaracteres"
+      [value]="brouillon()"
+      (input)="brouillon.set(zone.value)"
+      (keydown.enter)="toucheEntree($event, formulaire)"
+      aria-describedby="aide compteur"
+    ></textarea>
+    <div class="pied">
+      <span id="aide">Entrée pour envoyer, Maj+Entrée pour aller à la ligne.</span>
+      <span id="compteur">{{ brouillon().length }} / {{ maxCaracteres }} caractères</span>
+      <button type="submit" [disabled]="!peutEnvoyer()">Envoyer</button>
+    </div>
+  </form>
+</section>

@@ -34,6 +34,10 @@ describe('consignes du bot', () => {
     expect(lea).toMatch(/<clic_bouton>.*fait foi/);
   });
 
+  it('le bot écrit en texte simple, car le site affiche son texte tel quel', () => {
+    expect(lea).toContain('sans Markdown');
+  });
+
   it('le seul contact donné est celui des réglages', () => {
     expect(lea).toContain(TELEPHONE_RESPONSABLE);
     expect(lea.match(/\d{2}\/\d{6,}/g)).toEqual([TELEPHONE_RESPONSABLE]);

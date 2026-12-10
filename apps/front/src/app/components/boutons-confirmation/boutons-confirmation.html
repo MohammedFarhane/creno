@@ -1,0 +1,20 @@
+<!-- Proposition à confirmer : résumé et avertissements écrits par le code, puis les deux boutons. -->
+<section class="action" aria-label="Proposition à confirmer">
+  <p class="resume">{{ action().resume }}</p>
+  @if (action().avertissements.length > 0) {
+    <ul class="avertissements">
+      @for (avertissement of action().avertissements; track $index) {
+        <li>{{ avertissement }}</li>
+      }
+    </ul>
+  }
+  @if (cliquable()) {
+    <p class="limite">Valable jusqu’à {{ heureLimite() }}. Rien n’est fait avant ton clic.</p>
+    <div class="boutons">
+      <button type="button" [disabled]="enCours()" (click)="decision.emit('confirmer')">Confirmer</button>
+      <button type="button" class="secondaire" [disabled]="enCours()" (click)="decision.emit('annuler')">Annuler</button>
+    </div>
+  } @else {
+    <p class="limite">Proposition close.</p>
+  }
+</section>

@@ -5,15 +5,17 @@
   "description": "Back de Créno : API REST et agent. Ne touche pas aux créneaux ni aux réservations. Contient aussi l'ajout des comptes de démonstration.",
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node -e \"require('node:fs').cpSync('src/agent/prompts', 'dist/agent/prompts', { recursive: true })\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "demo:comptes": "node --env-file-if-exists=../../.env dist/demo.js",
     "start": "node dist/server.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.18.0",
     "@creno/server-kit": "0.1.0",
     "@creno/shared": "0.1.0",
+    "@modelcontextprotocol/client": "2.5.0",
     "argon2": "0.45.2",
     "express": "5.3.0",
     "pg": "8.23.1",

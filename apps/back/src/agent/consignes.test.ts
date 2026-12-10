@@ -1,0 +1,34 @@
+/** Tests des consignes du bot : chaque case remplie par le code, données personnelles minimales. */
+import { describe, expect, it } from 'vitest';
+import { TELEPHONE_RESPONSABLE } from '../config/settings.js';
+import { consignesSysteme } from './consignes.js';
+
+const SAMEDI_9H = new Date('2026-12-12T08:00:00Z');
+
+describe('consignes du bot', () => {
+  const lea = consignesSysteme({ nom: 'Léa Martin', profil: 'membre', niveau: 'intermediaire' }, SAMEDI_9H);
+
+  it('toutes les cases sont remplies', () => {
+    expect(lea).not.toContain('{{');
+  });
+
+  it('la date et l’heure de Bruxelles sont données par le code', () => {
+    expect(lea).toContain('samedi 12 décembre 2026');
+    expect(lea).toContain('2026-12-12');
+  });
+
+  it('seul le prénom part vers le modèle', () => {
+    expect(lea).toContain('Léa');
+    expect(lea).not.toContain('Martin');
+  });
+
+  it('le niveau et le profil sont ceux de la session', () => {
+    expect(lea).toContain('Intermédiaire');
+    expect(consignesSysteme({ nom: 'Claire Dumont', profil: 'responsable', niveau: null }, SAMEDI_9H)).toContain('Responsable');
+  });
+
+  it('le seul contact donné est celui des réglages', () => {
+    expect(lea).toContain(TELEPHONE_RESPONSABLE);
+    expect(lea.match(/\d{2}\/\d{6,}/g)).toEqual([TELEPHONE_RESPONSABLE]);
+  });
+});

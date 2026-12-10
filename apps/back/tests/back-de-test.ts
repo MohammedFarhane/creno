@@ -6,8 +6,10 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { creerJournal } from '@creno/server-kit';
 import { ouvrirPool, remettreAZero } from '../../tools-server/tests/base-de-test.js';
+import type { Modele } from '../src/agent/client.js';
 import { creerApplication } from '../src/app.js';
 import { ajouterComptesDemo } from '../src/demo/comptes-demo.js';
+import type { ClientOutils } from '../src/tools-client/client-outils.js';
 
 /** Adresse du front, seule origine permise dans les tests. */
 export const ORIGINE_FRONT = 'http://localhost:8080';
@@ -27,12 +29,29 @@ export interface BackDeTest {
   fermer(): Promise<void>;
 }
 
+/** Modèle des tests qui ne passent pas par le chat : tout appel est une erreur du test. */
+export const MODELE_INTERDIT: Modele = {
+  envoyer: () => Promise.reject(new Error('Ce test ne doit pas appeler le modèle.')),
+};
+
+/** Serveur d'outils des tests qui ne passent pas par le chat : tout appel est une erreur du test. */
+export const OUTILS_INTERDITS: ClientOutils = {
+  appeler: () => Promise.reject(new Error('Ce test ne doit pas appeler le serveur d’outils.')),
+  fermer: () => Promise.resolve(),
+};
+
 /** Remet la base de test à zéro, ajoute les comptes de démonstration, puis lance le back sur un port libre. */
 export async function demarrerBack(): Promise<BackDeTest> {
   await remettreAZero();
   const db = ouvrirPool('back');
   await ajouterComptesDemo(db, MOT_DE_PASSE_TEST);
-  const application = creerApplication({ db, journal: creerJournal(db, []), originesPermises: [ORIGINE_FRONT] });
+  const application = creerApplication({
+    db,
+    journal: creerJournal(db, []),
+    originesPermises: [ORIGINE_FRONT],
+    modele: MODELE_INTERDIT,
+    outils: OUTILS_INTERDITS,
+  });
   const serveur = await new Promise<Server>((resolve) => {
     const s = application.listen(0, '127.0.0.1', () => resolve(s));
   });

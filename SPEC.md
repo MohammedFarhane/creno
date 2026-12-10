@@ -1,6 +1,6 @@
 # SPEC — Créno, le chatbot de réservation du VerticalSquad Club
 
-Version : 1.11 · Date : 10 décembre 2026 · Statut : validée · Mode : complet
+Version : 1.12 · Date : 10 décembre 2026 · Statut : validée · Mode : complet
 
 Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
 
@@ -227,6 +227,7 @@ Règles de la table `journal` :
 
 ### Dans le chat
 - Réponse en texte, avec un lien vers la page du membre.
+- Les cartes affichées sous la réponse sont les créneaux rendus par `lister_creneaux` pendant ce message, sans doublon, tels que le serveur d'outils les a calculés. Le texte du modèle ne les modifie jamais.
 - Chaque créneau présenté affiche : titre, type, date, horaires, site et espace, intérieur ou extérieur, niveau requis, places restantes, météo prévue pour l'extérieur. Pour le responsable, s'y ajoute le statut : ouvert, annulé ou annulé pour météo, affiché de façon visible.
 - À partir de l'étape 3 : chaque réponse tirée d'un document cite sa source, par exemple « Règlement intérieur, RI-5 ».
 
@@ -324,6 +325,7 @@ Le bot ne doit jamais :
 ### Modèle
 - **Départ** : Claude Haiku 5.5, identifiant exact `claude-haiku-5-5` (vérifié le 9 décembre 2026 dans la documentation Anthropic, sans suffixe de date).
 - **Repli** si les tests échouent : Claude Sonnet 5.5 (`claude-sonnet-5-5`), après recalcul du coût.
+- **Réglages de l'appel** : réflexion adaptative (celle par défaut de Haiku 5.5), effort `medium` (valeur par défaut), 4 096 tokens de sortie au plus, réflexion comprise. Aucun paramètre d'échantillonnage : Haiku 5.5 les refuse. L'effort est à ajuster avec le jeu de tests de référence.
 - Tarifs vérifiés le 9 décembre 2026, par million de tokens : Haiku 5.5 à 0,10 $ en entrée et 0,50 $ en sortie ; Sonnet 5.5 à 2 $ et 10 $.
 - ⚠️ Pour Haiku 5.5, ces tarifs valent pour une demande de 100 000 tokens au plus. Au-delà : 0,50 $ et 2,50 $. Nos demandes restent loin en dessous (historique limité à 20 messages), mais `budget.ts` applique les deux tarifs.
 
@@ -385,6 +387,7 @@ Le bot ne doit jamais :
    - Chaque requête reçoit un serveur MCP neuf, construit pour l'identité du jeton. Les outils la reçoivent de ce serveur, jamais de leurs paramètres, qui refusent toute clé inattendue.
    - Origine `confirmation` : seule la route du bouton « Confirmer » la signe. Un outil d'écriture appelé avec une autre origine fait une vérification à blanc : il rend le résumé et les avertissements, sans rien écrire. Deuxième protection, en plus de l'action en attente du back.
    - Le jeton change à chaque appel alors que la connexion reste ouverte : il voyage dans chaque appel d'outil, pas dans la connexion.
+   - Côté back, chaque appel range son jeton dans un `AsyncLocalStorage` de Node, relu par le SDK MCP au moment d'envoyer la requête : plusieurs personnes partagent la connexion sans que leurs identités se mélangent.
 8. **Porte unique** : toute opération sur les créneaux et les réservations passe par le serveur d'outils, qu'elle vienne du chat ou d'une page. Le back ne touche jamais à ces tables.
 9. Les opérations réservées aux pages, comme remplacer une séance, sont refusées quand la demande vient du chat.
 10. Le back garde sa connexion ouverte avec le serveur d'outils, au lieu d'en rouvrir une à chaque demande.
@@ -461,7 +464,7 @@ Demande de l'utilisateur : mettre en place des mécanismes pour sécuriser le ch
 - **Injection de prompt** : tout contenu externe (message, résultat d'outil, météo, passage de document) est encadré par des balises et traité comme une donnée. Aucune écriture sans clic.
 - **Pas de supposition** : sans résultat d'outil ou de document, le bot dit qu'il ne sait pas. La source citée doit figurer parmi les passages retrouvés, vérification faite par le code.
 - **Déterminisme** : places libres, niveaux, délais de 24 h, chevauchements et verdict météo calculés par le code.
-- **Données personnelles minimales** dans ce qui passe par le modèle. Mots de passe et jetons hachés, jamais dans le contexte ni le journal.
+- **Données personnelles minimales** dans ce qui passe par le modèle : le prénom, le profil et le niveau de la personne connectée, jamais son nom ni son e-mail. Mots de passe et jetons hachés, jamais dans le contexte ni le journal.
 - **Limites d'exécution** : voir la section suivante.
 - **Secrets** dans `.env` ; `.gitignore` pour `.env`, journaux et données.
 - **Modèle appelé côté serveur uniquement**, origines autorisées en liste blanche.
@@ -483,12 +486,13 @@ Demande de l'utilisateur : mettre en place des mécanismes pour sécuriser le ch
 - Appels d'outils par message : 8 au maximum.
 - Messages : 20 par jour et par membre. Au-delà, le chat du membre est bloqué jusqu'au lendemain. Un message fixe, écrit par le code, renvoie vers le responsable au 04/2683957.
 - Le responsable n'a pas de limite de messages. Le plafond par conversation s'applique à tous ; le plafond journalier ne concerne que les membres.
-- Historique envoyé au modèle : les 20 derniers messages.
+- Historique envoyé au modèle : les 20 derniers messages. Les messages reçus et les réponses du bot comptent ; les appels d'outils de ces tours sont gardés. L'historique commence toujours par un message reçu. La réflexion du modèle n'est pas rejouée d'un message à l'autre.
 - Plafond de coût : 0,10 $ par conversation ; 2 $ par jour pour l'ensemble des conversations de tous les membres. Les conversations du responsable n'entrent pas dans ce plafond journalier (valeurs pour Haiku, à relever si changement de modèle).
 - Un jour va de minuit à minuit, heure de Bruxelles, pour le plafond journalier comme pour les 20 messages par jour.
 - Toute limite atteinte arrête le bot proprement, avec un message clair et une ligne au journal.
 - Open-Meteo indisponible : le bot dit que la météo n'est pas connue, sans rien inventer.
-- Claude : 30 secondes au plus par appel, 3 appels au total (un essai, puis deux nouvelles tentatives, seulement après un échec passager : réseau, délai dépassé, service en panne ou surchargé). Au pire, environ 1 min 30 avant un message d'erreur clair (décision du 10 décembre 2026).
+- Claude : 30 secondes au plus par appel, 3 appels au total (un essai, puis deux nouvelles tentatives, seulement après un échec passager : réseau, délai dépassé, service en panne ou surchargé). Au pire, environ 1 min 30 avant un message d'erreur clair (décision du 10 décembre 2026). L'attente totale est bornée à 95 secondes, même si le service demande d'attendre plus longtemps avant de réessayer.
+- Réponses de `POST /api/chat` : 200 avec la réponse du bot ; 400 pour un message refusé (vide, trop long, clé en trop) ; 429 quand une limite est atteinte ; 503 quand Claude reste injoignable. Chaque refus porte un texte écrit par le code.
 - Open-Meteo : 5 secondes au plus par appel, 3 appels au total (un essai, puis deux nouvelles tentatives, seulement après un échec passager : réseau, délai dépassé, service en panne ou surchargé). Au pire, 15 secondes avant « météo inconnue » (décision du 9 décembre 2026).
 - Ollama indisponible : le bot dit que les documents ne sont pas consultables pour le moment, sans rien inventer. Les réservations continuent de fonctionner.
 - Météo gardée en mémoire 30 minutes par coordonnées. Les deux espaces d'un même site partagent la même prévision.
@@ -774,3 +778,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.9 — 10 décembre 2026 — serveur d'outils : adaptateurs MCP `express` et `node` figés ; jeton vérifié par `server-kit` plutôt que par le SDK ; un serveur MCP par requête ; séances commencées jamais listées ; heures données en heure de Bruxelles ; trois statuts pour `reserver`. Fuseau horaire ajouté à `server-kit`.
 - 1.10 — 10 décembre 2026 — données de démonstration : chaque script vit dans la partie dont il utilise le compte de base (comptes dans le back, créneaux dans le serveur d'outils), `scripts/` garde les outils hors de l'application ; liste des six comptes ; semaine type ; relance sans suppression (créneaux absents seulement, comptes existants remis à neuf et débloqués) ; figurants qui réservent par la fonction du clic. Les lieux restent ajoutés par la migration `003_lieux.sql`.
 - 1.11 — 10 décembre 2026 — back : délai et nouvelles tentatives pour Claude (30 s, 3 appels au total) ; session de 8 h comptée depuis la connexion ; compteur d'échecs remis à zéro à la fin du blocage ; même message pour une adresse inconnue et un mauvais mot de passe.
+- 1.12 — 10 décembre 2026 — agent et chat : réglages de l'appel à Claude (effort `medium`, 4 096 tokens), attente totale bornée à 95 s, historique précisé, cartes tirées des résultats de `lister_creneaux`, seul le prénom envoyé au modèle, jeton propre à chaque appel côté back, réponses de `POST /api/chat`.

@@ -154,6 +154,26 @@ export type ConfirmationReponse = z.infer<typeof confirmationReponseSchema>;
 // Le modèle n'envoie que ces paramètres : jamais d'identité, qui vient du jeton signé.
 // Objets stricts : un paramètre en trop (par exemple un identifiant de membre) fait refuser l'appel.
 
+/**
+ * Nom et description de chaque outil, tels que le modèle les lit. Ils vivent ici pour que le serveur d'outils
+ * qui les déclare et le back qui les présente au modèle utilisent exactement le même texte.
+ */
+export const OUTIL_LISTER_CRENEAUX = {
+  nom: 'lister_creneaux',
+  description:
+    'Liste les créneaux à venir du club, avec les places restantes et la météo prévue pour les séances ' +
+    'en extérieur. Sans période : les 7 prochains jours. Au plus 31 jours par demande. Les heures sont ' +
+    'celles de Bruxelles. Les valeurs (places, météo) sont calculées par le serveur : ne les modifie pas.',
+} as const;
+
+export const OUTIL_RESERVER = {
+  nom: 'reserver',
+  description:
+    'Prépare la réservation d’un créneau pour la personne connectée. Rien n’est écrit : le serveur vérifie ' +
+    'les règles et rend un résumé, puis la personne confirme elle-même par un bouton. Si la réservation est ' +
+    'refusée, explique la raison donnée et propose d’autres créneaux.',
+} as const;
+
 /** Paramètres de `lister_creneaux`. Les dates sont des jours de Bruxelles, au format AAAA-MM-JJ. */
 export const listerCreneauxParametresSchema = z.strictObject({
   du: z.iso

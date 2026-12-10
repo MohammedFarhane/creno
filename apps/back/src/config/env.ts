@@ -4,6 +4,7 @@
  * Deux lectures : celle du script des comptes de démonstration, et celle du serveur HTTP du back.
  */
 import * as z from 'zod';
+import { LONGUEUR_MIN_SECRET } from '@creno/server-kit';
 import { LONGUEUR_MIN_MOT_DE_PASSE } from './settings.js';
 
 const texteRequis = z.string().min(1);
@@ -46,11 +47,18 @@ const envServeurSchema = z.object({
   BACK_BIND_HOST: texteRequis.default('127.0.0.1'),
   /** Adresse du front, seule origine permise pour les routes qui écrivent (SPEC.md, « Garde-fous retenus », Session). */
   FRONT_ORIGIN: z.url().default('http://localhost:8080'),
+  /** Clé d'API Anthropic, fournie par le centre de formation. */
+  ANTHROPIC_API_KEY: texteRequis,
+  /** Secret de signature du jeton joint à chaque appel du serveur d'outils. */
+  TOKEN_SECRET: z.string().min(LONGUEUR_MIN_SECRET),
+  /** Adresse du serveur MCP. Dans Docker : http://tools-server:3100/mcp. */
+  TOOLS_URL: z.url().default('http://127.0.0.1:3100/mcp'),
 });
 export type EnvServeur = z.infer<typeof envServeurSchema>;
 
 /**
- * Lit les variables du serveur HTTP du back. Il se connecte avec le compte creno_back.
+ * Lit les variables du serveur HTTP du back. Il se connecte avec le compte creno_back,
+ * appelle Claude avec la clé d'API et le serveur d'outils avec le secret du jeton.
  *
  * @param source variables d'environnement (process.env par défaut).
  * @throws Error qui nomme les variables en cause, jamais leur valeur.

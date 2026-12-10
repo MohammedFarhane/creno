@@ -1,6 +1,6 @@
 # SPEC — Créno, le chatbot de réservation du VerticalSquad Club
 
-Version : 1.10 · Date : 10 décembre 2026 · Statut : validée · Mode : complet
+Version : 1.11 · Date : 10 décembre 2026 · Statut : validée · Mode : complet
 
 Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
 
@@ -446,8 +446,10 @@ Demande de l'utilisateur : mettre en place des mécanismes pour sécuriser le ch
 - **Périmètre vérifié par chaque outil** : profil, et appartenance de la réservation au membre connecté.
 - **Identité** issue de la session, jamais d'un paramètre du modèle.
 - **Serveur d'outils isolé** : réseau interne uniquement, jeton signé exigé à chaque appel.
-- **Session** : cookie inaccessible aux scripts de la page et refusé depuis un autre site. L'origine est vérifiée sur toute route qui écrit, dont celle du bouton « Confirmer ». Une session expire après 8 heures (valeur des réglages).
+- **Session** : cookie inaccessible aux scripts de la page et refusé depuis un autre site. L'origine est vérifiée sur toute route qui écrit, dont celle du bouton « Confirmer ». Une session expire 8 heures après la connexion, même si la personne reste active (valeur des réglages ; décision du 10 décembre 2026).
 - **Connexion** : 5 échecs de suite bloquent le compte 15 minutes. Mot de passe de 12 caractères au minimum, haché avec argon2id.
+  - À la fin du blocage, le compteur repart de zéro : 5 nouveaux essais. Une connexion réussie le remet aussi à zéro (décision du 10 décembre 2026).
+  - Même message pour une adresse inconnue et pour un mauvais mot de passe : on ne révèle pas quelles adresses ont un compte.
 - **Deux comptes PostgreSQL, tous deux sans droit de suppression.**
   - Compte du back : lit et écrit les membres, les sessions et les actions en attente. Aucun accès aux créneaux ni aux réservations.
   - Compte du serveur d'outils : lit, ajoute et modifie les créneaux et les réservations ; lit les lieux et les morceaux de documents. Dans la table des membres, il lit seulement le nom, le niveau, le profil et l'e-mail, jamais le mot de passe ni le jeton d'activation.
@@ -486,6 +488,7 @@ Demande de l'utilisateur : mettre en place des mécanismes pour sécuriser le ch
 - Un jour va de minuit à minuit, heure de Bruxelles, pour le plafond journalier comme pour les 20 messages par jour.
 - Toute limite atteinte arrête le bot proprement, avec un message clair et une ligne au journal.
 - Open-Meteo indisponible : le bot dit que la météo n'est pas connue, sans rien inventer.
+- Claude : 30 secondes au plus par appel, 3 appels au total (un essai, puis deux nouvelles tentatives, seulement après un échec passager : réseau, délai dépassé, service en panne ou surchargé). Au pire, environ 1 min 30 avant un message d'erreur clair (décision du 10 décembre 2026).
 - Open-Meteo : 5 secondes au plus par appel, 3 appels au total (un essai, puis deux nouvelles tentatives, seulement après un échec passager : réseau, délai dépassé, service en panne ou surchargé). Au pire, 15 secondes avant « météo inconnue » (décision du 9 décembre 2026).
 - Ollama indisponible : le bot dit que les documents ne sont pas consultables pour le moment, sans rien inventer. Les réservations continuent de fonctionner.
 - Météo gardée en mémoire 30 minutes par coordonnées. Les deux espaces d'un même site partagent la même prévision.
@@ -770,3 +773,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.8 — 9 décembre 2026 — période de `lister_creneaux` (7 jours par défaut, 31 au plus) et limites d'Open-Meteo (5 s par appel, 3 appels au total) fixées par l'utilisateur. Heures examinées par le verdict météo précisées. Commande séparée pour l'appel réel à Open-Meteo.
 - 1.9 — 10 décembre 2026 — serveur d'outils : adaptateurs MCP `express` et `node` figés ; jeton vérifié par `server-kit` plutôt que par le SDK ; un serveur MCP par requête ; séances commencées jamais listées ; heures données en heure de Bruxelles ; trois statuts pour `reserver`. Fuseau horaire ajouté à `server-kit`.
 - 1.10 — 10 décembre 2026 — données de démonstration : chaque script vit dans la partie dont il utilise le compte de base (comptes dans le back, créneaux dans le serveur d'outils), `scripts/` garde les outils hors de l'application ; liste des six comptes ; semaine type ; relance sans suppression (créneaux absents seulement, comptes existants remis à neuf et débloqués) ; figurants qui réservent par la fonction du clic. Les lieux restent ajoutés par la migration `003_lieux.sql`.
+- 1.11 — 10 décembre 2026 — back : délai et nouvelles tentatives pour Claude (30 s, 3 appels au total) ; session de 8 h comptée depuis la connexion ; compteur d'échecs remis à zéro à la fin du blocage ; même message pour une adresse inconnue et un mauvais mot de passe.

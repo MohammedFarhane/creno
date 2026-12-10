@@ -1,7 +1,7 @@
 /**
  * Lecture et vérification des variables d'environnement du back.
  * Les secrets viennent de .env (par Docker Compose, ou par la configuration des tests) ; jamais du code.
- * Pour l'instant, une seule lecture : celle du script des comptes de démonstration.
+ * Deux lectures : celle du script des comptes de démonstration, et celle du serveur HTTP du back.
  */
 import * as z from 'zod';
 import { LONGUEUR_MIN_MOT_DE_PASSE } from './settings.js';
@@ -28,13 +28,43 @@ export type EnvDemo = z.infer<typeof envDemoSchema>;
  * @throws Error si une variable manque ou est invalide.
  */
 export function lireEnvDemo(source: NodeJS.ProcessEnv = process.env): EnvDemo {
-  const resultat = envDemoSchema.safeParse(source);
+  return lire(
+    envDemoSchema,
+    source,
+    ` ; DEMO_PASSWORD doit compter au moins ${LONGUEUR_MIN_MOT_DE_PASSE} caractères`,
+  );
+}
+
+const envServeurSchema = z.object({
+  DB_HOST: texteRequis,
+  DB_PORT: z.coerce.number().int().positive().default(5432),
+  DB_NAME: texteRequis,
+  DB_BACK_PASSWORD: texteRequis,
+  /** Port d'écoute du back, sur le réseau interne de Docker. */
+  BACK_PORT: z.coerce.number().int().positive().default(3200),
+  /** Adresse d'écoute : 127.0.0.1 sur le poste, 0.0.0.0 dans son conteneur. */
+  BACK_BIND_HOST: texteRequis.default('127.0.0.1'),
+  /** Adresse du front, seule origine permise pour les routes qui écrivent (SPEC.md, « Garde-fous retenus », Session). */
+  FRONT_ORIGIN: z.url().default('http://localhost:8080'),
+});
+export type EnvServeur = z.infer<typeof envServeurSchema>;
+
+/**
+ * Lit les variables du serveur HTTP du back. Il se connecte avec le compte creno_back.
+ *
+ * @param source variables d'environnement (process.env par défaut).
+ * @throws Error qui nomme les variables en cause, jamais leur valeur.
+ */
+export function lireEnvServeur(source: NodeJS.ProcessEnv = process.env): EnvServeur {
+  return lire(envServeurSchema, source, '');
+}
+
+/** Valide les variables ; en cas d'erreur, le message nomme les variables, jamais leur valeur. */
+function lire<T>(schema: z.ZodType<T>, source: NodeJS.ProcessEnv, precision: string): T {
+  const resultat = schema.safeParse(source);
   if (!resultat.success) {
     const noms = [...new Set(resultat.error.issues.map((probleme) => probleme.path.join('.')))];
-    throw new Error(
-      `Variables d'environnement manquantes ou invalides : ${noms.join(', ')} (voir .env.example ; ` +
-        `DEMO_PASSWORD doit compter au moins ${LONGUEUR_MIN_MOT_DE_PASSE} caractères).`,
-    );
+    throw new Error(`Variables d'environnement manquantes ou invalides : ${noms.join(', ')} (voir .env.example${precision}).`);
   }
   return resultat.data;
 }

@@ -8,6 +8,7 @@ import { maintenant, versIsoBruxelles, type Identite } from '@creno/server-kit';
 import {
   listerCreneauxParametresSchema,
   listerCreneauxResultatSchema,
+  OUTIL_LISTER_CRENEAUX,
   type CreneauAffiche,
   type ListerCreneauxParametres,
   type ListerCreneauxResultat,
@@ -20,12 +21,10 @@ import { placesRestantes } from '../rules/places.js';
 import { meteoDesSeances } from '../weather/meteo-seances.js';
 import { journaliser, proteger, refus, resultat, verifierProfil, type Dependances } from './commun.js';
 
-export const NOM_OUTIL = 'lister_creneaux';
+export const NOM_OUTIL = OUTIL_LISTER_CRENEAUX.nom;
 
-const DESCRIPTION =
-  'Liste les créneaux à venir du club, avec les places restantes et la météo prévue pour les séances ' +
-  'en extérieur. Sans période : les 7 prochains jours. Au plus 31 jours par demande. Les heures sont ' +
-  'celles de Bruxelles. Les valeurs (places, météo) sont calculées par le serveur : ne les modifie pas.';
+/** Description lue par le modèle, partagée avec le back (@creno/shared). */
+const DESCRIPTION = OUTIL_LISTER_CRENEAUX.description;
 
 /**
  * Liste les créneaux pour la personne du jeton.

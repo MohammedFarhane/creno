@@ -10,6 +10,7 @@ import {
   LIBELLES_ESPACE,
   LIBELLES_NIVEAU,
   LIBELLES_TYPE_CRENEAU,
+  OUTIL_RESERVER,
   reserverParametresSchema,
   reserverResultatSchema,
   type MeteoAffichee,
@@ -29,12 +30,10 @@ import { placesRestantes } from '../rules/places.js';
 import { meteoDesSeances } from '../weather/meteo-seances.js';
 import { journaliser, proteger, refus, resultat, verifierProfil, type Dependances } from './commun.js';
 
-export const NOM_OUTIL = 'reserver';
+export const NOM_OUTIL = OUTIL_RESERVER.nom;
 
-const DESCRIPTION =
-  'Prépare la réservation d’un créneau pour la personne connectée. Rien n’est écrit : le serveur vérifie ' +
-  'les règles et rend un résumé, puis la personne confirme elle-même par un bouton. Si la réservation est ' +
-  'refusée, explique la raison donnée et propose d’autres créneaux.';
+/** Description lue par le modèle, partagée avec le back (@creno/shared). */
+const DESCRIPTION = OUTIL_RESERVER.description;
 
 /** Refus d'une règle métier : la raison et son explication, écrites par le code. */
 interface RefusReservation {

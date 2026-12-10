@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const RACINE = fileURLToPath(new URL('../../../../', import.meta.url));
-/** Dossiers de code serveur. Le back s'ajoutera ici dès qu'il existera. */
+/** Dossiers de code serveur : les deux serveurs et leur outillage commun. */
 const DOSSIERS = ['packages/server-kit/src', 'apps/tools-server/src', 'apps/back/src'];
 const SEUL_FICHIER_PERMIS = 'packages/server-kit/src/horloge.ts';
 const LECTURES_INTERDITES = [/new Date\(\s*\)/, /\bDate\.now\(/];

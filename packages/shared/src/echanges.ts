@@ -149,3 +149,69 @@ export const confirmationReponseSchema = z.strictObject({
   texte: z.string(),
 });
 export type ConfirmationReponse = z.infer<typeof confirmationReponseSchema>;
+
+// --- Outils du serveur d'outils (SPEC.md, « Outils et périmètre de chaque outil ») ---
+// Le modèle n'envoie que ces paramètres : jamais d'identité, qui vient du jeton signé.
+// Objets stricts : un paramètre en trop (par exemple un identifiant de membre) fait refuser l'appel.
+
+/** Paramètres de `lister_creneaux`. Les dates sont des jours de Bruxelles, au format AAAA-MM-JJ. */
+export const listerCreneauxParametresSchema = z.strictObject({
+  du: z.iso
+    .date()
+    .optional()
+    .describe('Premier jour cherché, au format AAAA-MM-JJ (heure de Bruxelles). Par défaut : maintenant.'),
+  au: z.iso
+    .date()
+    .optional()
+    .describe('Dernier jour cherché, compris, au format AAAA-MM-JJ. Par défaut : 7 jours après le début.'),
+});
+export type ListerCreneauxParametres = z.infer<typeof listerCreneauxParametresSchema>;
+
+/** Résultat de `lister_creneaux` : la période réellement cherchée et les créneaux, calculés par le code. */
+export const listerCreneauxResultatSchema = z.strictObject({
+  debut: dateHeureSchema,
+  fin: dateHeureSchema,
+  creneaux: z.array(creneauAfficheSchema),
+});
+export type ListerCreneauxResultat = z.infer<typeof listerCreneauxResultatSchema>;
+
+/** Paramètres de `reserver` : le créneau seulement. Le membre est celui du jeton. */
+export const reserverParametresSchema = z.strictObject({
+  creneauId: z.int().positive().describe('Identifiant du créneau, tel que lister_creneaux le donne.'),
+});
+export type ReserverParametres = z.infer<typeof reserverParametresSchema>;
+
+/** Raisons d'un refus de réservation, toutes décidées par le code (SPEC.md, « Règles métier », Réserver). */
+export const RAISONS_REFUS_RESERVATION = [
+  'creneau_introuvable',
+  'creneau_annule',
+  'seance_commencee',
+  'niveau_insuffisant',
+  'deja_reserve',
+  'complet',
+  'chevauchement',
+] as const;
+export const raisonRefusReservationSchema = z.enum(RAISONS_REFUS_RESERVATION);
+export type RaisonRefusReservation = z.infer<typeof raisonRefusReservationSchema>;
+
+/**
+ * Issue de `reserver` :
+ * - `a_confirmer` : vérification à blanc, rien n'est écrit (toute origine sauf le bouton « Confirmer ») ;
+ * - `reservee` : écrite, après le clic et une nouvelle vérification ;
+ * - `refusee` : une règle n'est pas respectée, rien n'est écrit.
+ */
+export const STATUTS_RESULTAT_RESERVER = ['a_confirmer', 'reservee', 'refusee'] as const;
+
+/**
+ * Résultat de `reserver`. Le résumé est toujours écrit par le code : ce qui sera réservé, ce qui l'a été,
+ * ou pourquoi c'est refusé. La personne confirme ce texte-là, jamais une reformulation du modèle.
+ */
+export const reserverResultatSchema = z.strictObject({
+  statut: z.enum(STATUTS_RESULTAT_RESERVER),
+  creneauId: z.int().positive(),
+  resume: z.string(),
+  avertissements: z.array(z.string()),
+  raisonRefus: raisonRefusReservationSchema.nullable(),
+  reservationId: z.int().positive().nullable(),
+});
+export type ReserverResultat = z.infer<typeof reserverResultatSchema>;

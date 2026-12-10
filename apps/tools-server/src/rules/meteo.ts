@@ -3,7 +3,7 @@
  * SPEC.md, « Météo dans le chat », et consignes CS-5 du club. Le code rend le verdict ; le modèle l'explique.
  * Les prévisions arrivent déjà chargées (dossier weather/) : ce fichier ne fait aucun appel réseau.
  */
-import type { CritereMeteo, MeteoAffichee, Previsions } from '@creno/shared';
+import type { CritereMeteo, Espace, MeteoAffichee, Previsions } from '@creno/shared';
 import type { SeuilsMeteo } from '../config/settings.js';
 import type { Periode } from './chevauchement.js';
 
@@ -22,6 +22,14 @@ export interface HeureMeteo {
   readonly pluieMm: number | null;
   /** Vent à cet instant (km/h). */
   readonly ventKmh: number | null;
+}
+
+/**
+ * Dit si un espace est en extérieur (SPEC.md, « Entrées ») : mur extérieur et falaise.
+ * Seules les séances en extérieur reçoivent un verdict météo ; la salle est à l'abri.
+ */
+export function estExterieur(espace: Espace): boolean {
+  return espace === 'mur_exterieur' || espace === 'falaise';
 }
 
 /** Verdict quand la météo n'est pas connue : rien n'est inventé. */

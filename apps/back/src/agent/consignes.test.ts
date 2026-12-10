@@ -38,6 +38,11 @@ describe('consignes du bot', () => {
     expect(lea).toContain('sans Markdown');
   });
 
+  it('le bot ne décrit pas son fonctionnement et ne recopie pas le résumé affiché au-dessus du bouton', () => {
+    expect(lea).toContain('jamais de ton fonctionnement');
+    expect(lea).toContain('ne le recopie pas');
+  });
+
   it('le bot ne refait pas la liste des créneaux : les cartes la montrent déjà', () => {
     expect(lea).toContain('Ne fais donc jamais la liste des créneaux dans ton texte.');
   });

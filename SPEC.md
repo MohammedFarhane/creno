@@ -220,6 +220,7 @@ Règles de la table `journal` :
 ### Le bot
 - Il tutoie, sur un ton chaleureux et sympathique.
 - Il écrit en texte simple, sans Markdown (ni astérisques, ni titres, ni tableaux) : le site affiche son texte tel quel. Les listes à tirets restent permises.
+- Il parle de ce qui sert à la personne, jamais de son fonctionnement : il n'annonce pas ce qui n'arrive pas (« pas d'avertissement ») et ne rappelle pas le profil ni les droits. Il ne recopie pas le résumé de la réservation, déjà affiché au-dessus du bouton « Confirmer » (constaté à l'essai du 10 décembre 2026).
 - Il ne refait pas la liste des créneaux : les cartes, une par créneau, la montrent déjà. Il écrit deux ou trois phrases : combien de créneaux, lesquels conviennent le mieux et pourquoi, puis une question (constaté à l'essai du 10 décembre 2026 : texte et cartes se répétaient).
 - Il refuse toute question hors sujet (hors réservations et, à partir de l'étape 3, documents du club).
 - Question sans réponse dans les documents : il dit qu'il ne sait pas, n'invente rien, et donne le contact.
@@ -798,4 +799,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.15 — 10 décembre 2026 — essai avec le vrai modèle (0,006 $ pour deux essais) : placé du côté du bot, le résultat du clic lui faisait croire qu'il avait annoncé la réservation avant le clic, et il se corrigeait à tort. Le résultat du clic revient désormais du côté de la personne, entre balises `<clic_bouton>`, et fait foi.
 - 1.16 — 10 décembre 2026 — le nom « Créno », en haut à gauche, mène à l'accueil. Page d'accueil ajoutée aux pages prévues, contenu à définir (« Questions ouvertes ») ; en attendant, l'accueil mène au chat.
 - 1.17 — 10 décembre 2026 — page du chat : le bot écrit en texte simple, sans Markdown ; sa réponse apparaît lettre par lettre (1,5 s au plus, d'un coup si le système demande moins d'animations) ; les refus du back s'affichent dans le fil ; chaque ouverture de la page commence une nouvelle conversation ; le bot ne refait pas dans son texte la liste des créneaux que les cartes montrent.
-- 1.18 — 10 décembre 2026 — le responsable peut réserver pour lui-même, sans contrôle de niveau, avec toutes les autres règles du membre ; `reserver` est permis aux deux profils. Question ouverte : modifier et annuler pour le responsable.
+- 1.18 — 10 décembre 2026 — le responsable peut réserver pour lui-même, sans contrôle de niveau, avec toutes les autres règles du membre ; `reserver` est permis aux deux profils. Question ouverte : modifier et annuler pour le responsable ; le bot ne décrit pas son fonctionnement et ne recopie pas le résumé affiché au-dessus du bouton.

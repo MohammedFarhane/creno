@@ -34,7 +34,7 @@ export function consignesSysteme(personne: { nom: string; profil: Profil; niveau
     PROFIL: LIBELLES_PROFIL[personne.profil],
     NIVEAU:
       personne.niveau === null
-        ? 'aucun : en tant que responsable, la personne peut réserver tout créneau, quel que soit le niveau requis'
+        ? 'aucun ; le niveau requis ne compte pas pour elle : elle peut réserver tout créneau'
         : LIBELLES_NIVEAU[personne.niveau],
     DATE: FORMAT_DATE.format(instant),
     JOUR: jourBruxelles(instant),

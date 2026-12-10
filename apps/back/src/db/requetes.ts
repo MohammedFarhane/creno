@@ -1,6 +1,6 @@
 /**
- * Requêtes écrites à l'avance du back sur la table des membres. Toutes sont paramétrées ($1, $2…).
- * Pour l'instant : ce qu'il faut au script des comptes de démonstration.
+ * Requêtes écrites à l'avance du back : membres, connexion, sessions, journal et actions en attente.
+ * Toutes sont paramétrées ($1, $2…). Le compte du back n'a aucun accès aux créneaux ni aux réservations.
  */
 import type { Niveau, Profil } from '@creno/shared';
 import type pg from 'pg';
@@ -182,6 +182,96 @@ export async function coutDesMembres(db: pg.Pool, debut: Date, fin: Date): Promi
     [debut, fin],
   );
   return rows[0]?.total ?? 0;
+}
+
+// --- Actions en attente (SPEC.md, « Tables techniques » et « Validation humaine ») ---
+// Jamais supprimées : seul le statut change. L'index unique de la base garantit une seule action
+// en attente par conversation.
+
+/** Statuts d'une action en attente, tels que la table les accepte. */
+export type StatutAction = 'en_attente' | 'confirmee' | 'abandonnee' | 'remplacee' | 'refusee' | 'expiree';
+
+/** Une action en attente, telle que la base la garde. */
+export interface ActionLue {
+  readonly id: string;
+  readonly membreId: number;
+  readonly conversationId: string;
+  readonly outil: string;
+  readonly parametres: Record<string, unknown>;
+  readonly empreinte: string;
+  readonly expireA: Date;
+  readonly statut: StatutAction;
+}
+
+/**
+ * Ferme l'action en attente d'une conversation, s'il y en a une, avant d'en ajouter une nouvelle :
+ * « remplacée », ou « expirée » si son délai était déjà passé.
+ */
+export async function fermerActionDeLaConversation(client: pg.PoolClient, conversationId: string, instant: Date): Promise<void> {
+  await client.query(
+    `UPDATE actions_en_attente
+        SET statut = CASE WHEN expire_a <= $2 THEN 'expiree' ELSE 'remplacee' END
+      WHERE conversation_id = $1 AND statut = 'en_attente'`,
+    [conversationId, instant],
+  );
+}
+
+/** Ajoute une action en attente. */
+export async function ajouterAction(
+  client: pg.PoolClient,
+  action: Omit<ActionLue, 'statut'> & { readonly creeeA: Date },
+): Promise<void> {
+  await client.query(
+    `INSERT INTO actions_en_attente (id, membre_id, conversation_id, outil, parametres, empreinte, creee_a, expire_a)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [
+      action.id,
+      action.membreId,
+      action.conversationId,
+      action.outil,
+      JSON.stringify(action.parametres),
+      action.empreinte,
+      action.creeeA,
+      action.expireA,
+    ],
+  );
+}
+
+/** Une action en attente par son identifiant ; `undefined` si elle n'existe pas. */
+export async function lireAction(db: pg.Pool, id: string): Promise<ActionLue | undefined> {
+  const { rows } = await db.query<{
+    id: string;
+    membre_id: string;
+    conversation_id: string;
+    outil: string;
+    parametres: Record<string, unknown>;
+    empreinte: string;
+    expire_a: Date;
+    statut: StatutAction;
+  }>('SELECT id, membre_id, conversation_id, outil, parametres, empreinte, expire_a, statut FROM actions_en_attente WHERE id = $1', [id]);
+  const ligne = rows[0];
+  return ligne === undefined
+    ? undefined
+    : {
+        id: ligne.id,
+        membreId: Number(ligne.membre_id),
+        conversationId: ligne.conversation_id,
+        outil: ligne.outil,
+        parametres: ligne.parametres,
+        empreinte: ligne.empreinte,
+        expireA: ligne.expire_a,
+        statut: ligne.statut,
+      };
+}
+
+/**
+ * Fait passer une action d'un statut à un autre, seulement si elle a encore le statut attendu.
+ * Une seule requête : de deux clics simultanés, un seul peut réussir.
+ * @returns true si le statut a changé.
+ */
+export async function changerStatutAction(db: pg.Pool, id: string, de: StatutAction, vers: StatutAction): Promise<boolean> {
+  const { rowCount } = await db.query('UPDATE actions_en_attente SET statut = $3 WHERE id = $1 AND statut = $2', [id, de, vers]);
+  return rowCount === 1;
 }
 
 /** Une ligne du journal qui sert à reconstruire la conversation. */

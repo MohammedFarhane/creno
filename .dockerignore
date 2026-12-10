@@ -1,0 +1,18 @@
+# Ce qui n'entre jamais dans une image Docker (SPEC.md, « Docker »).
+# Les secrets restent sur le poste : Docker Compose les passe au lancement, jamais à la construction.
+.env
+.env.*
+!.env.example
+
+# Reconstruits dans l'image : inutile et lent de les copier depuis le poste.
+**/node_modules
+**/dist
+**/.angular
+
+# Sans utilité dans une image.
+.git
+.claude
+**/*.log
+**/coverage
+documents-club
+scripts

@@ -1,6 +1,6 @@
 /**
- * Outils des tests du chat : le back en vrai HTTP, branché sur le vrai serveur d'outils et la base de test,
- * avec un faux modèle remplaçable à chaque test et un espion qui note les appels d'outils envoyés par le back.
+ * Outils des tests du chat et du bouton : le back en vrai HTTP, branché sur le vrai serveur d'outils et la base
+ * de test, avec un faux modèle remplaçable à chaque test et un espion qui note les appels d'outils envoyés par le back.
  */
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -30,10 +30,22 @@ export interface ChatDeTest {
   readonly appelsOutils: AppelEspionne[];
   /** Remplace le modèle pour les prochains messages. */
   utiliserModele(modele: Modele): void;
+  /** Coupe (true) ou rétablit (false) le serveur d'outils : coupé, chaque appel échoue comme une panne réseau. */
+  couperOutils(coupe: boolean): void;
   /** Ouvre une session neuve (donc une conversation neuve) à l'heure de l'horloge ; rend le cookie à envoyer. */
   seConnecter(qui: NomMembre): Promise<string>;
   /** Envoie un corps à `POST /api/chat`, avec l'origine du front. */
   envoyer(cookie: string | null, corps: unknown, origine?: string): Promise<Response>;
+  /** Envoie un corps à `POST /api/confirmation`, avec l'origine du front : le clic sur un bouton. */
+  cliquer(cookie: string | null, corps: unknown, origine?: string): Promise<Response>;
+  /** Clic sur « Nouvelle conversation » (`POST /api/conversation`). */
+  nouvelleConversation(cookie: string): Promise<Response>;
+  /**
+   * Ajoute un créneau ouvert en salle (8 places par défaut, niveau débutant), sur une plage de 2 h jamais utilisée
+   * par un autre créneau : entre le 19 et le 27 décembre 2026. Chaque test réserve ainsi sans chevauchement.
+   * @returns son identifiant.
+   */
+  creerCreneau(places?: number): Promise<number>;
   /** Numéro de la conversation en cours d'une session, lu en base (le navigateur ne le connaît pas). */
   conversationDe(cookie: string): Promise<string>;
   fermer(): Promise<void>;
@@ -45,9 +57,13 @@ export async function demarrerChat(): Promise<ChatDeTest> {
   const serveurOutils: ServeurOutilsDeTest = await demarrerServeurOutils();
   const reel = creerClientOutils({ url: serveurOutils.url, secret: SECRET_TEST });
   const appelsOutils: AppelEspionne[] = [];
+  let outilsCoupes = false;
   const outils: ClientOutils = {
     appeler(identite, outil, parametres) {
       appelsOutils.push({ identite, outil, parametres });
+      if (outilsCoupes) {
+        return Promise.reject(new Error('fetch failed (serveur d’outils coupé par le test)'));
+      }
       return reel.appeler(identite, outil, parametres);
     },
     fermer: () => reel.fermer(),
@@ -61,11 +77,18 @@ export async function demarrerChat(): Promise<ChatDeTest> {
     originesPermises: [ORIGINE_FRONT],
     modele: { envoyer: (demande) => modeleCourant.envoyer(demande) },
     outils,
+    secretEmpreinte: SECRET_TEST,
   });
   const serveur = await new Promise<Server>((resolve) => {
     const s = application.listen(0, '127.0.0.1', () => resolve(s));
   });
   const base = `http://127.0.0.1:${(serveur.address() as AddressInfo).port}`;
+  let creneauxCrees = 0;
+  const poster = (chemin: string, cookie: string | null, corps: unknown, origine: string) => {
+    const entetes: Record<string, string> = { 'content-type': 'application/json', origin: origine };
+    if (cookie !== null) entetes.cookie = cookie;
+    return fetch(`${base}${chemin}`, { method: 'POST', headers: entetes, body: JSON.stringify(corps) });
+  };
 
   return {
     donnees,
@@ -74,13 +97,38 @@ export async function demarrerChat(): Promise<ChatDeTest> {
     utiliserModele(modele) {
       modeleCourant = modele;
     },
+    couperOutils(coupe) {
+      outilsCoupes = coupe;
+    },
     async seConnecter(qui) {
       return `${NOM_COOKIE_SESSION}=${await ouvrirSession(db, donnees.membres[qui], maintenant())}`;
     },
     envoyer(cookie, corps, origine = ORIGINE_FRONT) {
-      const entetes: Record<string, string> = { 'content-type': 'application/json', origin: origine };
-      if (cookie !== null) entetes.cookie = cookie;
-      return fetch(`${base}/api/chat`, { method: 'POST', headers: entetes, body: JSON.stringify(corps) });
+      return poster('/api/chat', cookie, corps, origine);
+    },
+    cliquer(cookie, corps, origine = ORIGINE_FRONT) {
+      return poster('/api/confirmation', cookie, corps, origine);
+    },
+    nouvelleConversation(cookie) {
+      return poster('/api/conversation', cookie, {}, ORIGINE_FRONT);
+    },
+    async creerCreneau(places = 8) {
+      const jour = 19 + Math.floor(creneauxCrees / 6);
+      const heure = String(8 + 2 * (creneauxCrees % 6)).padStart(2, '0');
+      const fin = String(10 + 2 * (creneauxCrees % 6)).padStart(2, '0');
+      creneauxCrees += 1;
+      const admin = ouvrirPool('admin');
+      try {
+        const { rows } = await admin.query<{ id: string }>(
+          `INSERT INTO creneaux (debut, fin, type, titre, lieu_id, niveau_requis, nombre_places, statut)
+           SELECT $2, $3, 'libre', $4, lieu_id, 'debutant', $5, 'ouvert' FROM creneaux WHERE id = $1
+           RETURNING id`,
+          [donnees.creneaux.salleDemain, `2026-12-${jour}T${heure}:00:00+01:00`, `2026-12-${jour}T${fin}:00:00+01:00`, `Séance n° ${creneauxCrees}`, places],
+        );
+        return Number(rows[0]?.id);
+      } finally {
+        await admin.end();
+      }
     },
     async conversationDe(cookie) {
       const valeur = cookie.split('=')[1] as string;

@@ -19,6 +19,8 @@ export interface Dependances {
   readonly modele: Modele;
   /** Le client du serveur d'outils, seule porte vers les créneaux et les réservations. */
   readonly outils: ClientOutils;
+  /** Clé de l'empreinte des actions en attente : `TOKEN_SECRET`, jamais montrée ni journalisée. */
+  readonly secretEmpreinte: string;
 }
 
 // La session lue par `exigerSession`, rangée dans res.locals pour les routes qui suivent.

@@ -76,3 +76,10 @@ export function creerClientOutils(options: { url: URL; secret: string }): Client
     },
   };
 }
+
+/** Le texte d'un résultat d'outil, tel que le serveur d'outils l'a écrit. */
+export function texteDuResultat(resultat: CallToolResult): string {
+  return resultat.content
+    .flatMap((bloc) => (bloc.type === 'text' ? [bloc.text] : []))
+    .join('\n');
+}

@@ -4,6 +4,7 @@
  */
 import express, { type ErrorRequestHandler, type Express } from 'express';
 import { routesChat } from './api/chat.js';
+import { routesConfirmation } from './api/confirmation.js';
 import { routesConnexion } from './api/connexion.js';
 import { journaliser, repondreErreur, type Dependances } from './api/commun.js';
 import { exigerOrigine } from './api/gardes.js';
@@ -25,6 +26,7 @@ export function creerApplication(dependances: Dependances): Express {
   application.use('/api', express.json({ limit: TAILLE_MAX_REQUETE }));
   application.use('/api', routesConnexion(dependances));
   application.use('/api', routesChat(dependances));
+  application.use('/api', routesConfirmation(dependances));
 
   application.use('/api', (_requete, reponse) => {
     repondreErreur(reponse, 404, 'route_inconnue', 'Route inconnue.');

@@ -77,6 +77,11 @@ export const PLAFOND_CONVERSATION_DOLLARS = 0.1;
 /** Plafond de coût d'une journée pour l'ensemble des conversations des membres. Le responsable n'y entre pas. */
 export const PLAFOND_JOUR_DOLLARS = 2;
 
+// --- Bouton « Confirmer » (SPEC.md, « Validation humaine ») ---
+
+/** Durée de validité d'une action en attente. Passé ce délai, le clic est refusé avec un message clair. */
+export const DUREE_ACTION_EN_ATTENTE_MINUTES = 10;
+
 // --- Serveur d'outils ------------------------------------------------------------
 
 /**

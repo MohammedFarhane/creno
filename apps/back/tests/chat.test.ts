@@ -7,6 +7,7 @@ import { creerJournal, figerHorloge, retablirHorloge, type TypeEvenement } from 
 import { chatReponseSchema, type ChatReponse } from '@creno/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { MAINTENANT_TEST } from '../../tools-server/tests/donnees-de-test.js';
+import { PHRASE_CONTACT } from '../src/agent/contact.js';
 import { TEXTE_INDISPONIBLE, TEXTE_REPONSE_IMPOSSIBLE } from '../src/agent/orchestrator.js';
 import { TELEPHONE_RESPONSABLE } from '../src/config/settings.js';
 import { TEXTES_LIMITE } from '../src/guardrails/budget.js';
@@ -200,11 +201,22 @@ describe('panne ou réponse inutilisable du modèle', () => {
     chat.utiliserModele(fauxModele([panne()]));
     const reponse = await chat.envoyer(cookie, { message: 'Bonjour' });
     expect(reponse.status).toBe(503);
-    expect(await reponse.json()).toEqual({ erreur: 'bot_indisponible', message: TEXTE_INDISPONIBLE });
-    expect(TEXTE_INDISPONIBLE).toContain(TELEPHONE_RESPONSABLE);
+    const corps = (await reponse.json()) as { erreur: string; message: string };
+    expect(corps).toEqual({ erreur: 'bot_indisponible', message: `${TEXTE_INDISPONIBLE} ${PHRASE_CONTACT}` });
+    expect(corps.message).toContain(TELEPHONE_RESPONSABLE);
 
     const types = (await journalDe(await chat.conversationDe(cookie))).map((ligne) => ligne.type_evenement);
     expect(types).toEqual(['message_recu', 'erreur']);
+  });
+
+  it('Claude injoignable pour le responsable : le même message, sans numéro, car il est lui-même le contact', async () => {
+    const cookie = await chat.seConnecter('chef');
+    chat.utiliserModele(fauxModele([panne()]));
+    const reponse = await chat.envoyer(cookie, { message: 'Bonjour' });
+    expect(reponse.status).toBe(503);
+    const corps = (await reponse.json()) as { message: string };
+    expect(corps.message).toBe(TEXTE_INDISPONIBLE);
+    expect(corps.message).not.toContain(TELEPHONE_RESPONSABLE);
   });
 
   it('refus de sécurité, réponse coupée ou vide : texte fixe écrit par le code', async () => {
@@ -214,7 +226,7 @@ describe('panne ou réponse inutilisable du modèle', () => {
       reponseTexte('   '),
     ]) {
       chat.utiliserModele(fauxModele([etape]));
-      expect((await reponseDu(await chat.seConnecter('lea'), 'Bonjour')).texte).toBe(TEXTE_REPONSE_IMPOSSIBLE);
+      expect((await reponseDu(await chat.seConnecter('lea'), 'Bonjour')).texte).toBe(`${TEXTE_REPONSE_IMPOSSIBLE} ${PHRASE_CONTACT}`);
     }
   });
 });
@@ -231,8 +243,9 @@ describe('limites d’exécution', () => {
     chat.utiliserModele(MODELE_INTERDIT);
     const bloque = await chat.envoyer(cookie, { message: '21e message' });
     expect(bloque.status).toBe(429);
-    expect(await bloque.json()).toEqual({ erreur: 'limite_atteinte', message: TEXTES_LIMITE.messages_du_jour });
-    expect(TEXTES_LIMITE.messages_du_jour).toContain(TELEPHONE_RESPONSABLE);
+    const corps = (await bloque.json()) as { erreur: string; message: string };
+    expect(corps).toEqual({ erreur: 'limite_atteinte', message: `${TEXTES_LIMITE.messages_du_jour} ${PHRASE_CONTACT}` });
+    expect(corps.message).toContain(TELEPHONE_RESPONSABLE);
   });
 
   it('le lendemain à minuit (heure de Bruxelles), le chat se rouvre', async () => {
@@ -264,7 +277,7 @@ describe('limites d’exécution', () => {
     chat.utiliserModele(MODELE_INTERDIT);
     const bloque = await chat.envoyer(cookie, { message: 'Au plafond' });
     expect(bloque.status).toBe(429);
-    expect(await bloque.json()).toEqual({ erreur: 'limite_atteinte', message: TEXTES_LIMITE.cout_conversation });
+    expect(await bloque.json()).toEqual({ erreur: 'limite_atteinte', message: `${TEXTES_LIMITE.cout_conversation} ${PHRASE_CONTACT}` });
 
     chat.utiliserModele(fauxModele([reponseTexte('Bonjour !')]));
     expect((await chat.envoyer(await chat.seConnecter('lea'), { message: 'Nouvelle conversation' })).status).toBe(200);
@@ -277,7 +290,7 @@ describe('limites d’exécution', () => {
     chat.utiliserModele(fauxModele([demandeOutils([{ nom: 'lister_creneaux', parametres: {} }], { input_tokens: 1_000_000, output_tokens: 0 })]));
     const reponse = await chat.envoyer(cookie, { message: 'Tout le mois ?' });
     expect(reponse.status).toBe(429);
-    expect(((await reponse.json()) as { message: string }).message).toBe(TEXTES_LIMITE.cout_conversation);
+    expect(((await reponse.json()) as { message: string }).message).toBe(`${TEXTES_LIMITE.cout_conversation} ${PHRASE_CONTACT}`);
   });
 
   it('plafond de 2 $ par jour pour les membres : ils sont arrêtés, le responsable continue', async () => {
@@ -287,7 +300,7 @@ describe('limites d’exécution', () => {
 
     const bloque = await chat.envoyer(await chat.seConnecter('lea'), { message: 'Bonjour' });
     expect(bloque.status).toBe(429);
-    expect(((await bloque.json()) as { message: string }).message).toBe(TEXTES_LIMITE.cout_du_jour);
+    expect(((await bloque.json()) as { message: string }).message).toBe(`${TEXTES_LIMITE.cout_du_jour} ${PHRASE_CONTACT}`);
 
     chat.utiliserModele(fauxModele([reponseTexte('Bonjour !')]));
     expect((await chat.envoyer(await chat.seConnecter('chef'), { message: 'Bonjour' })).status).toBe(200);

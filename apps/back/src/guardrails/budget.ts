@@ -13,7 +13,6 @@ import {
   PLAFOND_CONVERSATION_DOLLARS,
   PLAFOND_JOUR_DOLLARS,
   TARIFS_MODELE,
-  TELEPHONE_RESPONSABLE,
 } from '../config/settings.js';
 import * as requetes from '../db/requetes.js';
 
@@ -45,20 +44,17 @@ export function coutAppel(
 /** Limites qui arrêtent le bot (SPEC.md, « Gestion des erreurs et limites d'exécution »). */
 export type Limite = 'messages_du_jour' | 'cout_conversation' | 'cout_du_jour' | 'appels_outils';
 
-/** Texte affiché pour chaque limite. Écrit par le code, avec le seul contact permis. */
+/**
+ * Texte affiché pour chaque limite, écrit par le code. Le contact de repli est ajouté
+ * pour un membre seulement, par `avecContact` (agent/contact.ts).
+ */
 export const TEXTES_LIMITE: Record<Limite, string> = {
-  messages_du_jour:
-    `Tu as atteint la limite de ${MESSAGES_PAR_JOUR_MEMBRE} messages pour aujourd'hui : le chat se rouvre demain. ` +
-    `En attendant, tu peux joindre le responsable du club au ${TELEPHONE_RESPONSABLE}.`,
-  cout_conversation:
-    'Cette conversation a atteint sa limite. Clique sur « Nouvelle conversation » pour continuer. ' +
-    `Pour une question urgente, joins le responsable du club au ${TELEPHONE_RESPONSABLE}.`,
-  cout_du_jour:
-    "Le bot a atteint sa limite pour aujourd'hui. Réessaie demain, " +
-    `ou joins le responsable du club au ${TELEPHONE_RESPONSABLE}.`,
+  messages_du_jour: `Tu as atteint la limite de ${MESSAGES_PAR_JOUR_MEMBRE} messages pour aujourd'hui : le chat se rouvre demain.`,
+  cout_conversation: 'Cette conversation a atteint sa limite. Clique sur « Nouvelle conversation » pour continuer.',
+  cout_du_jour: "Le bot a atteint sa limite pour aujourd'hui. Réessaie demain.",
   appels_outils:
     `Ta demande m'a demandé plus de ${APPELS_OUTILS_PAR_MESSAGE_MAX} recherches d'un coup : je m'arrête là. ` +
-    `Peux-tu la découper en demandes plus simples ? Sinon, joins le responsable du club au ${TELEPHONE_RESPONSABLE}.`,
+    'Peux-tu la découper en demandes plus simples ?',
 };
 
 /** Début et fin du jour de Bruxelles qui contient cet instant : un jour va de minuit à minuit. */

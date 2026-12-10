@@ -16,6 +16,7 @@ import { appelsDuBouton, cliquer, message, proposer, reservationsDe, reserver, s
 import { demarrerChat, type ChatDeTest } from '../chat-de-test.js';
 import { demandeOutils, reponseTexte } from '../faux-modele.js';
 import { SECRET_TEST } from '../outils-de-test.js';
+import { PHRASE_CONTACT } from '../../src/agent/contact.js';
 
 let chat: ChatDeTest;
 
@@ -245,7 +246,7 @@ describe('serveur d’outils en panne au moment du clic', () => {
     chat.couperOutils(true);
     const enPanne = await chat.cliquer(cookie, { actionId: action.id, decision: 'confirmer' });
     expect(enPanne.status).toBe(503);
-    expect(await enPanne.json()).toEqual({ erreur: 'service_indisponible', message: TEXTES_CLIC.indisponible });
+    expect(await enPanne.json()).toEqual({ erreur: 'service_indisponible', message: `${TEXTES_CLIC.indisponible} ${PHRASE_CONTACT}` });
     expect(await statutDe(chat, action.id)).toBe('en_attente');
     expect(await reservationsDe(chat, 'tom', creneau)).toEqual([]);
 

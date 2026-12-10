@@ -9,6 +9,7 @@ import { chatReponseSchema } from '@creno/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lignesDuJournal, MAINTENANT_TEST } from '../../../tools-server/tests/donnees-de-test.js';
 import { TEXTE_MESSAGE_EN_COURS } from '../../src/api/chat.js';
+import { PHRASE_CONTACT } from '../../src/agent/contact.js';
 import { TEXTES_LIMITE } from '../../src/guardrails/budget.js';
 import { MODELE_INTERDIT } from '../back-de-test.js';
 import { reserver } from '../bouton-de-test.js';
@@ -120,7 +121,7 @@ describe('un seul message à la fois par membre', () => {
 
     const suivant = await chat.envoyer(cookie, { message: '21e message' });
     expect(suivant.status).toBe(429);
-    expect(((await suivant.json()) as { message: string }).message).toBe(TEXTES_LIMITE.messages_du_jour);
+    expect(((await suivant.json()) as { message: string }).message).toBe(`${TEXTES_LIMITE.messages_du_jour} ${PHRASE_CONTACT}`);
   });
 
   it('deux membres différents en même temps : aucun n’est bloqué', async () => {

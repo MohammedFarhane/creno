@@ -9,6 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { lignesDuJournal, MAINTENANT_TEST, reservationsActives } from '../../../tools-server/tests/donnees-de-test.js';
 import { ouvrirPool } from '../../../tools-server/tests/base-de-test.js';
 import { APPELS_OUTILS_PAR_MESSAGE_MAX } from '../../src/config/settings.js';
+import { PHRASE_CONTACT } from '../../src/agent/contact.js';
 import { TEXTES_LIMITE } from '../../src/guardrails/budget.js';
 import { MODELE_INTERDIT } from '../back-de-test.js';
 import { demarrerChat, type ChatDeTest } from '../chat-de-test.js';
@@ -131,7 +132,7 @@ describe('nombre d’appels d’outils', () => {
   it('le 9e appel d’une même réponse arrête le bot : 8 appels partis, 429, limite au journal', async () => {
     const { reponse, partis, modele } = await jouer('lea', Array.from({ length: APPELS_OUTILS_PAR_MESSAGE_MAX + 1 }, () => lister));
     expect(reponse.status).toBe(429);
-    expect(await reponse.json()).toEqual({ erreur: 'limite_atteinte', message: TEXTES_LIMITE.appels_outils });
+    expect(await reponse.json()).toEqual({ erreur: 'limite_atteinte', message: `${TEXTES_LIMITE.appels_outils} ${PHRASE_CONTACT}` });
     expect(partis).toHaveLength(APPELS_OUTILS_PAR_MESSAGE_MAX);
     expect(modele.demandes).toHaveLength(1);
     expect(await lignesDuJournal('limite_atteinte')).toContainEqual(expect.objectContaining({ limite: 'appels_outils' }));

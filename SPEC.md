@@ -230,7 +230,7 @@ Règles de la table `journal` :
 - Il ne refait pas la liste des créneaux : les cartes, une par créneau, la montrent déjà. Il écrit deux ou trois phrases : combien de créneaux, lesquels conviennent le mieux et pourquoi, puis une question (constaté à l'essai du 10 décembre 2026 : texte et cartes se répétaient).
 - Il refuse toute question hors sujet (hors réservations et, à partir de l'étape 3, documents du club).
 - Question sans réponse dans les documents : il dit qu'il ne sait pas, n'invente rien, et donne le contact.
-- Contact quand il ne peut pas traiter une demande : le responsable, au 04/2683957 (valeur des réglages).
+- Contact quand il ne peut pas traiter une demande : le responsable, au 04/2683957 (valeur des réglages), donné aux membres seulement.
 
 ## 5. Sorties
 
@@ -328,7 +328,7 @@ Le bot ne doit jamais :
 | Consulter créneaux, météo, documents | personne |
 
 - Le responsable ne valide jamais les réservations des membres.
-- Contact de repli : le responsable, 04/2683957. Le bot le donne aux membres seulement : au responsable, il dit simplement qu'il ne peut pas le faire (décision du 10 décembre 2026).
+- Contact de repli : le responsable, 04/2683957. Le bot et les textes écrits par le code (limites, bot ou service indisponible) le donnent aux membres seulement : au responsable, ils disent simplement ce qui se passe (décision du 10 décembre 2026).
 
 ---
 
@@ -809,4 +809,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.16 — 10 décembre 2026 — le nom « Créno », en haut à gauche, mène à l'accueil. Page d'accueil ajoutée aux pages prévues, contenu à définir (« Questions ouvertes ») ; en attendant, l'accueil mène au chat.
 - 1.17 — 10 décembre 2026 — page du chat : le bot écrit en texte simple, sans Markdown ; sa réponse apparaît lettre par lettre (1,5 s au plus, d'un coup si le système demande moins d'animations) ; les refus du back s'affichent dans le fil ; chaque ouverture de la page commence une nouvelle conversation ; le bot ne refait pas dans son texte la liste des créneaux que les cartes montrent.
 - 1.18 — 10 décembre 2026 — le responsable peut réserver pour lui-même, sans contrôle de niveau, avec toutes les autres règles du membre ; `reserver` est permis aux deux profils. Question ouverte : modifier et annuler pour le responsable ; le bot ne décrit pas son fonctionnement et ne recopie pas le résumé affiché au-dessus du bouton ; hors sujet, il dit ce qu'il peut faire, sans donner la raison.
-- 1.19 — 10 décembre 2026 — contact de repli donné aux membres seulement ; « tout annuler » décidé pour l'étape 2 : chacun pour soi en un clic (24 h pour chacune), et le responsable pour un membre, par `annuler_reservation`, sans nouvel outil. Questions ouvertes sur ce droit du responsable ; page du membre gardée, et le bot liste aussi les réservations dans le chat, clairement et sans gros bloc de texte ; lien fixe « Mes réservations » dans l'en-tête.
+- 1.19 — 10 décembre 2026 — contact de repli donné aux membres seulement, par le bot comme par les textes écrits par le code ; « tout annuler » décidé pour l'étape 2 : chacun pour soi en un clic (24 h pour chacune), et le responsable pour un membre, par `annuler_reservation`, sans nouvel outil. Questions ouvertes sur ce droit du responsable ; page du membre gardée, et le bot liste aussi les réservations dans le chat, clairement et sans gros bloc de texte ; lien fixe « Mes réservations » dans l'en-tête.

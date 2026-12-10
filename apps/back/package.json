@@ -1,0 +1,23 @@
+{
+  "name": "@creno/back",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Back de Créno : API REST et agent. Ne touche pas aux créneaux ni aux réservations. Contient aussi l'ajout des comptes de démonstration.",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "demo:comptes": "node --env-file-if-exists=../../.env dist/demo.js"
+  },
+  "dependencies": {
+    "@creno/server-kit": "0.1.0",
+    "@creno/shared": "0.1.0",
+    "argon2": "0.45.2",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1"
+  }
+}

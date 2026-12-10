@@ -1,6 +1,6 @@
 # SPEC — Créno, le chatbot de réservation du VerticalSquad Club
 
-Version : 1.9 · Date : 10 décembre 2026 · Statut : validée · Mode : complet
+Version : 1.10 · Date : 10 décembre 2026 · Statut : validée · Mode : complet
 
 Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
 
@@ -88,7 +88,13 @@ Vocabulaire :
 ### Comptes
 
 - Quelques comptes de démonstration sont ajoutés à l'avance (membres de niveaux différents, un responsable).
+  - Pour la démonstration : Léa Martin (intermédiaire), Tom Dubois (débutant), Zoé Lambert (professionnelle).
+  - Deux figurants, qui remplissent la séance complète : Marc Petit (débutant), Sophie Renard (intermédiaire).
+  - La responsable : Claire Dumont.
+  - Adresses fictives en `@verticalsquad.example`. Le nom de domaine `.example` est réservé : il n'existe pas sur Internet.
 - Leur mot de passe commun vient de la variable `DEMO_PASSWORD` de `.env`, jamais du code. Le README renvoie vers elle.
+- Un script du back les ajoute, avec le compte de base de données du back, seul autorisé à écrire dans la table des membres. Le mot de passe est haché par la même fonction que celle de la connexion.
+- Le script se relance par une commande. Un compte absent est ajouté. Un compte déjà présent reçoit le mot de passe actuel de `DEMO_PASSWORD` et son blocage est levé (compteur d'échecs à zéro). Utile avant la présentation (décision du 10 décembre 2026).
 - Pas de page d'inscription.
 
 ### Créneaux de démonstration
@@ -96,6 +102,18 @@ Vocabulaire :
 - Un script les génère par rapport à la date du jour, sur les quatre semaines à venir. Il se relance par une commande.
 - Ils couvrent les cas à montrer : séance complète, séance dans moins de 24 h, séance de chaque niveau, cours sur un mur extérieur, sortie dans chaque falaise, séance trop lointaine pour une prévision.
 - Le script écrit avec le compte de base de données du serveur d'outils et ses requêtes écrites à l'avance : la porte unique est respectée.
+- Semaine type, répétée sur quatre semaines (heures de Bruxelles) :
+  - mardi, 18:00 à 20:00 : cours débutant, Liège, salle ;
+  - mercredi, 18:00 à 20:00 : cours intermédiaire, Namur, mur extérieur ;
+  - jeudi, 18:30 à 21:00 : séance libre, Namur, salle ;
+  - samedi, 10:00 à 16:00 : sortie en falaise, à tour de rôle aux Grands Malades (intermédiaire), aux Rochers de Beez (débutant) et aux Rochers de Freÿr (professionnel) ;
+  - dimanche, 10:00 à 12:00 : cours professionnel, Liège, salle.
+- Deux séances s'y ajoutent à chaque lancement :
+  - la prochaine séance de 18:00 (Liège, mur extérieur) : elle commence toujours dans moins de 24 h. Pour la présentation, lancer le script le matin même ;
+  - un atelier de 2 places, deux jours plus tard à midi (Namur, salle), rempli par les deux figurants.
+- Les figurants réservent par la même fonction que le clic sur « Confirmer » : les données de démonstration respectent les règles métier.
+- Le script ne crée que des séances futures. À la relance, il ajoute seulement les créneaux absents (même début, même lieu, même titre). Rien n'est supprimé ni annulé : les anciens créneaux restent, et disparaissent des listes une fois passés (décision du 10 décembre 2026).
+- Ordre de lancement : les comptes d'abord, puis les créneaux. La commande `npm run demo` lance les deux dans cet ordre.
 
 ### Tables techniques
 
@@ -538,7 +556,7 @@ creno/
 │   ├── shared/                # Ce que le navigateur peut voir
 │   │   └── src/               # Niveaux, statuts, espaces ; formats des échanges (Zod) ; settings.ts des réglages visibles par le navigateur
 │   └── server-kit/            # Outillage commun aux deux serveurs, sans règle métier
-│       └── src/               # Journal, jeton signé, envoi d'e-mail, horloge, fuseau horaire
+│       └── src/               # Journal, jeton signé, envoi d'e-mail, horloge, fuseau horaire, liste des comptes de démonstration
 │
 ├── apps/
 │   ├── front/                 # Angular
@@ -564,6 +582,8 @@ creno/
 │   │   │   ├── confirmation/  # Actions en attente, empreinte, clic
 │   │   │   ├── tools-client/  # Appel du serveur d'outils, pour le chat et pour les pages
 │   │   │   ├── auth/          # Sessions, mots de passe, lien d'activation, ajout de membre
+│   │   │   ├── demo/          # Comptes de démonstration
+│   │   │   ├── demo.ts        # Entrée : ajoute les comptes de démonstration, puis s'arrête
 │   │   │   └── config/        # env.ts (secrets) et settings.ts (réglages)
 │   │   ├── tests/
 │   │   │   └── security/      # Tests à 100 % : bot malveillant simulé
@@ -577,6 +597,8 @@ creno/
 │       │   ├── server.ts      # Entrée 1 : le serveur MCP
 │       │   ├── scheduler.ts   # Entrée 2 : le planificateur (étape 4)
 │       │   ├── migrate.ts     # Entrée 3 : applique les migrations, puis s'arrête
+│       │   ├── demo.ts        # Entrée 4 : ajoute les créneaux de démonstration, puis s'arrête
+│       │   ├── demo/          # Semaine type et ajout des créneaux de démonstration
 │       │   ├── tools/         # Les 12 outils visibles par le modèle, un par fichier
 │       │   ├── internal/      # Opérations réservées aux pages : remplacer une séance
 │       │   ├── security/      # Vérification du jeton, du profil et de l'origine
@@ -596,7 +618,7 @@ creno/
 │           ├── security/      # Tests à 100 % : profil, jeton, règles, droits en base
 │           └── fixtures/      # Météo simulée, règlement de référence
 │
-└── scripts/                   # Comptes, lieux et créneaux de démonstration ; indexation
+└── scripts/                   # Outils hors de l'application : génération du PDF du règlement ; indexation (étape 3)
 ```
 
 Règles de rangement :
@@ -747,3 +769,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.7 — 9 décembre 2026 — base de données : base de test séparée (`postgres-test`, `127.0.0.1:55432`, données en mémoire). Colonnes ajoutées : date de réservation (règle des 24 h), empreinte du cookie et fermeture des sessions, création des actions en attente. Statuts des actions en attente. Comptes réglés à chaque démarrage, mots de passe hors des fichiers SQL. Coordonnées des lieux relevées. `@types/pg` figé.
 - 1.8 — 9 décembre 2026 — période de `lister_creneaux` (7 jours par défaut, 31 au plus) et limites d'Open-Meteo (5 s par appel, 3 appels au total) fixées par l'utilisateur. Heures examinées par le verdict météo précisées. Commande séparée pour l'appel réel à Open-Meteo.
 - 1.9 — 10 décembre 2026 — serveur d'outils : adaptateurs MCP `express` et `node` figés ; jeton vérifié par `server-kit` plutôt que par le SDK ; un serveur MCP par requête ; séances commencées jamais listées ; heures données en heure de Bruxelles ; trois statuts pour `reserver`. Fuseau horaire ajouté à `server-kit`.
+- 1.10 — 10 décembre 2026 — données de démonstration : chaque script vit dans la partie dont il utilise le compte de base (comptes dans le back, créneaux dans le serveur d'outils), `scripts/` garde les outils hors de l'application ; liste des six comptes ; semaine type ; relance sans suppression (créneaux absents seulement, comptes existants remis à neuf et débloqués) ; figurants qui réservent par la fonction du clic. Les lieux restent ajoutés par la migration `003_lieux.sql`.

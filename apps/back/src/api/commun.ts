@@ -5,14 +5,20 @@
 import type { Journal, EntreeJournal } from '@creno/server-kit';
 import type { Response } from 'express';
 import type pg from 'pg';
+import type { Modele } from '../agent/client.js';
 import type { Session } from '../auth/sessions.js';
+import type { ClientOutils } from '../tools-client/client-outils.js';
 
-/** Ce dont les routes ont besoin. Les tests en fournissent d'autres (base de test, horloge figée). */
+/** Ce dont les routes ont besoin. Les tests en fournissent d'autres (base de test, faux modèle). */
 export interface Dependances {
   readonly db: pg.Pool;
   readonly journal: Journal;
   /** Origines permises pour les routes qui écrivent : l'adresse du front. */
   readonly originesPermises: readonly string[];
+  /** Le modèle appelé par l'agent : Claude en production, un faux modèle dans les tests. */
+  readonly modele: Modele;
+  /** Le client du serveur d'outils, seule porte vers les créneaux et les réservations. */
+  readonly outils: ClientOutils;
 }
 
 // La session lue par `exigerSession`, rangée dans res.locals pour les routes qui suivent.

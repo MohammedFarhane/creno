@@ -43,6 +43,10 @@ describe('consignes du bot', () => {
     expect(lea).toContain('ne le recopie pas');
   });
 
+  it('hors sujet, le bot dit ce qu’il peut faire, sans donner la raison du refus', () => {
+    expect(lea).toContain('Ne donne pas la raison du refus.');
+  });
+
   it('le bot ne refait pas la liste des créneaux : les cartes la montrent déjà', () => {
     expect(lea).toContain('Ne fais donc jamais la liste des créneaux dans ton texte.');
   });

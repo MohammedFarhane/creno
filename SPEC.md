@@ -235,7 +235,7 @@ Règles de la table `journal` :
 ## 5. Sorties
 
 ### Dans le chat
-- Réponse en texte, avec un lien vers la page du membre.
+- Réponse en texte. Le lien vers la page du membre est fixe, « Mes réservations », dans l'en-tête de chaque page, pour le membre comme pour le responsable (décision du 10 décembre 2026, construit à l'étape 2 avec la page). Il n'est pas répété sous chaque réponse.
 - Réservations de la personne (étape 2, `mes_reservations`) : la page du membre reste, et le bot peut aussi les lister dans le chat (décision du 10 décembre 2026). Il les montre clairement, sans gros bloc de texte : une phrase au plus, et chaque réservation à part, sur une ligne courte ou dans une carte comme les créneaux. La forme est fixée à l'étape 2.
 - Les cartes affichées sous la réponse sont les créneaux rendus par `lister_creneaux` pendant ce message, sans doublon, tels que le serveur d'outils les a calculés. Le texte du modèle ne les modifie jamais.
 - Chaque créneau présenté affiche : titre, type, date, horaires, site et espace, intérieur ou extérieur, niveau requis, places restantes, météo prévue pour l'extérieur. Pour le responsable, s'y ajoute le statut : ouvert, annulé ou annulé pour météo, affiché de façon visible.
@@ -720,7 +720,6 @@ Correspondance avec le schéma d'origine :
 ## Questions ouvertes
 
 - **Réservations du responsable** (depuis la version 1.18) : peut-il modifier ses propres réservations, et en annuler une seule ? (Toutes les annuler : oui, version 1.19.) À trancher avant l'étape 2.
-- **Lien vers la page du membre** (« Sorties », Dans le chat) : un lien sous chaque réponse, ou un lien fixe « Mes réservations » en haut de la page ? À trancher avant l'étape 2, avec la page du membre.
 - **Tout annuler par le responsable pour un membre** (version 1.19) : la règle des 24 h s'applique-t-elle ? Le membre reçoit-il un e-mail ? Le responsable peut-il aussi annuler une seule réservation d'un membre ? À trancher avant l'étape 2.
 - **Page d'accueil** (demandée le 10 décembre 2026) : son contenu, et si elle est ouverte à tous ou réservée aux personnes connectées. À trancher avant de la construire. En attendant, l'adresse de l'accueil mène au chat.
 
@@ -810,4 +809,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.16 — 10 décembre 2026 — le nom « Créno », en haut à gauche, mène à l'accueil. Page d'accueil ajoutée aux pages prévues, contenu à définir (« Questions ouvertes ») ; en attendant, l'accueil mène au chat.
 - 1.17 — 10 décembre 2026 — page du chat : le bot écrit en texte simple, sans Markdown ; sa réponse apparaît lettre par lettre (1,5 s au plus, d'un coup si le système demande moins d'animations) ; les refus du back s'affichent dans le fil ; chaque ouverture de la page commence une nouvelle conversation ; le bot ne refait pas dans son texte la liste des créneaux que les cartes montrent.
 - 1.18 — 10 décembre 2026 — le responsable peut réserver pour lui-même, sans contrôle de niveau, avec toutes les autres règles du membre ; `reserver` est permis aux deux profils. Question ouverte : modifier et annuler pour le responsable ; le bot ne décrit pas son fonctionnement et ne recopie pas le résumé affiché au-dessus du bouton ; hors sujet, il dit ce qu'il peut faire, sans donner la raison.
-- 1.19 — 10 décembre 2026 — contact de repli donné aux membres seulement ; « tout annuler » décidé pour l'étape 2 : chacun pour soi en un clic (24 h pour chacune), et le responsable pour un membre, par `annuler_reservation`, sans nouvel outil. Questions ouvertes sur ce droit du responsable ; page du membre gardée, et le bot liste aussi les réservations dans le chat, clairement et sans gros bloc de texte.
+- 1.19 — 10 décembre 2026 — contact de repli donné aux membres seulement ; « tout annuler » décidé pour l'étape 2 : chacun pour soi en un clic (24 h pour chacune), et le responsable pour un membre, par `annuler_reservation`, sans nouvel outil. Questions ouvertes sur ce droit du responsable ; page du membre gardée, et le bot liste aussi les réservations dans le chat, clairement et sans gros bloc de texte ; lien fixe « Mes réservations » dans l'en-tête.

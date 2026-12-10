@@ -55,6 +55,12 @@ describe('consignes du bot', () => {
     expect(lea).toContain('Ne fais donc jamais la liste des créneaux dans ton texte.');
   });
 
+  it('au responsable, aucun contact : il est lui-même le contact de repli', () => {
+    const claire = consignesSysteme({ nom: 'Claire Dumont', profil: 'responsable', niveau: null }, SAMEDI_9H);
+    expect(claire).not.toContain(TELEPHONE_RESPONSABLE);
+    expect(claire).toContain('ne lui donne aucun contact');
+  });
+
   it('le seul contact donné est celui des réglages', () => {
     expect(lea).toContain(TELEPHONE_RESPONSABLE);
     expect(lea.match(/\d{2}\/\d{6,}/g)).toEqual([TELEPHONE_RESPONSABLE]);

@@ -66,8 +66,25 @@ export function jourBruxelles(instant: Date): string {
  * @param jour date au format « AAAA-MM-JJ ».
  */
 export function debutDuJourBruxelles(jour: string): Date {
-  const essai = new Date(`${jour}T00:00:00+01:00`);
-  return new Date(`${jour}T00:00:00${decalageBruxelles(essai)}`);
+  return instantBruxelles(jour, '00:00');
+}
+
+/**
+ * Instant d'une heure de Bruxelles, un jour donné : (« 2026-12-15 », « 18:00 ») donne 17:00 en temps universel,
+ * (« 2027-03-28 », « 10:00 ») donne 08:00, car l'heure d'été a commencé à 3 h ce jour-là.
+ * Le décalage est lu pour ce jour-là : un simple ajout d'heures à minuit se tromperait d'une heure
+ * les jours de changement d'heure.
+ *
+ * @param heure au format « HH:MM », sur 24 heures.
+ */
+export function instantBruxelles(jour: string, heure: string): Date {
+  const essai = new Date(`${jour}T${heure}:00+01:00`);
+  return new Date(`${jour}T${heure}:00${decalageBruxelles(essai)}`);
+}
+
+/** Jour de la semaine d'une date du calendrier : 0 pour dimanche, 1 pour lundi… 6 pour samedi. */
+export function jourDeLaSemaine(jour: string): number {
+  return new Date(`${jour}T12:00:00Z`).getUTCDay();
 }
 
 /** Ajoute des jours à une date du calendrier : « 2026-12-29 » + 7 donne « 2027-01-05 ». */

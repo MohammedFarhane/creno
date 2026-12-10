@@ -5,7 +5,9 @@ import {
   debutDuJourBruxelles,
   decalageBruxelles,
   decrireHoraire,
+  instantBruxelles,
   jourBruxelles,
+  jourDeLaSemaine,
   joursEntre,
   versIsoBruxelles,
 } from './fuseau.js';
@@ -64,5 +66,27 @@ describe('decrireHoraire', () => {
     expect(decrireHoraire(new Date('2026-12-13T09:00:00Z'), new Date('2026-12-13T11:00:00Z'))).toBe(
       'dimanche 13 décembre 2026, de 10:00 à 12:00',
     );
+  });
+});
+
+describe('instantBruxelles', () => {
+  it('heure d’hiver, puis heure d’été, autour des deux changements d’heure', () => {
+    expect(instantBruxelles('2026-12-15', '18:00').toISOString()).toBe('2026-12-15T17:00:00.000Z');
+    expect(instantBruxelles('2027-03-27', '10:00').toISOString()).toBe('2027-03-27T09:00:00.000Z');
+    expect(instantBruxelles('2027-03-28', '10:00').toISOString()).toBe('2027-03-28T08:00:00.000Z');
+    expect(instantBruxelles('2027-10-30', '10:00').toISOString()).toBe('2027-10-30T08:00:00.000Z');
+    expect(instantBruxelles('2027-10-31', '10:00').toISOString()).toBe('2027-10-31T09:00:00.000Z');
+  });
+
+  it('minuit donne le même instant que debutDuJourBruxelles', () => {
+    expect(instantBruxelles('2027-03-28', '00:00')).toEqual(debutDuJourBruxelles('2027-03-28'));
+  });
+});
+
+describe('jourDeLaSemaine', () => {
+  it('0 pour dimanche, 6 pour samedi', () => {
+    expect(jourDeLaSemaine('2026-12-13')).toBe(0);
+    expect(jourDeLaSemaine('2026-12-15')).toBe(2);
+    expect(jourDeLaSemaine('2026-12-12')).toBe(6);
   });
 });

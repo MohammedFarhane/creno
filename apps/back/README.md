@@ -27,7 +27,7 @@ Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne
 | `src/guardrails/budget.ts` | Coût de chaque appel, plafonds (0,10 $ par conversation, 2 $ par jour pour les membres), 20 messages par jour, textes des limites |
 | `src/tools-client/client-outils.ts` | Client MCP vers le serveur d'outils : une connexion, un jeton signé neuf à chaque appel |
 | `src/api/gardes.ts` | Gardes : origine vérifiée sur toute route qui écrit ; session exigée sur les routes réservées aux personnes connectées |
-| `src/api/commun.ts` | Commun aux routes : dépendances, lecture du cookie, journal, format des erreurs `{ erreur, message }` |
+| `src/api/commun.ts` | Commun aux routes : dépendances, lecture du cookie, journal, format des erreurs `{ erreur, message }` (schéma `erreurReponseSchema` de `@creno/shared`, que le front vérifie aussi) |
 | `src/auth/connexion.ts` | Vérification de l'e-mail et du mot de passe, compteur d'échecs et blocage |
 | `src/auth/sessions.ts` | Sessions : cookie tiré au hasard, empreinte SHA-256 en base, 8 h depuis la connexion, nouvelle conversation |
 | `src/auth/mot-de-passe.ts` | Hachage argon2id des mots de passe, et vérification |

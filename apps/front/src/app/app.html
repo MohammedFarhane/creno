@@ -1,17 +1,13 @@
-<!-- Page provisoire de l'essai du code partagé (sous-étape 1.3). Remplacée à la sous-étape 1.9. -->
+<!-- En-tête commun à toutes les pages, puis la page affichée par le routeur. -->
+<header class="entete">
+  <p class="marque">Créno <span>VerticalSquad Club</span></p>
+  @if (session.personne(); as personne) {
+    <p class="personne">{{ personne.nom }} · {{ libellesProfil[personne.profil] }}</p>
+    <button type="button" class="secondaire" (click)="seDeconnecter()">Se déconnecter</button>
+  }
+</header>
+<p class="erreur erreur-entete" role="alert">{{ erreurDeconnexion() }}</p>
+
 <main>
-  <h1>Créno</h1>
-  <p>Essai du code partagé avec <code>&#64;creno/shared</code>.</p>
-
-  <h2>Niveaux</h2>
-  <ul class="niveaux">
-    @for (niveau of niveaux; track niveau) {
-      <li>{{ niveau }}</li>
-    }
-  </ul>
-
-  <p class="max">Longueur maximale d'un message : {{ maxCaracteres }} caractères.</p>
-  <p class="zod">Message trop long refusé par le schéma partagé : {{ messageTropLongRefuse ? 'oui' : 'non' }}</p>
+  <router-outlet />
 </main>
-
-<router-outlet />

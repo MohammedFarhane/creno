@@ -1,1 +1,90 @@
-/* Styles communs à toute l'application. Vides pour l'instant : le front reste volontairement simple. */
+/* Styles communs à toute l'application : couleurs, police, champs, boutons, messages d'erreur. Volontairement sobres. */
+:root {
+  --texte: #1f2933;
+  --texte-doux: #52606d;
+  --fond: #f5f7fa;
+  --fond-carte: #ffffff;
+  --bordure: #cbd2d9;
+  --accent: #0b6e4f;
+  --accent-fonce: #084c37;
+  --erreur: #b42318;
+  --fond-erreur: #fef3f2;
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  color: var(--texte);
+  background: var(--fond);
+}
+
+body {
+  margin: 0;
+}
+
+h1 {
+  font-size: 1.5rem;
+  margin-block: 0 0.5rem;
+}
+
+input:not([type='checkbox']),
+textarea {
+  font: inherit;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--bordure);
+  border-radius: 0.375rem;
+  background: var(--fond-carte);
+  color: inherit;
+}
+
+button {
+  font: inherit;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.375rem;
+  background: var(--accent);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--accent-fonce);
+}
+
+button.secondaire {
+  background: transparent;
+  color: var(--accent);
+}
+
+button.secondaire:hover {
+  background: var(--fond);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Le message d'erreur reste dans la page, vide, pour que sa modification soit annoncée ; il ne se voit que rempli. */
+.erreur:not(:empty) {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--erreur);
+  border-radius: 0.375rem;
+  background: var(--fond-erreur);
+  color: var(--erreur);
+}
+
+.erreur:empty {
+  margin: 0;
+}
+
+/* Cache un texte à l'écran tout en le laissant aux lecteurs d'écran. */
+.visuellement-cache:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}

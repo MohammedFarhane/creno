@@ -8,6 +8,7 @@ import {
   confirmationDemandeSchema,
   connexionDemandeSchema,
   creneauAfficheSchema,
+  erreurReponseSchema,
 } from './echanges.js';
 import { MESSAGE_MAX_CARACTERES } from './settings.js';
 
@@ -40,6 +41,13 @@ describe('chatDemandeSchema', () => {
     expect(
       chatDemandeSchema.safeParse({ message: 'salut', conversationId: crypto.randomUUID() }).success,
     ).toBe(false);
+  });
+});
+
+describe('erreurReponseSchema', () => {
+  it('accepte une erreur du back et refuse une clé de plus', () => {
+    expect(erreurReponseSchema.safeParse({ erreur: 'non_connecte', message: 'Connecte-toi.' }).success).toBe(true);
+    expect(erreurReponseSchema.safeParse({ erreur: 'x', message: 'y', pile: 'Error: …' }).success).toBe(false);
   });
 });
 

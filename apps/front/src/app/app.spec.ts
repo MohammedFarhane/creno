@@ -1,34 +1,93 @@
 /**
- * Test de l'essai du code partagé : le composant affiche des valeurs venues de @creno/shared
- * et le schéma Zod partagé fonctionne dans l'environnement du navigateur simulé (jsdom).
+ * Tests de l'en-tête commun : il montre la personne connectée et la déconnecte.
+ * Une déconnexion qui échoue se voit : la personne n'est pas oubliée en silence.
  */
-import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
 import { App } from './app';
+import { Session } from './services/session';
 
-describe('App (essai du code partagé)', () => {
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [App] }).compileComponents();
+const LEA = { nom: 'Léa Martin', profil: 'membre', niveau: 'intermediaire' } as const;
+
+describe('En-tête commun', () => {
+  let fixture: ComponentFixture<App>;
+  let page: HTMLElement;
+  let back: HttpTestingController;
+  let session: Session;
+  let navigation: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [App],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    back = TestBed.inject(HttpTestingController);
+    session = TestBed.inject(Session);
+    navigation = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    fixture = TestBed.createComponent(App);
+    page = fixture.nativeElement as HTMLElement;
   });
 
-  async function afficher(): Promise<HTMLElement> {
-    const fixture = TestBed.createComponent(App);
+  afterEach(() => back.verify());
+
+  /**
+   * Laisse finir le travail lancé par la page : la réponse simulée se propage de promesse en promesse,
+   * puis Angular met l'affichage à jour. `whenStable` seul ne suffit pas : il n'attend pas ces promesses.
+   */
+  async function attendre(): Promise<void> {
+    await new Promise((fin) => setTimeout(fin));
     await fixture.whenStable();
-    return fixture.nativeElement as HTMLElement;
   }
 
-  it('affiche les libellés des niveaux venus du paquet partagé', async () => {
-    const page = await afficher();
-    const niveaux = Array.from(page.querySelectorAll('.niveaux li')).map((li) => li.textContent?.trim());
-    expect(niveaux).toEqual(['Débutant', 'Intermédiaire', 'Professionnel']);
+  function boutonDeconnexion(): HTMLButtonElement | null {
+    return Array.from(page.querySelectorAll('button')).find((b) => b.textContent === 'Se déconnecter') ?? null;
+  }
+
+  it('personne de connecté : ni nom ni bouton de déconnexion', async () => {
+    await fixture.whenStable();
+    expect(page.querySelector('.personne')).toBeNull();
+    expect(boutonDeconnexion()).toBeNull();
   });
 
-  it('affiche la longueur maximale lue dans le settings.ts partagé', async () => {
-    const page = await afficher();
-    expect(page.querySelector('.max')?.textContent).toContain('1000 caractères');
+  it('personne connectée : son nom et son profil, avec le libellé du paquet partagé', async () => {
+    session.ouvrir(LEA);
+    await fixture.whenStable();
+    expect(page.querySelector('.personne')!.textContent).toBe('Léa Martin · Membre');
   });
 
-  it('valide un message avec le schéma Zod partagé', async () => {
-    const page = await afficher();
-    expect(page.querySelector('.zod')?.textContent).toContain(': oui');
+  it('« Se déconnecter » ferme la session au back, puis ramène à la connexion', async () => {
+    session.ouvrir(LEA);
+    await fixture.whenStable();
+    boutonDeconnexion()!.click();
+    const requete = back.expectOne('/api/deconnexion');
+    expect(requete.request.method).toBe('POST');
+    requete.flush(null, { status: 204, statusText: 'No Content' });
+    await attendre();
+    expect(session.personne()).toBeNull();
+    expect(navigation).toHaveBeenCalledWith('/connexion');
+  });
+
+  it('session déjà expirée (401) : la déconnexion compte comme réussie', async () => {
+    session.ouvrir(LEA);
+    await fixture.whenStable();
+    boutonDeconnexion()!.click();
+    back
+      .expectOne('/api/deconnexion')
+      .flush({ erreur: 'non_connecte', message: 'Connecte-toi pour continuer.' }, { status: 401, statusText: 'Unauthorized' });
+    await attendre();
+    expect(session.personne()).toBeNull();
+  });
+
+  it('back injoignable : la personne reste connectée et un message le dit', async () => {
+    session.ouvrir(LEA);
+    await fixture.whenStable();
+    boutonDeconnexion()!.click();
+    back.expectOne('/api/deconnexion').error(new ProgressEvent('error'));
+    await attendre();
+    expect(session.personne()).toEqual(LEA);
+    expect(navigation).not.toHaveBeenCalled();
+    expect(page.querySelector('[role="alert"]')!.textContent).toContain('La déconnexion a échoué.');
   });
 });

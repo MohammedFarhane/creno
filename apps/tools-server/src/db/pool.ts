@@ -17,7 +17,7 @@ export interface ConfigBase {
 
 /** Ouvre le groupe de connexions du compte creno_tools. */
 export function creerPoolOutils(config: ConfigBase): pg.Pool {
-  return new pg.Pool({
+  const pool = new pg.Pool({
     host: config.hote,
     port: config.port,
     database: config.base,
@@ -25,6 +25,13 @@ export function creerPoolOutils(config: ConfigBase): pg.Pool {
     password: config.motDePasse,
     max: 10,
   });
+  // Une connexion au repos peut tomber (base redémarrée, base de test recréée). Sans ce gestionnaire,
+  // Node.js arrête le processus et affiche l'objet de connexion entier, mot de passe compris.
+  // On n'affiche que le message ; le groupe remplace la connexion perdue à la demande suivante.
+  pool.on('error', (erreur) => {
+    console.error(`Connexion à la base perdue : ${erreur.message}`);
+  });
+  return pool;
 }
 
 /**

@@ -1,0 +1,10 @@
+{
+  // Configuration TypeScript du back pour la vérification et l'éditeur :
+  // code, tests et configuration de Vitest. Rien n'est produit avec ce fichier.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "noEmit": true
+  },
+  "include": ["src", "tests", "vitest.config.ts"]
+}

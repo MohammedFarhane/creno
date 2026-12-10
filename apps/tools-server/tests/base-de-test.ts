@@ -21,9 +21,17 @@ export function configConnexion(compte: Compte, base?: string): pg.ClientConfig 
   return { host: env.DB_HOST, port: env.DB_PORT, database: base ?? env.DB_NAME, ...identifiants };
 }
 
-/** Ouvre un groupe de connexions avec le compte demandé. À fermer avec `end()` après les tests. */
+/**
+ * Ouvre un groupe de connexions avec le compte demandé. À fermer avec `end()` après les tests.
+ * Une connexion coupée par une remise à zéro n'affiche que son message, jamais l'objet de connexion
+ * (il contient le mot de passe).
+ */
 export function ouvrirPool(compte: Compte, base?: string): pg.Pool {
-  return new pg.Pool({ ...configConnexion(compte, base), max: 2 });
+  const pool = new pg.Pool({ ...configConnexion(compte, base), max: 2 });
+  pool.on('error', (erreur) => {
+    console.error(`Connexion de test perdue : ${erreur.message}`);
+  });
+  return pool;
 }
 
 /** Refuse tout nom de base qui n'est pas une base de test. */

@@ -17,7 +17,8 @@
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "demo": "npm run demo:comptes -w @creno/back && npm run demo:creneaux -w @creno/tools-server"
   },
   "devDependencies": {
     "@types/node": "24.19.4",

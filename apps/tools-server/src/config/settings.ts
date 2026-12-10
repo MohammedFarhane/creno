@@ -66,3 +66,6 @@ export const PERIODE_LISTER_CRENEAUX = {
 
 /** Durée de validité du jeton signé que le back joint à chaque appel (SPEC.md, « Architecture », point 7). */
 export const DUREE_JETON_SECONDES = 60;
+
+/** Créneaux de démonstration : nombre de semaines préparées à partir du jour du lancement (SPEC.md, « Créneaux de démonstration »). */
+export const SEMAINES_DE_DEMONSTRATION = 4;

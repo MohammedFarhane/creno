@@ -2,11 +2,12 @@
 
 Le serveur d'outils de Créno : la **seule porte** vers les créneaux et les réservations (`SPEC.md`, « Architecture » et « Structure des fichiers »). Le back passe par lui, pour le chat comme pour les pages.
 
-Il aura trois entrées :
+Il a quatre entrées :
 
 1. `src/server.ts` : le serveur MCP, en HTTP Streamable. Deux outils à l'étape 1 (`lister_creneaux`, `reserver`), douze à la fin ;
 2. `src/scheduler.ts` : le planificateur (étape 4, pas encore écrit) ;
-3. `src/migrate.ts` : applique les migrations de la base, puis s'arrête.
+3. `src/migrate.ts` : applique les migrations de la base, puis s'arrête ;
+4. `src/demo.ts` : ajoute les créneaux de démonstration, puis s'arrête.
 
 ## Contenu actuel
 
@@ -25,6 +26,9 @@ Il aura trois entrées :
 | `src/tools/commun.ts` | Commun aux outils : dépendances, forme des réponses, vérification du profil, erreurs techniques journalisées |
 | `src/db/pool.ts`, `src/db/requetes.ts` | Connexion avec le compte `creno_tools` et requêtes écrites à l'avance, toutes paramétrées |
 | `src/weather/meteo-seances.ts` | Météo de plusieurs séances : une demande par lieu, en parallèle, puis le verdict de chaque séance |
+| `src/demo/plan-demo.ts` | Plan des créneaux de démonstration : semaine type sur 4 semaines, séance de dernière minute, atelier de 2 places. Fonction pure |
+| `src/demo/creneaux-demo.ts` | Ajoute les créneaux absents du plan, puis fait réserver l'atelier par les deux figurants, avec l'outil `reserver` |
+| `src/demo.ts` | Entrée du script des créneaux de démonstration |
 | `tests/base-de-test.ts` | Outils des tests : connexions avec chacun des trois comptes, remise à zéro de la base de test |
 | `tests/preparation-globale.ts` | Lancée avant tous les tests : démarre la base de test et la remet à zéro |
 | `tests/security/droits-base.test.ts` | Tests de sécurité sur la vraie base : droits de chaque compte, aucune suppression, journal en ajout seul |
@@ -33,6 +37,8 @@ Il aura trois entrées :
 | `tests/security/horloge-unique.test.ts` | Vérifie qu'aucun fichier serveur ne lit l'heure ailleurs que dans l'horloge de `server-kit` |
 | `tests/manuel/open-meteo-reel.test.ts` | Appel réel à Open-Meteo, lancé à part (il demande Internet) |
 | `tests/donnees-de-test.ts` | Quatre personnes et onze créneaux autour d'un instant fixe (samedi 12 décembre 2026, 9 h), un par cas de la SPEC |
+| `tests/demo-creneaux.test.ts` | Le script des créneaux sur la vraie base : plan entier, atelier complet, relance sans doublon |
+| `tests/security/connexion-perdue.test.ts` | Une connexion coupée par la base ne fait pas tomber le serveur et n'affiche jamais le mot de passe |
 | `tests/security/serveur-mcp.test.ts` | Le serveur en vrai HTTP face à un modèle malveillant : sans jeton, faux jeton, jeton expiré, identité glissée dans les paramètres, mauvais profil |
 
 ## Choix à retenir
@@ -53,6 +59,10 @@ Il aura trois entrées :
 
 **Heures pour le modèle.** Les dates rendues au modèle sont en heure de Bruxelles avec leur décalage (`2026-12-13T10:00:00+01:00`) : il n'a aucune conversion à faire, donc aucune à rater.
 
+**Créneaux de démonstration.** Le script écrit avec le compte `creno_tools` et les requêtes de ce serveur : la porte unique est respectée. À la relance, il n'ajoute que les créneaux absents (même début, même lieu, même titre) ; rien n'est supprimé. Les figurants réservent par l'outil `reserver`, avec l'origine `confirmation` : un créneau de démonstration ne peut pas enfreindre les règles. La séance de dernière minute a lieu ce soir à 18:00 ; lancé à 18:00 ou plus tard, le lendemain à 17:00 (lancé à 18:00 pile, « demain à 18:00 » tomberait à 24 h exactement).
+
+**Connexion perdue.** Une connexion au repos peut tomber (base redémarrée). Sans gestionnaire, Node.js arrêterait le serveur et afficherait l'objet de connexion entier, mot de passe compris. Le groupe de connexions affiche seulement le message, puis se reconnecte.
+
 **Réglages figés dans les tests.** Les tests des règles reçoivent un jeu de réglages fixe (`tests/fixtures/reglages.ts`). Un test vérifie que ce jeu, `settings.ts` et les consignes CS-5 du club disent la même chose.
 
 ## Base de test
@@ -69,13 +79,15 @@ Les tests utilisent une base à part : le conteneur `postgres-test` de `docker-c
 
 ## Tests
 
-145 tests, sans appel au modèle ni à Internet. **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes le conteneur de la base de test.
+166 tests, sans appel au modèle ni à Internet. **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes le conteneur de la base de test.
 
 Pour vérifier que les tests de droits servent vraiment, cinq droits interdits ont été ajoutés un par un à `002_comptes_et_droits.sql` (lire toute la table des membres, supprimer des réservations, accès du back aux réservations, modification du journal, création de bases). À chaque fois, au moins un test a échoué.
 
 Même vérification pour les règles et la météo : onze protections retirées une par une (séances qui se touchent, pluie à 0,1 mm, arrondi de la pluie sur 24 h, fenêtre de 24 h, valeur manquante, niveau exact, début exact, refus 4xx, délai maximal, échec gardé en mémoire, lecture de `Date.now()`). À chaque fois, au moins un test a échoué.
 
 Pour les outils et le serveur MCP, onze protections retirées une par une : paramètres non stricts, écriture depuis une page, verrou du créneau, verrou du membre, créneaux annulés montrés au membre, séances commencées listées, profil non vérifié, chevauchement ignoré, jeton non vérifié, annulés montrés à tous. À chaque fois, au moins un test a échoué.
+
+Pour les données de démonstration, sept protections retirées une par une : gestionnaire de connexion perdue, séance de dernière minute à 18:00 le lendemain, séances passées gardées, falaise unique, relance sans contrôle de doublon, figurants sans clic, décalage horaire d'hiver figé. À chaque fois, au moins un test a échoué.
 
 Limite : les tests des clics simultanés dépendent de l'ordre réel des requêtes. Sans le verrou du membre, la série a échoué à chacun des trois essais ; un test de concurrence qui passe ne prouve pourtant pas l'absence de toute course.
 
@@ -89,6 +101,7 @@ npm run build -w @creno/shared -w @creno/server-kit      # le serveur d'outils i
 npm run test -w @creno/tools-server                      # tests (démarre la base de test)
 npm run test:meteo-reelle -w @creno/tools-server         # appel réel à Open-Meteo (Internet requis)
 npm run typecheck -w @creno/tools-server                 # vérification des types, tests compris
+npm run demo:creneaux -w @creno/tools-server             # créneaux de démonstration (après la compilation et les comptes)
 npm run build -w @creno/tools-server                     # compile vers apps/tools-server/dist
 docker compose --profile test down                       # arrête la base de test (ses données disparaissent)
 ```
@@ -102,5 +115,7 @@ docker compose --profile test exec postgres-test psql -U postgres -d creno_test
 Exemples dans `psql` : `\dt` liste les tables, `\dp` montre les droits, `SELECT * FROM lieux;` affiche les lieux, `\q` pour sortir.
 
 Le programme de migration sera lancé par le conteneur `migrations` (sous-étape 1.10). Il lit `DB_HOST`, `DB_PORT`, `DB_NAME`, `POSTGRES_USER` (par défaut `postgres`), `POSTGRES_PASSWORD`, `DB_BACK_PASSWORD` et `DB_TOOLS_PASSWORD`.
+
+Le script des créneaux de démonstration lit `DB_HOST`, `DB_PORT`, `DB_NAME` et `DB_TOOLS_PASSWORD`. Son conteneur viendra à la sous-étape 1.10 ; d'ici là, on le lance sur la base de test (voir le README du back).
 
 Le serveur MCP (`npm run start -w @creno/tools-server`, après la compilation) sera lancé par son conteneur, à la sous-étape 1.10. Il lit `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_TOOLS_PASSWORD`, `TOKEN_SECRET`, `TOOLS_PORT` (par défaut 3100) et `TOOLS_BIND_HOST` (par défaut `127.0.0.1` ; `0.0.0.0` dans son conteneur). Il n'est jamais exposé sur le poste.

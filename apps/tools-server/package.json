@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:meteo-reelle": "vitest run --config vitest.meteo-reelle.config.ts",
     "migrate": "node dist/migrate.js",
-    "start": "node dist/server.js"
+    "start": "node dist/server.js",
+    "demo:creneaux": "node --env-file-if-exists=../../.env dist/demo.js"
   },
   "dependencies": {
     "@creno/server-kit": "0.1.0",

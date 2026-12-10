@@ -47,6 +47,10 @@ describe('consignes du bot', () => {
     expect(lea).toContain('Ne donne pas la raison du refus.');
   });
 
+  it('« cette semaine » va jusqu’au dimanche, toujours de la même façon', () => {
+    expect(lea).toContain('« Cette semaine » va d\'aujourd\'hui au dimanche qui suit');
+  });
+
   it('une action impossible : le bot le dit sans parler de ses outils', () => {
     expect(lea).toContain('sans parler de tes outils');
   });

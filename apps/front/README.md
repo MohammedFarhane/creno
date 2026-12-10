@@ -17,9 +17,11 @@ Front Angular de Créno. Il ne parle qu'au back, par l'API REST ; il n'appelle j
 | `app.ts`, `app.html` | En-tête commun : le nom « Créno », qui mène à l'accueil ; prénom et nom de la personne connectée, bouton « Se déconnecter » |
 | `app.routes.ts` | `/connexion` ouverte à tous, `/chat` réservée. L'accueil (`/`) mène au chat tant que sa page n'est pas définie ; toute autre adresse aussi |
 
+Hors de `src/app/` : `Dockerfile` compile Angular puis le fait servir par nginx, sans droits d'administrateur ; `nginx.conf` sert les pages sur le port 8080 et relaie `/api` vers le back.
+
 Fichiers des tests, hors de l'application : `src/test-setup.ts` (ce que le navigateur simulé ne connaît pas : préférence d'animation, défilement) et `src/donnees-de-test.ts` (créneaux, proposition et personnes de test).
 
-À venir : l'activation du compte, la page du membre (avec le lien depuis les réponses du bot) et l'administration, aux étapes suivantes.
+À venir : l'activation du compte, la page du membre (avec le lien fixe « Mes réservations » dans l'en-tête) et l'administration, aux étapes suivantes.
 
 ## Choix à retenir
 
@@ -82,4 +84,18 @@ Le paquet partagé n'est pas mis en cache par ce serveur (`prebundle.exclude` da
 
 Il faut un back lancé sur ce port, avec la variable `FRONT_ORIGIN` à `http://localhost:4200` : le back refuse toute écriture qui ne vient pas de l'adresse du front (`apps/back/README.md`).
 
-Le port 4200 ne sert qu'au développement. À la sous-étape 1.10, Docker lancera tout le projet d'une seule commande, et le front sera servi sur le port 8080.
+Le port 4200 ne sert qu'au développement.
+
+### Dans Docker
+
+Le conteneur `front` sert le front sur http://localhost:8080 (commande de lancement dans le README général). Son nginx :
+
+- renvoie `index.html` pour toute adresse inconnue : Angular choisit alors la page (`/chat`, `/connexion`…) ;
+- relaie `/api` vers le back (`http://back:3200`), joignable seulement sur le réseau de Docker. Il attend la réponse 120 s, car une réponse du back peut durer environ 95 s (3 appels de 30 s à Claude) ;
+- ajoute trois protections aux pages : pas d'affichage dans le cadre d'un autre site (`X-Frame-Options`), pas de devinette du type de fichier (`X-Content-Type-Options`), aucune adresse envoyée aux autres sites (`Referrer-Policy`).
+
+Après une modification du front, reconstruis seulement son image :
+
+```powershell
+docker compose up -d --build front
+```

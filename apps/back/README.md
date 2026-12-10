@@ -9,6 +9,7 @@ Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne
 | Fichier | Rôle |
 |---|---|
 | `src/app.ts` | Application HTTP (Express) : `/sante`, puis l'API sous `/api`, derrière la garde d'origine. Gère les erreurs sans rien montrer de technique |
+| `Dockerfile` | Image du back, sans droits d'administrateur. Sert aussi au conteneur `demo-comptes` |
 | `src/server.ts` | Démarrage : base, journal, Claude, client du serveur d'outils, écoute |
 | `src/api/connexion.ts` | Routes `POST /api/connexion`, `POST /api/deconnexion`, `GET /api/session`, `POST /api/conversation` |
 | `src/api/chat.ts` | Route `POST /api/chat` : 200 (réponse), 400 (message refusé), 409 (le bot répond encore au message précédent), 429 (limite atteinte), 503 (Claude injoignable). Un seul message à la fois par membre |
@@ -146,7 +147,14 @@ npm run test -w @creno/back      # tests du back (démarre la base de test)
 npm run typecheck -w @creno/back # vérification des types
 ```
 
-Ajouter les comptes puis les créneaux de démonstration. D'ici la sous-étape 1.10 (Docker), seule la base de test existe : on la vise explicitement. La base de test doit tourner (elle reste démarrée après `npm test`).
+Ajouter les comptes puis les créneaux de démonstration dans la base de Docker, une fois le projet lancé :
+
+```powershell
+docker compose run --rm demo-comptes
+docker compose run --rm demo-creneaux
+```
+
+Les mêmes données sur la base de test, pour un essai sans Docker. La base de test doit tourner (elle reste démarrée après `npm test`). Attention : les tests suivants la recréent, et ces données disparaissent.
 
 ```powershell
 $env:DB_HOST='127.0.0.1'; $env:DB_PORT='55432'; $env:DB_NAME='creno_test'
@@ -157,4 +165,4 @@ Ne lance pas `npm run demo` avec `DB_HOST` réglé sur ton poste sans `DB_PORT` 
 
 Le script des comptes lit `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_BACK_PASSWORD` et `DEMO_PASSWORD`.
 
-Le serveur du back (`npm run start -w @creno/back`, après la compilation) sera lancé par son conteneur, à la sous-étape 1.10. Il lit `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_BACK_PASSWORD`, `ANTHROPIC_API_KEY`, `TOKEN_SECRET` (le même que le serveur d'outils), `TOOLS_URL` (par défaut `http://127.0.0.1:3100/mcp`), `BACK_PORT` (par défaut 3200), `BACK_BIND_HOST` (par défaut `127.0.0.1`) et `FRONT_ORIGIN` (par défaut `http://localhost:8080`). Les valeurs de la clé d'API, du secret et du mot de passe sont masquées partout où elles apparaîtraient dans le journal.
+Le serveur du back (`npm run start -w @creno/back`, après la compilation) est lancé par son conteneur, `back`. Il lit `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_BACK_PASSWORD`, `ANTHROPIC_API_KEY`, `TOKEN_SECRET` (le même que le serveur d'outils), `TOOLS_URL` (par défaut `http://127.0.0.1:3100/mcp`), `BACK_PORT` (par défaut 3200), `BACK_BIND_HOST` (par défaut `127.0.0.1`) et `FRONT_ORIGIN` (par défaut `http://localhost:8080`). Les valeurs de la clé d'API, du secret et du mot de passe sont masquées partout où elles apparaîtraient dans le journal.

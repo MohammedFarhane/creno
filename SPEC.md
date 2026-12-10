@@ -1,6 +1,6 @@
 # SPEC — Créno, le chatbot de réservation du VerticalSquad Club
 
-Version : 1.19 · Date : 10 décembre 2026 · Statut : validée · Mode : complet
+Version : 1.20 · Date : 10 décembre 2026 · Statut : validée · Mode : complet
 
 Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
 
@@ -424,7 +424,7 @@ L'assistant de code écrit les `Dockerfile` et le `docker-compose.yml` à l'éta
 
 - Un `Dockerfile` par partie lancée : front, back, serveur d'outils. PostgreSQL avec pgvector et Mailpit utilisent des images existantes, à version figée.
 - Le conteneur du front sert les pages Angular et relaie les appels vers le back. Le navigateur ne parle donc qu'à une seule adresse.
-- Ports ouverts sur le poste : le front et l'interface de Mailpit, rien d'autre. Le back, le serveur d'outils et PostgreSQL restent sur le réseau interne.
+- Ports ouverts sur le poste, et seulement sur `127.0.0.1` (pas depuis les autres machines du réseau) : le front et l'interface de Mailpit, rien d'autre. Le back, le serveur d'outils et PostgreSQL restent sur le réseau interne.
 - Seule exception, pour les tests : le conteneur `postgres-test` (profil `test`, jamais lancé par la commande de lancement du projet) écoute sur `127.0.0.1:55432`, joignable depuis le poste seulement. Ses données vivent en mémoire.
 - Le front utilise le port 8080 et Mailpit le port 8025. Les ports 3000 et 5432 sont déjà pris sur le poste par d'autres conteneurs (Open WebUI et un ancien PostgreSQL), sans lien avec ce projet.
 - Les secrets viennent de `.env` au lancement. Aucun n'est copié dans une image.
@@ -433,7 +433,10 @@ L'assistant de code écrit les `Dockerfile` et le `docker-compose.yml` à l'éta
 - Les fins de ligne sont fixées à LF par `.gitattributes`, pour que les fichiers copiés dans les conteneurs Linux fonctionnent depuis un poste Windows.
 - Les programmes tournent sans droits d'administrateur dans leur conteneur.
 - Ollama tourne déjà sur le poste, en dehors de notre `docker-compose.yml`. Le serveur d'outils le joint par l'adresse et le port du poste.
-- Une seule commande lance tout le projet.
+- Une seule commande lance tout le projet : `docker compose up -d --build`.
+- Les données de démonstration se chargent par deux conteneurs du profil `demo`, jamais lancés par cette commande : `docker compose run --rm demo-comptes`, puis `docker compose run --rm demo-creneaux` (décision du 10 décembre 2026).
+- Le relais du front (nginx) attend le back 120 s : une réponse du back peut durer environ 95 s (« Gestion des erreurs et limites d'exécution », Claude).
+- Un test lit `docker compose config` sans les valeurs de `.env` et vérifie ces règles : ports, ordre de démarrage, secrets, versions figées, programmes sans droits d'administrateur.
 
 ### Coût estimé (ordres de grandeur, à confirmer par le suivi réel)
 
@@ -564,7 +567,8 @@ creno/
 ├── SPEC.md                    # La référence du projet
 ├── CLAUDE.md                  # Instructions pour l'assistant de code
 ├── README.md                  # Présentation et lancement
-├── docker-compose.yml         # Décrit les conteneurs (dont migrations, éphémère, et postgres-test, pour les tests) et leur réseau
+├── docker-compose.yml         # Décrit les conteneurs (dont migrations, éphémère, postgres-test, pour les tests, et demo-*, pour la démonstration) et leur réseau
+├── .dockerignore              # Ce qui n'entre jamais dans une image, dont .env
 ├── .env.example
 ├── .gitattributes             # Fins de ligne LF, PDF en binaire
 ├── package.json               # Déclare les cinq parties
@@ -590,6 +594,7 @@ creno/
 ├── apps/
 │   ├── front/                 # Angular
 │   │   ├── Dockerfile
+│   │   ├── nginx.conf         # Sert les pages et relaie /api vers le back
 │   │   └── src/app/
 │   │       ├── pages/         # connexion, activation, chat, mon-espace, administration, accueil (à définir)
 │   │       ├── components/    # Carte de créneau, boutons de confirmation
@@ -810,3 +815,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.17 — 10 décembre 2026 — page du chat : le bot écrit en texte simple, sans Markdown ; sa réponse apparaît lettre par lettre (1,5 s au plus, d'un coup si le système demande moins d'animations) ; les refus du back s'affichent dans le fil ; chaque ouverture de la page commence une nouvelle conversation ; le bot ne refait pas dans son texte la liste des créneaux que les cartes montrent.
 - 1.18 — 10 décembre 2026 — le responsable peut réserver pour lui-même, sans contrôle de niveau, avec toutes les autres règles du membre ; `reserver` est permis aux deux profils. Question ouverte : modifier et annuler pour le responsable ; le bot ne décrit pas son fonctionnement et ne recopie pas le résumé affiché au-dessus du bouton ; hors sujet, il dit ce qu'il peut faire, sans donner la raison.
 - 1.19 — 10 décembre 2026 — contact de repli donné aux membres seulement, par le bot comme par les textes écrits par le code ; « tout annuler » décidé pour l'étape 2 : chacun pour soi en un clic (24 h pour chacune), et le responsable pour un membre, par `annuler_reservation`, sans nouvel outil. Questions ouvertes sur ce droit du responsable ; page du membre gardée, et le bot liste aussi les réservations dans le chat, clairement et sans gros bloc de texte ; lien fixe « Mes réservations » dans l'en-tête.
+- 1.20 — 10 décembre 2026 — socle Docker : ports ouverts sur `127.0.0.1` seulement, démonstration par le profil `demo`, relais nginx de 120 s, `.dockerignore` et `nginx.conf` ajoutés à la structure, test de la configuration.

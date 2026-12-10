@@ -1,6 +1,6 @@
 # SPEC — Créno, le chatbot de réservation du VerticalSquad Club
 
-Version : 1.7 · Date : 9 décembre 2026 · Statut : validée · Mode : complet
+Version : 1.8 · Date : 9 décembre 2026 · Statut : validée · Mode : complet
 
 Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
 
@@ -171,6 +171,8 @@ Règles de la table `journal` :
 | Vent | 30 km/h au maximum |
 
 - Le code rend le verdict et le critère en cause. Le modèle l'explique avec ses mots.
+- Heures examinées, pour une séance de 10 h à 12 h : température, humidité et vent à 10 h, 11 h et 12 h ; pluie de 10 h à 12 h ; pluie des 24 h qui précèdent 10 h. Une séance qui ne commence pas à l'heure pile est élargie aux heures pleines qui l'entourent. Une seule valeur manquante donne « météo inconnue ».
+- Si plusieurs critères sont en cause, le premier dans l'ordre du tableau est cité.
 - Ces limites sont des valeurs de départ pour la démonstration, placées dans les réglages.
 - Le bot ne refuse jamais une réservation pour cause de météo.
 - Mauvaise prévision : le bot met en avant les séances en salle. La séance en extérieur reste réservable, avec un avertissement : elle risque d'être remplacée par une séance en salle.
@@ -244,6 +246,7 @@ Règles de la table `journal` :
 
 - Le serveur expose 12 outils. Le schéma d'origine en prévoyait 8 : cet écart est accepté. Un outil de plus reste possible, à condition de l'inscrire d'abord dans ce tableau.
 - Chaque outil exécute une requête écrite à l'avance et vérifie lui-même le profil.
+- `lister_creneaux` cherche sur une période donnée par le modèle (date de début, date de fin). Sans période : les 7 prochains jours. Au plus 31 jours par demande, pour garder une réponse courte (décision du 9 décembre 2026).
 - L'identité vient de la session de connexion, jamais d'un paramètre fourni par le modèle.
 - Aucun outil ne supprime, n'envoie d'e-mail à la demande du modèle, ni n'ajoute de membre.
 
@@ -460,6 +463,7 @@ Demande de l'utilisateur : mettre en place des mécanismes pour sécuriser le ch
 - Un jour va de minuit à minuit, heure de Bruxelles, pour le plafond journalier comme pour les 20 messages par jour.
 - Toute limite atteinte arrête le bot proprement, avec un message clair et une ligne au journal.
 - Open-Meteo indisponible : le bot dit que la météo n'est pas connue, sans rien inventer.
+- Open-Meteo : 5 secondes au plus par appel, 3 appels au total (un essai, puis deux nouvelles tentatives, seulement après un échec passager : réseau, délai dépassé, service en panne ou surchargé). Au pire, 15 secondes avant « météo inconnue » (décision du 9 décembre 2026).
 - Ollama indisponible : le bot dit que les documents ne sont pas consultables pour le moment, sans rien inventer. Les réservations continuent de fonctionner.
 - Météo gardée en mémoire 30 minutes par coordonnées. Les deux espaces d'un même site partagent la même prévision.
 - Jamais d'échec silencieux : toute erreur est journalisée.
@@ -471,7 +475,7 @@ Demande de l'utilisateur : mettre en place des mécanismes pour sécuriser le ch
 - Base de test séparée, remise à zéro avant chaque série : conteneur `postgres-test`, base `creno_test`, sur `127.0.0.1:55432`. Les tests le démarrent eux-mêmes (Docker Desktop doit tourner), suppriment et recréent la base, puis appliquent les migrations. Garde-fou : seule une base dont le nom finit par `_test` peut être remise à zéro.
 - Les droits des deux comptes sont vérifiés sur cette vraie base : tout ce qui doit être refusé l'est par PostgreSQL lui-même.
 - Horloge fixe : le code lit l'heure à un seul endroit, remplaçable dans les tests.
-- Météo simulée : jeux de prévisions fixes (beau temps, pluie, vent fort, pas de prévision). Chaque jeu fige toutes les valeurs, humidité comprise. L'appel réel à Open-Meteo est vérifié à part.
+- Météo simulée : jeux de prévisions fixes (beau temps, pluie, vent fort, pas de prévision). Chaque jeu fige toutes les valeurs, humidité comprise. L'appel réel à Open-Meteo est vérifié à part, par une commande séparée (`npm run test:meteo-reelle`).
 - Réglages figés : les tests reçoivent leurs seuils (dont l'humidité de 80 %) par un jeu de réglages fixe. Un test compare ces seuils à `settings.ts` et aux consignes CS-5.
 - E-mails captés par Mailpit.
 
@@ -736,3 +740,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.5 — 9 décembre 2026 — conversation en cours gardée dans la session (colonne ajoutée à la table Sessions), jamais envoyée par le navigateur. `packages/shared` reçoit un `settings.ts` pour la longueur maximale du message, seul réglage dont le front a besoin.
 - 1.6 — 9 décembre 2026 — essai du partage de code avec Angular réussi ; risque résiduel mis à jour. Versions du front figées.
 - 1.7 — 9 décembre 2026 — base de données : base de test séparée (`postgres-test`, `127.0.0.1:55432`, données en mémoire). Colonnes ajoutées : date de réservation (règle des 24 h), empreinte du cookie et fermeture des sessions, création des actions en attente. Statuts des actions en attente. Comptes réglés à chaque démarrage, mots de passe hors des fichiers SQL. Coordonnées des lieux relevées. `@types/pg` figé.
+- 1.8 — 9 décembre 2026 — période de `lister_creneaux` (7 jours par défaut, 31 au plus) et limites d'Open-Meteo (5 s par appel, 3 appels au total) fixées par l'utilisateur. Heures examinées par le verdict météo précisées. Commande séparée pour l'appel réel à Open-Meteo.

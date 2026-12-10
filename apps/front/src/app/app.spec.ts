@@ -51,10 +51,10 @@ describe('En-tête commun', () => {
     expect(boutonDeconnexion()).toBeNull();
   });
 
-  it('personne connectée : son nom et son profil, avec le libellé du paquet partagé', async () => {
+  it('personne connectée : son prénom et son nom, sans son profil', async () => {
     session.ouvrir(LEA);
     await fixture.whenStable();
-    expect(page.querySelector('.personne')!.textContent).toBe('Léa Martin · Membre');
+    expect(page.querySelector('.personne')!.textContent).toBe('Léa Martin');
   });
 
   it('« Se déconnecter » ferme la session au back, puis ramène à la connexion', async () => {

@@ -2,7 +2,7 @@
 <header class="entete">
   <p class="marque">Créno <span>VerticalSquad Club</span></p>
   @if (session.personne(); as personne) {
-    <p class="personne">{{ personne.nom }} · {{ libellesProfil[personne.profil] }}</p>
+    <p class="personne">{{ personne.nom }}</p>
     <button type="button" class="secondaire" (click)="seDeconnecter()">Se déconnecter</button>
   }
 </header>

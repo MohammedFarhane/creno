@@ -1,10 +1,9 @@
 /**
  * Composant racine : l'en-tête commun à toutes les pages, puis la page du moment.
- * Une fois la personne connectée, l'en-tête affiche son nom, son profil et le bouton « Se déconnecter ».
+ * Une fois la personne connectée, l'en-tête affiche son prénom et son nom, avec le bouton « Se déconnecter ».
  */
 import { Component, inject, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { LIBELLES_PROFIL } from '@creno/shared';
 import { Api, ErreurApi, TEXTE_SERVICE_INJOIGNABLE } from './services/api';
 import { Session } from './services/session';
 
@@ -17,7 +16,6 @@ import { Session } from './services/session';
 export class App {
   private readonly api = inject(Api);
   protected readonly session = inject(Session);
-  protected readonly libellesProfil = LIBELLES_PROFIL;
 
   /** Message affiché si la déconnexion échoue, ou chaîne vide. */
   protected readonly erreurDeconnexion = signal('');

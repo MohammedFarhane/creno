@@ -162,6 +162,14 @@ describe('clic sur « Confirmer »', () => {
     expect(fin[2]?.contenu).toEqual({ texte: reponse.texte, origine: 'confirmation', actionId: action.id });
   });
 
+  it('le responsable confirme pour lui-même : réservation écrite, même pour un cours de niveau professionnel', async () => {
+    const cookie = await chat.seConnecter('chef');
+    const action = await proposer(chat, cookie, chat.donnees.creneaux.pro);
+    const reponse = await cliquer(chat, cookie, action.id);
+    expect(reponse.resultat).toBe('effectue');
+    expect(await reservationsDe(chat, 'chef', chat.donnees.creneaux.pro)).toHaveLength(1);
+  });
+
   it('au message suivant, le résultat du clic revient au bot du côté de la personne, entre balises <clic_bouton>', async () => {
     const cookie = await chat.seConnecter('lea');
     const action = await proposer(chat, cookie, await chat.creerCreneau());

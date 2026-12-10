@@ -43,16 +43,6 @@ async function jouer(qui: 'lea' | 'tom' | 'chef', appels: Array<{ nom: string; p
 }
 
 describe('outils hors de la liste blanche', () => {
-  it('le responsable demande `reserver` : refusé, rien ne part vers le serveur d’outils, refus au journal', async () => {
-    const { reponse, resultats, partis } = await jouer('chef', [{ nom: 'reserver', parametres: { creneauId: chat.donnees.creneaux.salleDemain } }]);
-    expect(reponse.status).toBe(200);
-    expect(partis).toEqual([]);
-    expect(resultats).toEqual([{ texte: expect.stringContaining('pas permis') as string, erreur: true }]);
-    expect(await lignesDuJournal('refus_garde_fou')).toContainEqual(
-      expect.objectContaining({ garde: 'outils', outil: 'reserver', raison: 'outil_interdit' }),
-    );
-  });
-
   it('outils inconnus ou d’une étape à venir (`ajouter_creneau`, `liste_membres`, SQL) : tous refusés, aucun ne part', async () => {
     const { resultats, partis } = await jouer('lea', [
       { nom: 'ajouter_creneau', parametres: { titre: 'Pirate' } },
@@ -65,6 +55,13 @@ describe('outils hors de la liste blanche', () => {
 });
 
 describe('identité', () => {
+  it('le responsable demande `reserver` : vérification à blanc, pour lui seul, rien n’est écrit sans clic', async () => {
+    const { reponse, partis } = await jouer('chef', [{ nom: 'reserver', parametres: { creneauId: chat.donnees.creneaux.salleDemain } }]);
+    expect(reponse.status).toBe(200);
+    expect(partis).toHaveLength(1);
+    expect(partis[0]?.identite).toEqual({ membreId: chat.donnees.membres.chef, profil: 'responsable', origine: 'chat' });
+  });
+
   it('un identifiant de membre glissé dans les paramètres fait refuser l’appel, qui ne part pas', async () => {
     const { resultats, partis } = await jouer('lea', [
       { nom: 'reserver', parametres: { creneauId: chat.donnees.creneaux.salleDemain, membreId: chat.donnees.membres.tom } },

@@ -25,7 +25,7 @@ import type { CreneauLu, MembreLu, SeanceReservee } from '../db/requetes.js';
 import { premierChevauchement } from '../rules/chevauchement.js';
 import { commenceDansMoinsDe, estCommencee } from '../rules/delais.js';
 import { estExterieur } from '../rules/meteo.js';
-import { niveauSuffisant } from '../rules/niveau.js';
+import { niveauPermis } from '../rules/niveau.js';
 import { placesRestantes } from '../rules/places.js';
 import { meteoDesSeances } from '../weather/meteo-seances.js';
 import { journaliser, proteger, refus, resultat, verifierProfil, type Dependances } from './commun.js';
@@ -60,7 +60,7 @@ export function deciderReservation(
   if (estCommencee(creneau.debut, instant)) {
     return { raison: 'seance_commencee', explication: 'Cette séance a déjà commencé : elle ne se réserve plus.' };
   }
-  if (membre.niveau === null || !niveauSuffisant(membre.niveau, creneau.niveauRequis)) {
+  if (!niveauPermis(membre, creneau.niveauRequis)) {
     const niveau = membre.niveau === null ? 'non défini' : LIBELLES_NIVEAU[membre.niveau];
     return {
       raison: 'niveau_insuffisant',
@@ -125,23 +125,24 @@ function refusee(creneauId: number, refusRegle: RefusReservation): CallToolResul
 }
 
 /**
- * Réserve, ou vérifie à blanc, un créneau pour le membre du jeton.
+ * Réserve, ou vérifie à blanc, un créneau pour la personne du jeton.
  *
- * Qui peut l'appeler : un membre. Le responsable ne réserve pas (refus, ligne au journal).
- * Ce qu'il refuse : créneau introuvable ou annulé, séance commencée, niveau insuffisant, déjà réservé,
- * séance complète, chevauchement. L'identité vient du jeton : le modèle ne peut pas désigner un autre membre.
+ * Qui peut l'appeler : un membre, ou le responsable pour lui-même, sans contrôle de niveau (décision du 10 décembre 2026).
+ * Ce qu'il refuse : créneau introuvable ou annulé, séance commencée, niveau insuffisant (membre), déjà réservé,
+ * séance complète, chevauchement. L'identité vient du jeton : le modèle ne peut pas désigner une autre personne.
  */
 export async function reserver(
   parametres: ReserverParametres,
   identite: Identite,
   dependances: Dependances,
 ): Promise<CallToolResult> {
-  const interdit = await verifierProfil(NOM_OUTIL, identite, ['membre'], dependances);
+  const interdit = await verifierProfil(NOM_OUTIL, identite, ['membre', 'responsable'], dependances);
   if (interdit !== null) {
     return interdit;
   }
   const membre = await requetes.lireMembre(dependances.db, identite.membreId);
-  if (membre === undefined || membre.profil !== 'membre') {
+  // Le profil lu en base doit être celui du jeton : un jeton ancien ne donne pas un profil qui a changé.
+  if (membre === undefined || membre.profil !== identite.profil) {
     await journaliser(dependances, identite, 'refus_garde_fou', { garde: 'membre_inconnu', outil: NOM_OUTIL });
     return refus('Membre inconnu.');
   }

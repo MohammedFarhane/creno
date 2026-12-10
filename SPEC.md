@@ -1,6 +1,6 @@
 # SPEC — Créno, le chatbot de réservation du VerticalSquad Club
 
-Version : 1.17 · Date : 10 décembre 2026 · Statut : validée · Mode : complet
+Version : 1.18 · Date : 10 décembre 2026 · Statut : validée · Mode : complet
 
 Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
 
@@ -162,7 +162,7 @@ Règles de la table `journal` :
 - Niveau requis = minimum (débutant < intermédiaire < professionnel). En dessous : refus, avec l'explication.
 - Séance déjà réservée au même horaire : refus, avec l'explication. Deux séances se chevauchent si l'une commence avant la fin de l'autre. Deux séances qui se touchent (l'une finit à l'heure où l'autre commence) ne se chevauchent pas.
 - Aucune limite de réservations par membre.
-- Le responsable ne réserve pas : `reserver` est réservé au profil membre.
+- Le responsable peut réserver pour lui-même (décision du 10 décembre 2026). Toutes les règles du membre s'appliquent, sauf le niveau : le responsable n'en a pas et réserve tout créneau, quel que soit le niveau requis. Il ne réserve jamais pour un autre membre : l'identité vient du jeton. Sa réservation porte l'origine « réservée par le membre », c'est-à-dire par la personne elle-même.
 
 ### Annuler et modifier
 - Le membre agit seulement sur sa propre réservation, par le chat.
@@ -256,7 +256,7 @@ Règles de la table `journal` :
 | Outil | Profil | Effet | Étape |
 |---|---|---|---|
 | `lister_creneaux` | tous | lecture, avec places restantes et verdict météo | 1 |
-| `reserver` | membre | écriture, avec bouton | 1 |
+| `reserver` | membre ; responsable, pour lui-même | écriture, avec bouton | 1 |
 | `mes_reservations` | membre | lecture, réservations actives du membre connecté | 2 |
 | `modifier_reservation` | membre | écriture, avec bouton | 2 |
 | `annuler_reservation` | membre | écriture, avec bouton | 2 |
@@ -312,7 +312,8 @@ Le bot ne doit jamais :
 
 | Action | Qui confirme |
 |---|---|
-| Réserver, modifier, annuler une réservation | le membre lui-même |
+| Réserver une séance | la personne elle-même : un membre, ou le responsable pour lui |
+| Modifier, annuler une réservation | le membre lui-même |
 | Ajouter, modifier, annuler un créneau | le responsable lui-même |
 | Remplacer une séance en extérieur par une séance en salle | le responsable, sur la page d'administration |
 | Consulter créneaux, météo, documents | personne |
@@ -709,6 +710,7 @@ Correspondance avec le schéma d'origine :
 
 ## Questions ouvertes
 
+- **Réservations du responsable** (depuis la version 1.18) : peut-il modifier ou annuler ses propres réservations, avec les mêmes règles que le membre (24 h) ? À trancher avant l'étape 2, qui ajoute modifier et annuler.
 - **Page d'accueil** (demandée le 10 décembre 2026) : son contenu, et si elle est ouverte à tous ou réservée aux personnes connectées. À trancher avant de la construire. En attendant, l'adresse de l'accueil mène au chat.
 
 ## Fonctionnalités à développer plus tard
@@ -796,3 +798,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.15 — 10 décembre 2026 — essai avec le vrai modèle (0,006 $ pour deux essais) : placé du côté du bot, le résultat du clic lui faisait croire qu'il avait annoncé la réservation avant le clic, et il se corrigeait à tort. Le résultat du clic revient désormais du côté de la personne, entre balises `<clic_bouton>`, et fait foi.
 - 1.16 — 10 décembre 2026 — le nom « Créno », en haut à gauche, mène à l'accueil. Page d'accueil ajoutée aux pages prévues, contenu à définir (« Questions ouvertes ») ; en attendant, l'accueil mène au chat.
 - 1.17 — 10 décembre 2026 — page du chat : le bot écrit en texte simple, sans Markdown ; sa réponse apparaît lettre par lettre (1,5 s au plus, d'un coup si le système demande moins d'animations) ; les refus du back s'affichent dans le fil ; chaque ouverture de la page commence une nouvelle conversation ; le bot ne refait pas dans son texte la liste des créneaux que les cartes montrent.
+- 1.18 — 10 décembre 2026 — le responsable peut réserver pour lui-même, sans contrôle de niveau, avec toutes les autres règles du membre ; `reserver` est permis aux deux profils. Question ouverte : modifier et annuler pour le responsable.

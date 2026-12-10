@@ -203,17 +203,14 @@ describe('l’action exacte affichée', () => {
     expect(await reservationsDe(chat, 'lea', autre)).toEqual([]);
   });
 
-  it('action glissée en base avec une empreinte valide, mais un outil interdit au profil ou sans bouton : refusée, rien ne part', async () => {
-    const chef = await chat.seConnecter('chef');
-    const pourLeChef = await glisserAction(chef, 'chef', 'reserver', { creneauId: await chat.creerCreneau() });
+  it('action glissée en base avec une empreinte valide, mais un outil qui ne passe pas par le bouton : refusée, rien ne part', async () => {
     const lea = await chat.seConnecter('lea');
     const lecture = await glisserAction(lea, 'lea', 'lister_creneaux', {});
     const avant = chat.appelsOutils.length;
 
-    expect(await cliquer(chat, chef, pourLeChef)).toEqual({ resultat: 'refuse', texte: TEXTES_CLIC.interdite });
     expect(await cliquer(chat, lea, lecture)).toEqual({ resultat: 'refuse', texte: TEXTES_CLIC.interdite });
     expect(chat.appelsOutils.length).toBe(avant);
-    expect(await statutDe(chat, pourLeChef)).toBe('refusee');
+    expect(await statutDe(chat, lecture)).toBe('refusee');
   });
 });
 

@@ -32,7 +32,10 @@ export function consignesSysteme(personne: { nom: string; profil: Profil; niveau
   const valeurs: Record<string, string> = {
     PRENOM: personne.nom.split(' ')[0] ?? personne.nom,
     PROFIL: LIBELLES_PROFIL[personne.profil],
-    NIVEAU: personne.niveau === null ? 'aucun : le responsable ne réserve pas' : LIBELLES_NIVEAU[personne.niveau],
+    NIVEAU:
+      personne.niveau === null
+        ? 'aucun : en tant que responsable, la personne peut réserver tout créneau, quel que soit le niveau requis'
+        : LIBELLES_NIVEAU[personne.niveau],
     DATE: FORMAT_DATE.format(instant),
     JOUR: jourBruxelles(instant),
     TELEPHONE: TELEPHONE_RESPONSABLE,

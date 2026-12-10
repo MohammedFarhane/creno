@@ -100,7 +100,7 @@ describe('réponse du bot', () => {
     const pourLeResponsable = fauxModele([reponseTexte('Bonjour !')]);
     chat.utiliserModele(pourLeResponsable);
     await reponseDu(await chat.seConnecter('chef'), 'Bonjour');
-    expect(pourLeResponsable.demandes[0]?.tools.map((outil) => outil.name)).toEqual(['lister_creneaux']);
+    expect(pourLeResponsable.demandes[0]?.tools.map((outil) => outil.name)).toEqual(['lister_creneaux', 'reserver']);
   });
 
   it('les cartes viennent du serveur d’outils, jamais du texte du modèle', async () => {

@@ -24,7 +24,7 @@ interface OutilConnu {
 /** Liste blanche des outils de l'étape 1. Toute autre demande du modèle est refusée. */
 const OUTILS: readonly OutilConnu[] = [
   { ...OUTIL_LISTER_CRENEAUX, parametres: listerCreneauxParametresSchema, profils: ['membre', 'responsable'] },
-  { ...OUTIL_RESERVER, parametres: reserverParametresSchema, profils: ['membre'] },
+  { ...OUTIL_RESERVER, parametres: reserverParametresSchema, profils: ['membre', 'responsable'] },
 ];
 
 /**

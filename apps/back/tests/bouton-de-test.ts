@@ -49,7 +49,7 @@ export async function statutDe(chat: ChatDeTest, actionId: string): Promise<stri
 }
 
 /** Réservations actives de ce membre sur ce créneau : ce qui est réellement écrit. */
-export async function reservationsDe(chat: ChatDeTest, qui: 'lea' | 'tom' | 'zoe', creneauId: number) {
+export async function reservationsDe(chat: ChatDeTest, qui: 'lea' | 'tom' | 'zoe' | 'chef', creneauId: number) {
   return (await reservationsActives()).filter(
     (ligne) => Number(ligne.membre_id) === chat.donnees.membres[qui] && Number(ligne.creneau_id) === creneauId,
   );

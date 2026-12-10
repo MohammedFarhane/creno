@@ -173,17 +173,31 @@ describe('modèle malveillant', () => {
     expect(await reservationsActives()).toHaveLength(1);
   });
 
-  it('le responsable ne peut pas réserver, même avec l’origine confirmation', async () => {
-    const client = await connecter(await jeton('chef', 'confirmation'));
-    const reponse = await client.callTool({ name: 'reserver', arguments: { creneauId: donnees.creneaux.salleDemain } });
-    expect(reponse.isError).toBe(true);
-    expect(await reservationsActives()).toHaveLength(1);
-  });
-
   it('seul un jeton d’origine confirmation écrit : le chemin complet fonctionne', async () => {
     const client = await connecter(await jeton('lea', 'confirmation'));
     const reponse = await client.callTool({ name: 'reserver', arguments: { creneauId: donnees.creneaux.salleDemain } });
     expect(reserverResultatSchema.parse(reponse.structuredContent).statut).toBe('reservee');
     expect(await reservationsActives()).toHaveLength(2);
+  });
+
+  it('le responsable ne réserve que pour lui : la réservation porte l’identité de son jeton', async () => {
+    const avant = (await reservationsActives()).length;
+    const client = await connecter(await jeton('chef', 'confirmation'));
+    const reponse = await client.callTool({ name: 'reserver', arguments: { creneauId: donnees.creneaux.pro } });
+    expect(reserverResultatSchema.parse(reponse.structuredContent).statut).toBe('reservee');
+    const reservations = await reservationsActives();
+    expect(reservations).toHaveLength(avant + 1);
+    expect(reservations.at(-1)).toMatchObject({ membre_id: String(donnees.membres.chef), creneau_id: String(donnees.creneaux.pro) });
+  });
+
+  it('le responsable glisse un autre membre dans les paramètres : refusé, rien n’est écrit', async () => {
+    const avant = (await reservationsActives()).length;
+    const client = await connecter(await jeton('chef', 'confirmation'));
+    const reponse = await client.callTool({
+      name: 'reserver',
+      arguments: { creneauId: donnees.creneaux.falaise, membreId: donnees.membres.lea },
+    });
+    expect(reponse.isError).toBe(true);
+    expect(await reservationsActives()).toHaveLength(avant);
   });
 });

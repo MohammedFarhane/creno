@@ -2,7 +2,7 @@
 
 Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne touche jamais aux créneaux ni aux réservations : il passe par le serveur d'outils.
 
-**État actuel (sous-étape 1.8b)** : connexion, sessions et nouvelle conversation ; chat et agent (Claude, boucle d'outils, garde-fous, historique, limites) ; script des comptes de démonstration. Le bouton « Confirmer » arrive en 1.8c : d'ici là, `reserver` ne fait qu'une vérification à blanc.
+**État actuel (sous-étape 1.8c)** : connexion, sessions et nouvelle conversation ; chat et agent (Claude, boucle d'outils, garde-fous, historique, limites) ; bouton « Confirmer » (actions en attente, empreinte, clic) ; script des comptes de démonstration.
 
 ## Contenu actuel
 
@@ -12,6 +12,10 @@ Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne
 | `src/server.ts` | Démarrage : base, journal, Claude, client du serveur d'outils, écoute |
 | `src/api/connexion.ts` | Routes `POST /api/connexion`, `POST /api/deconnexion`, `GET /api/session`, `POST /api/conversation` |
 | `src/api/chat.ts` | Route `POST /api/chat` : 200 (réponse), 400 (message refusé), 429 (limite atteinte), 503 (Claude injoignable) |
+| `src/api/confirmation.ts` | Route `POST /api/confirmation` : 200 (effectué, abandonné ou refusé), 400 (demande mal formée), 404 (action inconnue), 503 (serveur d'outils injoignable) |
+| `src/confirmation/actions.ts` | Met une écriture vérifiée à blanc en attente : identifiant tiré au hasard, empreinte, 10 minutes ; la précédente est remplacée |
+| `src/confirmation/empreinte.ts` | Empreinte HMAC-SHA256 d'une action : personne, conversation, outil, paramètres |
+| `src/confirmation/clic.ts` | Traite le clic : propriétaire, délai, empreinte, liste blanche, prise de l'action, appel avec l'origine « confirmation », texte affiché |
 | `src/agent/orchestrator.ts` | La boucle d'appel d'outils : limites, journal, historique, modèle, liste blanche, serveur d'outils, cartes |
 | `src/agent/client.ts` | Appel à Claude Haiku 5.5 : 30 s par appel, 3 appels au total, attente totale bornée |
 | `src/agent/consignes.ts` | Consignes du bot : `prompts/system.md`, complété par le code (prénom, profil, niveau, date, contact) |
@@ -40,6 +44,9 @@ Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne
 | `tests/chat.test.ts` | Réponses, cartes, historique, panne du modèle, limites (messages du jour, plafonds de coût) |
 | `tests/security/agent-malveillant.test.ts` | Tests à 100 % : outil interdit ou inconnu, identité glissée, 9e appel d'outil, « confirme » dans le chat, injection |
 | `tests/security/client-outils.test.ts` | Tests à 100 % : chaque appel garde son identité, même à vingt en même temps ; reconnexion |
+| `tests/bouton-de-test.ts` | Aides des tests du bouton : proposer, cliquer, lire le statut et les réservations en base |
+| `tests/confirmation.test.ts` | Proposition dans le chat, clic sur « Confirmer » ou « Annuler », remplacement, historique |
+| `tests/security/confirmation.test.ts` | Tests à 100 % : aucune écriture sans clic, clics répétés ou simultanés, délai, auteur, empreinte, règles revérifiées, panne |
 | `tests/connexion.test.ts` | Connexion, blocage, sessions, nouvelle conversation et origine, en vrai HTTP, horloge figée |
 | `tests/demo-comptes.test.ts` | Le script des comptes sur la vraie base de test, avec le seul compte `creno_back` |
 | `tests/security/connexion-perdue.test.ts` | Une connexion coupée n'affiche jamais le mot de passe |
@@ -66,7 +73,22 @@ Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne
 6. Au-delà de 8 appels d'outils, ou si un plafond de coût est atteint entre deux appels au modèle, le bot s'arrête avec un texte fixe.
 7. Les cartes viennent des résultats de `lister_creneaux`, jamais du texte du modèle.
 
+8. Si `reserver` a été vérifié à blanc, la dernière vérification acceptée devient l'action en attente, affichée avec les boutons « Confirmer » et « Annuler ». Le résumé et les avertissements viennent du serveur d'outils, pas du modèle.
+
 **Le modèle propose, le code décide.** Le modèle ne voit ni le jeton, ni la session, ni l'identifiant des personnes. Même s'il demande un outil interdit ou glisse un `membreId` dans les paramètres, l'appel ne part pas.
+
+**Le bouton « Confirmer », pas à pas** (`confirmation/clic.ts`) :
+
+1. L'action doit appartenir à la personne de la session et à sa conversation en cours. Sinon : 404.
+2. Elle doit être encore en attente (ni confirmée, ni abandonnée, ni remplacée, ni refusée) et avoir moins de 10 minutes.
+3. « Annuler » : elle passe en « abandonnée ». Rien n'est écrit.
+4. « Confirmer » : l'empreinte est recalculée. C'est un HMAC-SHA256, c'est-à-dire une empreinte calculée avec la clé secrète `TOKEN_SECRET`. Si les paramètres ont changé en base, même par le compte du back, l'empreinte ne correspond plus : refus.
+5. La liste blanche est revérifiée : outil permis pour ce profil, et outil qui passe par le bouton (seulement `reserver` pour l'instant).
+6. L'action passe en « confirmée » par une seule requête `UPDATE … WHERE statut = 'en_attente'`. De deux clics simultanés, un seul la trouve encore en attente.
+7. Alors seulement, `reserver` part vers le serveur d'outils avec l'origine « confirmation ». Le serveur d'outils revérifie toutes les règles (place, niveau, horaire, chevauchement) et écrit.
+8. Le texte affiché est écrit par le code. Il est noté au journal comme réponse du bot : au message suivant, le bot sait ce qui a été fait.
+
+Si le serveur d'outils ne répond pas, l'action redevient « en attente » et la personne peut recliquer. Si l'écriture avait quand même eu lieu, le second clic reçoit le refus « déjà réservé » du serveur d'outils : jamais de doublon.
 
 **Claude.** Le SDK Anthropic (1.18.0) refait l'appel seulement après un échec passager (réseau, délai dépassé, codes 408, 409, 429 et 5xx), 3 appels au total, 30 s chacun. Une demande refusée (400) ou une clé invalide (401) échoue aussitôt. L'attente totale est bornée à 95 s, même si le service demande d'attendre plus longtemps. Haiku 5.5 réfléchit avant de répondre : cette réflexion est renvoyée intacte au tour suivant de la boucle, jamais montrée, et jamais rejouée d'un message à l'autre.
 
@@ -93,18 +115,21 @@ Mot de passe commun : la valeur de `DEMO_PASSWORD` dans ton `.env`.
 
 ## Tests
 
-113 tests, sans appel au vrai modèle : un faux modèle joue Claude, y compris un Claude malveillant. Le serveur d'outils est le vrai, lancé dans les tests. Docker Desktop doit être lancé : ils utilisent la même base de test que le serveur d'outils (`127.0.0.1:55432`).
+144 tests, sans appel au vrai modèle : un faux modèle joue Claude, y compris un Claude malveillant. Le serveur d'outils est le vrai, lancé dans les tests. Docker Desktop doit être lancé : ils utilisent la même base de test que le serveur d'outils (`127.0.0.1:55432`).
 
 Pour vérifier que les tests servent vraiment, des protections ont été retirées une par une. À chaque fois, au moins un test a échoué :
 
 - données de démonstration (5) : gestionnaire de connexion perdue, variante argon2id, refus d'une empreinte illisible, blocage levé à la relance, adresse comparée sans tenir compte des majuscules ;
 - connexion et sessions (13) : cookie lisible ou envoyé depuis un autre site, cookie stocké en clair, expiration ignorée, déconnexion ignorée, blocage ignoré, compteur gardé après le blocage, compteur non remis à zéro après une réussite, compteur qui ne compte pas, origine non vérifiée, en-tête `Origin` absent accepté, ancienne session gardée, en-tête `X-Powered-By`, adresse et mot de passe écrits au journal ;
-- chat et agent (23) : profil non vérifié, paramètres non validés, outils du membre présentés au responsable, origine « confirmation » depuis le chat, plafond des appels d'outils retiré ou décalé de un, coût non vérifié dans la boucle, coût non journalisé, réflexion non renvoyée, cartes perdues, 21e message accepté, limite de messages pour le responsable, responsable compté ou arrêté par le plafond du jour, plafond de conversation ignoré, jour compté en UTC, balises non neutralisées, historique non coupé ou commençant par une réponse, une tentative de trop vers Claude, attente totale non bornée, jeton partagé entre appels simultanés, connexion ratée jamais rouverte.
+- chat et agent (23) : profil non vérifié, paramètres non validés, outils du membre présentés au responsable, origine « confirmation » depuis le chat, plafond des appels d'outils retiré ou décalé de un, coût non vérifié dans la boucle, coût non journalisé, réflexion non renvoyée, cartes perdues, 21e message accepté, limite de messages pour le responsable, responsable compté ou arrêté par le plafond du jour, plafond de conversation ignoré, jour compté en UTC, balises non neutralisées, historique non coupé ou commençant par une réponse, une tentative de trop vers Claude, attente totale non bornée, jeton partagé entre appels simultanés, connexion ratée jamais rouverte ;
+- bouton « Confirmer » (22) : action d'un autre membre ou d'une ancienne conversation acceptée, délai ignoré ou 10 minutes pile acceptées, empreinte non vérifiée ou calculée sans la clé secrète, clés non triées, changement de statut non atomique, action non prise avant l'appel, origine « chat » au clic, liste blanche non revérifiée, outil sans bouton accepté, action non remise en attente après une panne, refus non noté, « Annuler » sans changer le statut, première vérification gardée au lieu de la dernière, action créée malgré une réponse impossible, refus qui efface la proposition, ancienne action non fermée, texte du clic absent de l'historique, réponses du bot non réunies, délai de 100 minutes.
 
 Limites connues :
 
 - Après 5 échecs, le message « compte bloqué » révèle que l'adresse a un compte. C'est un choix : la personne bloquée doit comprendre pourquoi elle ne peut plus entrer.
 - Deux messages envoyés exactement en même temps par la même personne peuvent passer tous les deux le contrôle des 20 messages ou d'un plafond : le compte et l'écriture ne sont pas atomiques. Le dépassement reste d'un message.
+- Deux messages simultanés d'une même conversation qui proposent chacun une réservation : l'un des deux peut échouer (erreur 500). L'index unique de la base garantit qu'il n'existe jamais deux actions en attente pour une conversation.
+- Une action expirée garde le statut « en attente » en base jusqu'au clic suivant ou à la proposition suivante, qui la passent en « expirée ». Aucune tâche ne la ferme à l'heure dite : le résultat pour la personne est le même.
 - Un appel au modèle commencé sous un plafond va jusqu'au bout : le total peut dépasser le plafond du coût d'un appel (moins d'un millième de dollar avec Haiku).
 - Le comportement du vrai modèle (ton, refus des questions hors sujet, résistance à l'injection) n'est pas vérifié par ces tests : c'est le rôle du jeu de tests de référence, qui coûte de l'argent et se lance après accord.
 

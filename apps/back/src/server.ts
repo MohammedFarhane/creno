@@ -21,6 +21,7 @@ function main(): void {
     originesPermises: [env.FRONT_ORIGIN],
     modele: creerModeleClaude(env.ANTHROPIC_API_KEY),
     outils,
+    secretEmpreinte: env.TOKEN_SECRET,
   });
   const serveurHttp = application.listen(env.BACK_PORT, env.BACK_BIND_HOST, () => {
     console.log(`Back à l'écoute sur ${env.BACK_BIND_HOST}:${env.BACK_PORT}.`);

@@ -51,6 +51,7 @@ export async function demarrerBack(): Promise<BackDeTest> {
     originesPermises: [ORIGINE_FRONT],
     modele: MODELE_INTERDIT,
     outils: OUTILS_INTERDITS,
+    secretEmpreinte: 'cle-des-empreintes-des-tests-de-connexion',
   });
   const serveur = await new Promise<Server>((resolve) => {
     const s = application.listen(0, '127.0.0.1', () => resolve(s));

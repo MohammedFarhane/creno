@@ -1,14 +1,15 @@
 /**
  * Composant racine : l'en-tête commun à toutes les pages, puis la page du moment.
- * Une fois la personne connectée, l'en-tête affiche son prénom et son nom, avec le bouton « Se déconnecter ».
+ * Le nom « Créno », en haut à gauche, mène à l'accueil. Une fois la personne connectée,
+ * l'en-tête affiche son prénom et son nom, avec le bouton « Se déconnecter ».
  */
 import { Component, inject, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { RouterLink, RouterOutlet } from '@angular/router';
 import { Api, ErreurApi, TEXTE_SERVICE_INJOIGNABLE } from './services/api';
 import { Session } from './services/session';
 
 @Component({
-  imports: [RouterOutlet],
+  imports: [RouterLink, RouterOutlet],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',

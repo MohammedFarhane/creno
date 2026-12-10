@@ -1,6 +1,6 @@
 # SPEC — Créno, le chatbot de réservation du VerticalSquad Club
 
-Version : 1.15 · Date : 10 décembre 2026 · Statut : validée · Mode : complet
+Version : 1.16 · Date : 10 décembre 2026 · Statut : validée · Mode : complet
 
 Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
 
@@ -342,7 +342,7 @@ Le bot ne doit jamais :
 - **Serveur d'outils** : SDK MCP TypeScript v2 (`@modelcontextprotocol/server`, `@modelcontextprotocol/client`), en HTTP Streamable.
 - **API REST** : Express.
 - **Base** : PostgreSQL avec pgvector. Requêtes SQL paramétrées, écrites à la main.
-- **Front** : Angular, volontairement simple. Pages : connexion, activation du compte, chat, page du membre, administration.
+- **Front** : Angular, volontairement simple. Pages : connexion, activation du compte, chat, page du membre, administration, et une page d'accueil à définir. Le nom « Créno », en haut à gauche de chaque page, mène à l'accueil ; en attendant cette page, l'accueil mène au chat.
 - **Documents** (étape 3) : modèle d'indexation `bge-m3`, multilingue, servi par Ollama. Anthropic ne fournit pas ce type de modèle.
   - Ollama tourne déjà sur le poste, en dehors de notre `docker-compose.yml`. Le serveur d'outils l'appelle par l'adresse du poste, sur le port 11434 par défaut.
   - Secours si Ollama pose problème : Voyage AI, avec son offre gratuite et une clé dans `.env`.
@@ -576,7 +576,7 @@ creno/
 │   ├── front/                 # Angular
 │   │   ├── Dockerfile
 │   │   └── src/app/
-│   │       ├── pages/         # connexion, activation, chat, mon-espace, administration
+│   │       ├── pages/         # connexion, activation, chat, mon-espace, administration, accueil (à définir)
 │   │       ├── components/    # Carte de créneau, boutons de confirmation
 │   │       └── services/      # Appels à l'API, session
 │   │
@@ -704,7 +704,7 @@ Correspondance avec le schéma d'origine :
 
 ## Questions ouvertes
 
-Aucune question ouverte.
+- **Page d'accueil** (demandée le 10 décembre 2026) : son contenu, et si elle est ouverte à tous ou réservée aux personnes connectées. À trancher avant de la construire. En attendant, l'adresse de l'accueil mène au chat.
 
 ## Fonctionnalités à développer plus tard
 
@@ -789,3 +789,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.13 — 10 décembre 2026 — bouton « Confirmer » : empreinte HMAC-SHA256, action liée à la personne et à sa conversation, dernière vérification à blanc retenue, prise de l'action par une seule requête, serveur d'outils injoignable au clic, réponses de `POST /api/confirmation`, texte du clic dans l'historique.
 - 1.14 — 10 décembre 2026 — un seul message à la fois par personne : un message envoyé pendant que le bot répond encore est refusé (409), sans appel au modèle et sans compter dans les 20 messages du jour.
 - 1.15 — 10 décembre 2026 — essai avec le vrai modèle (0,006 $ pour deux essais) : placé du côté du bot, le résultat du clic lui faisait croire qu'il avait annoncé la réservation avant le clic, et il se corrigeait à tort. Le résultat du clic revient désormais du côté de la personne, entre balises `<clic_bouton>`, et fait foi.
+- 1.16 — 10 décembre 2026 — le nom « Créno », en haut à gauche, mène à l'accueil. Page d'accueil ajoutée aux pages prévues, contenu à définir (« Questions ouvertes ») ; en attendant, l'accueil mène au chat.

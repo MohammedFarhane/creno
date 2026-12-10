@@ -6,7 +6,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { App } from './app';
+import { routes } from './app.routes';
 import { Session } from './services/session';
 
 const LEA = { nom: 'Léa Martin', profil: 'membre', niveau: 'intermediaire' } as const;
@@ -51,6 +53,13 @@ describe('En-tête commun', () => {
     expect(boutonDeconnexion()).toBeNull();
   });
 
+  it('le nom « Créno », en haut à gauche, est un lien vers l’accueil', async () => {
+    await fixture.whenStable();
+    const marque = page.querySelector<HTMLAnchorElement>('a.marque')!;
+    expect(marque.textContent).toContain('Créno');
+    expect(marque.getAttribute('href')).toBe('/');
+  });
+
   it('personne connectée : son prénom et son nom, sans son profil', async () => {
     session.ouvrir(LEA);
     await fixture.whenStable();
@@ -89,5 +98,17 @@ describe('En-tête commun', () => {
     expect(session.personne()).toEqual(LEA);
     expect(navigation).not.toHaveBeenCalled();
     expect(page.querySelector('[role="alert"]')!.textContent).toContain('La déconnexion a échoué.');
+  });
+});
+
+describe('Accueil', () => {
+  it('tant que sa page n’existe pas, l’accueil mène au chat', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
+    });
+    TestBed.inject(Session).ouvrir(LEA);
+    const harnais = await RouterTestingHarness.create();
+    await harnais.navigateByUrl('/');
+    expect(TestBed.inject(Router).url).toBe('/chat');
   });
 });

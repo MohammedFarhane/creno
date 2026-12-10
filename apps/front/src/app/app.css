@@ -1,4 +1,4 @@
-/* En-tête : la marque à gauche ; la personne connectée et le bouton de déconnexion à droite. */
+/* En-tête : la marque à gauche, qui mène à l'accueil ; la personne connectée et le bouton de déconnexion à droite. */
 .entete {
   display: flex;
   flex-wrap: wrap;
@@ -10,8 +10,8 @@
 }
 
 .marque {
-  margin: 0;
   margin-inline-end: auto;
+  text-decoration: none;
   font-weight: 700;
   font-size: 1.25rem;
   color: var(--accent);

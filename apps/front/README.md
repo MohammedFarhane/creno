@@ -10,8 +10,8 @@ Front Angular de Créno. Il ne parle qu'au back, par l'API REST ; il n'appelle j
 | `services/session.ts` | Qui est connecté (un signal Angular), et la garde `exigerConnexion` des pages réservées |
 | `pages/connexion/` | Formulaire e-mail et mot de passe ; affiche le message d'erreur du back tel quel |
 | `pages/chat/` | Provisoire : dit bonjour. Le vrai chat arrive à la sous-étape 1.9b |
-| `app.ts`, `app.html` | En-tête commun : prénom et nom de la personne connectée, bouton « Se déconnecter » |
-| `app.routes.ts` | `/connexion` ouverte à tous, `/chat` réservée ; toute autre adresse mène au chat |
+| `app.ts`, `app.html` | En-tête commun : le nom « Créno », qui mène à l'accueil ; prénom et nom de la personne connectée, bouton « Se déconnecter » |
+| `app.routes.ts` | `/connexion` ouverte à tous, `/chat` réservée. L'accueil (`/`) mène au chat tant que sa page n'est pas définie ; toute autre adresse aussi |
 
 À venir : le chat (sous-étape 1.9b), puis l'activation du compte, la page du membre et l'administration aux étapes suivantes.
 

@@ -1,0 +1,192 @@
+/**
+ * Requêtes écrites à l'avance du serveur d'outils (SPEC.md, « Outils et périmètre de chaque outil »).
+ * Toutes sont paramétrées ($1, $2…) : aucune valeur venue du modèle n'est collée dans le texte SQL.
+ * Aucune ne calcule de règle métier : elles lisent et écrivent, les règles vivent dans src/rules.
+ */
+import {
+  espaceSchema,
+  niveauSchema,
+  profilSchema,
+  statutCreneauSchema,
+  typeCreneauSchema,
+  type Espace,
+  type Niveau,
+  type OrigineReservation,
+  type Profil,
+  type StatutCreneau,
+  type TypeCreneau,
+} from '@creno/shared';
+import type pg from 'pg';
+import type { Executeur } from './pool.js';
+
+/** Un créneau lu en base, avec son lieu et son nombre de réservations actives. */
+export interface CreneauLu {
+  readonly id: number;
+  readonly debut: Date;
+  readonly fin: Date;
+  readonly type: TypeCreneau;
+  readonly titre: string;
+  readonly niveauRequis: Niveau;
+  readonly nombrePlaces: number;
+  readonly statut: StatutCreneau;
+  readonly site: string;
+  readonly espace: Espace;
+  readonly latitude: number;
+  readonly longitude: number;
+  readonly reservationsActives: number;
+}
+
+/** Ligne brute renvoyée par PostgreSQL : les identifiants (bigint) et les coordonnées (numeric) arrivent en texte. */
+interface LigneCreneau {
+  id: string;
+  debut: Date;
+  fin: Date;
+  type: string;
+  titre: string;
+  niveau_requis: string;
+  nombre_places: number;
+  statut: string;
+  site: string;
+  espace: string;
+  latitude: string;
+  longitude: string;
+  reservations_actives: number;
+}
+
+const SELECTION_CRENEAU = `
+  SELECT c.id, c.debut, c.fin, c.type, c.titre, c.niveau_requis, c.nombre_places, c.statut,
+         l.site, l.espace, l.latitude, l.longitude,
+         (SELECT count(*) FROM reservations r
+           WHERE r.creneau_id = c.id AND r.statut = 'active')::int AS reservations_actives
+    FROM creneaux c
+    JOIN lieux l ON l.id = c.lieu_id`;
+
+/** Convertit une ligne brute. Les valeurs fermées sont revérifiées : une valeur inconnue fait échouer la lecture. */
+function versCreneau(ligne: LigneCreneau): CreneauLu {
+  return {
+    id: Number(ligne.id),
+    debut: ligne.debut,
+    fin: ligne.fin,
+    type: typeCreneauSchema.parse(ligne.type),
+    titre: ligne.titre,
+    niveauRequis: niveauSchema.parse(ligne.niveau_requis),
+    nombrePlaces: ligne.nombre_places,
+    statut: statutCreneauSchema.parse(ligne.statut),
+    site: ligne.site,
+    espace: espaceSchema.parse(ligne.espace),
+    latitude: Number(ligne.latitude),
+    longitude: Number(ligne.longitude),
+    reservationsActives: ligne.reservations_actives,
+  };
+}
+
+/**
+ * Créneaux qui commencent après `apres` et dans la période [debut, fin[, dans l'ordre chronologique.
+ * @param avecAnnules vrai pour le responsable, qui voit aussi les créneaux annulés ; faux pour un membre.
+ */
+export async function listerCreneaux(
+  db: Executeur,
+  filtre: { apres: Date; debut: Date; fin: Date; avecAnnules: boolean },
+): Promise<CreneauLu[]> {
+  const { rows } = await db.query<LigneCreneau>(
+    `${SELECTION_CRENEAU}
+      WHERE c.debut > $1 AND c.debut >= $2 AND c.debut < $3
+        AND ($4 OR c.statut = 'ouvert')
+      ORDER BY c.debut, c.id`,
+    [filtre.apres, filtre.debut, filtre.fin, filtre.avecAnnules],
+  );
+  return rows.map(versCreneau);
+}
+
+/** Un créneau par son identifiant, ou `undefined` s'il n'existe pas. */
+export async function lireCreneau(db: Executeur, id: number): Promise<CreneauLu | undefined> {
+  const { rows } = await db.query<LigneCreneau>(`${SELECTION_CRENEAU} WHERE c.id = $1`, [id]);
+  const ligne = rows[0];
+  return ligne === undefined ? undefined : versCreneau(ligne);
+}
+
+/**
+ * Verrouille la ligne d'un créneau jusqu'à la fin de la transaction.
+ *
+ * Deux confirmations sur la même séance passent ainsi l'une après l'autre : la seconde attend,
+ * puis compte les places en voyant la réservation de la première. Le verrou est pris dans une
+ * requête à part, avant la lecture : une lecture faite dans la même requête que l'attente
+ * pourrait compter les places avec une photo de la base prise avant la première réservation.
+ */
+export async function verrouillerCreneau(client: pg.PoolClient, id: number): Promise<void> {
+  await client.query('SELECT id FROM creneaux WHERE id = $1 FOR UPDATE', [id]);
+}
+
+/**
+ * Verrouille un membre jusqu'à la fin de la transaction, sans toucher à sa ligne (le compte creno_tools
+ * ne peut pas modifier la table des membres). Deux confirmations du même membre passent l'une après
+ * l'autre : la seconde voit la première avant de chercher un chevauchement.
+ */
+export async function verrouillerMembre(client: pg.PoolClient, membreId: number): Promise<void> {
+  await client.query('SELECT pg_advisory_xact_lock($1)', [membreId]);
+}
+
+/** Ce que le serveur d'outils sait d'un membre : jamais le mot de passe ni l'e-mail ici. */
+export interface MembreLu {
+  readonly id: number;
+  readonly nom: string;
+  readonly profil: Profil;
+  readonly niveau: Niveau | null;
+}
+
+/** Un membre par son identifiant, ou `undefined`. */
+export async function lireMembre(db: Executeur, id: number): Promise<MembreLu | undefined> {
+  const { rows } = await db.query<{ id: string; nom: string; profil: string; niveau: string | null }>(
+    'SELECT id, nom, profil, niveau FROM membres WHERE id = $1',
+    [id],
+  );
+  const ligne = rows[0];
+  if (ligne === undefined) {
+    return undefined;
+  }
+  return {
+    id: Number(ligne.id),
+    nom: ligne.nom,
+    profil: profilSchema.parse(ligne.profil),
+    niveau: ligne.niveau === null ? null : niveauSchema.parse(ligne.niveau),
+  };
+}
+
+/** Une séance réservée par un membre, pour chercher un chevauchement. */
+export interface SeanceReservee {
+  readonly creneauId: number;
+  readonly titre: string;
+  readonly debut: Date;
+  readonly fin: Date;
+}
+
+/** Séances que le membre a réservées et qui sont encore actives. */
+export async function seancesReservees(db: Executeur, membreId: number): Promise<SeanceReservee[]> {
+  const { rows } = await db.query<{ id: string; titre: string; debut: Date; fin: Date }>(
+    `SELECT c.id, c.titre, c.debut, c.fin
+       FROM reservations r
+       JOIN creneaux c ON c.id = r.creneau_id
+      WHERE r.membre_id = $1 AND r.statut = 'active'
+      ORDER BY c.debut`,
+    [membreId],
+  );
+  return rows.map((ligne) => ({ creneauId: Number(ligne.id), titre: ligne.titre, debut: ligne.debut, fin: ligne.fin }));
+}
+
+/**
+ * Ajoute une réservation active. L'heure de réservation est fournie par le code (horloge) :
+ * elle sert à la règle « réservation prise à moins de 24 h : non annulable ».
+ * @returns l'identifiant de la réservation.
+ */
+export async function ajouterReservation(
+  client: pg.PoolClient,
+  reservation: { membreId: number; creneauId: number; origine: OrigineReservation; reserveeA: Date },
+): Promise<number> {
+  const { rows } = await client.query<{ id: string }>(
+    `INSERT INTO reservations (membre_id, creneau_id, origine, reservee_a)
+     VALUES ($1, $2, $3, $4)
+     RETURNING id`,
+    [reservation.membreId, reservation.creneauId, reservation.origine, reservation.reserveeA],
+  );
+  return Number(rows[0]?.id);
+}

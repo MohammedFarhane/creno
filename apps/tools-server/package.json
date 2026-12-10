@@ -9,15 +9,22 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:meteo-reelle": "vitest run --config vitest.meteo-reelle.config.ts",
-    "migrate": "node dist/migrate.js"
+    "migrate": "node dist/migrate.js",
+    "start": "node dist/server.js"
   },
   "dependencies": {
     "@creno/server-kit": "0.1.0",
     "@creno/shared": "0.1.0",
+    "@modelcontextprotocol/express": "2.0.2",
+    "@modelcontextprotocol/node": "2.1.2",
+    "@modelcontextprotocol/server": "2.5.0",
+    "express": "5.3.0",
     "pg": "8.23.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.5.0",
+    "@types/express": "5.0.6",
     "@types/pg": "8.23.1"
   }
 }

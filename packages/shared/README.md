@@ -10,12 +10,12 @@ Il ne contient **aucune règle métier** : comparer des niveaux, calculer des pl
 |---|---|
 | `src/settings.ts` | Réglages dont le front a besoin : longueur maximale d'un message (1 000 caractères) |
 | `src/domaine.ts` | Valeurs fermées du domaine et leurs libellés : niveaux, profils, espaces, types de créneau, statuts, origines de réservation, verdicts et critères météo |
-| `src/echanges.ts` | Schémas Zod des échanges entre le front et le back : connexion, message du chat, réponse du chat, créneau affiché en carte, action en attente, clic sur « Confirmer » ou « Annuler » |
+| `src/echanges.ts` | Schémas Zod des échanges entre le front et le back (connexion, message du chat, réponse du chat, créneau affiché en carte, action en attente, clic sur « Confirmer » ou « Annuler »), puis entre le back et le serveur d'outils (paramètres et résultats de `lister_creneaux` et `reserver`) |
 | `src/index.ts` | Point d'entrée : réexporte les trois fichiers |
 
 Choix à retenir :
 
-- **Objets stricts.** Tous les schémas refusent une clé inattendue. Un navigateur qui ajouterait `membreId` ou `conversationId` à un message est refusé : l'identité et la conversation viennent de la session (`SPEC.md`, « Règles à ne jamais enfreindre », n° 3).
+- **Objets stricts.** Tous les schémas refusent une clé inattendue. Un navigateur qui ajouterait `membreId` ou `conversationId` à un message est refusé : l'identité et la conversation viennent de la session (`SPEC.md`, « Règles à ne jamais enfreindre », n° 3). De même, un modèle qui glisserait `membreId` dans les paramètres de `reserver` voit son appel refusé : l'identité vient du jeton signé.
 - **Valeurs sans accent, libellés avec accents.** La base stocke `mur_exterieur`, l'écran affiche « Mur extérieur ».
 - **Pas de type de Node.js** dans ce paquet : il doit aussi tourner dans le navigateur.
 

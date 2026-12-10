@@ -4,9 +4,9 @@ Le serveur d'outils de Créno : la **seule porte** vers les créneaux et les ré
 
 Il aura trois entrées :
 
-1. `src/server.ts` : le serveur MCP et ses 12 outils (sous-étape 1.6) ;
-2. `src/scheduler.ts` : le planificateur (étape 4) ;
-3. `src/migrate.ts` : applique les migrations de la base, puis s'arrête. **Seule entrée écrite à ce jour.**
+1. `src/server.ts` : le serveur MCP, en HTTP Streamable. Deux outils à l'étape 1 (`lister_creneaux`, `reserver`), douze à la fin ;
+2. `src/scheduler.ts` : le planificateur (étape 4, pas encore écrit) ;
+3. `src/migrate.ts` : applique les migrations de la base, puis s'arrête.
 
 ## Contenu actuel
 
@@ -18,6 +18,13 @@ Il aura trois entrées :
 | `src/weather/memoire.ts` | Mémoire courte : une prévision gardée 30 minutes par coordonnées |
 | `src/migrate.ts` | Programme de migration : applique les fichiers de `database/migrations` pas encore appliqués, un par transaction, puis règle les deux comptes (droits limités, mots de passe de `.env`) |
 | `src/config/env.ts` | Lit et vérifie les variables d'environnement. Une erreur cite le nom des variables, jamais leur valeur |
+| `src/server.ts` | Application HTTP : `/sante` pour Docker, `/mcp` protégée par le jeton ; un serveur MCP neuf par requête, construit pour l'identité du jeton |
+| `src/security/identite.ts` | Vérifie le jeton signé (avec `server-kit`) avant toute requête MCP ; refus 401 et ligne au journal |
+| `src/tools/lister-creneaux.ts` | Outil `lister_creneaux` : créneaux non commencés de la période, places restantes, météo ; annulés visibles du responsable seulement |
+| `src/tools/reserver.ts` | Outil `reserver` : vérification à blanc, ou écriture si l'origine est `confirmation`, toutes les règles revérifiées dans une transaction |
+| `src/tools/commun.ts` | Commun aux outils : dépendances, forme des réponses, vérification du profil, erreurs techniques journalisées |
+| `src/db/pool.ts`, `src/db/requetes.ts` | Connexion avec le compte `creno_tools` et requêtes écrites à l'avance, toutes paramétrées |
+| `src/weather/meteo-seances.ts` | Météo de plusieurs séances : une demande par lieu, en parallèle, puis le verdict de chaque séance |
 | `tests/base-de-test.ts` | Outils des tests : connexions avec chacun des trois comptes, remise à zéro de la base de test |
 | `tests/preparation-globale.ts` | Lancée avant tous les tests : démarre la base de test et la remet à zéro |
 | `tests/security/droits-base.test.ts` | Tests de sécurité sur la vraie base : droits de chaque compte, aucune suppression, journal en ajout seul |
@@ -25,6 +32,8 @@ Il aura trois entrées :
 | `tests/fixtures/` | Données des tests : réglages figés, météo simulée, règlement de référence (`reglement-interieur.md`, à ne jamais indexer) |
 | `tests/security/horloge-unique.test.ts` | Vérifie qu'aucun fichier serveur ne lit l'heure ailleurs que dans l'horloge de `server-kit` |
 | `tests/manuel/open-meteo-reel.test.ts` | Appel réel à Open-Meteo, lancé à part (il demande Internet) |
+| `tests/donnees-de-test.ts` | Quatre personnes et onze créneaux autour d'un instant fixe (samedi 12 décembre 2026, 9 h), un par cas de la SPEC |
+| `tests/security/serveur-mcp.test.ts` | Le serveur en vrai HTTP face à un modèle malveillant : sans jeton, faux jeton, jeton expiré, identité glissée dans les paramètres, mauvais profil |
 
 ## Choix à retenir
 
@@ -35,6 +44,14 @@ Il aura trois entrées :
 **Heures de la météo.** Open-Meteo donne la pluie d'une heure T comme la somme de l'heure qui **précède** T. Pour une séance de 10 h à 12 h, la pluie pendant la séance se lit donc aux valeurs de 11 h et 12 h. Les heures sont demandées en temps universel : pas d'erreur au changement d'heure.
 
 **Pas de devinette.** Open-Meteo injoignable, réponse de forme inattendue ou valeur manquante : le verdict est « météo inconnue ». Un échec n'est pas gardé en mémoire : la demande suivante réessaie.
+
+**Identité.** Le jeton est vérifié avant que la requête n'atteigne le SDK MCP. On n'utilise pas la protection par jeton du SDK : elle contrôle l'expiration avec l'heure du système, que les tests ne peuvent pas figer. Chaque requête reçoit ensuite un serveur MCP neuf, construit pour l'identité du jeton : les outils la reçoivent de là. Leurs paramètres refusent toute clé inattendue, donc un `membreId` glissé par le modèle fait échouer l'appel.
+
+**Écrire seulement après le clic.** `reserver` n'écrit qu'avec un jeton d'origine `confirmation`, que seule la route du bouton « Confirmer » signera. Depuis le chat ou une page, il vérifie à blanc et rend un résumé écrit par le code.
+
+**Clics simultanés.** L'écriture se fait dans une transaction : on verrouille d'abord le membre, puis le créneau, puis on relit tout avant d'écrire. Deux membres sur la dernière place, ou un membre qui confirme deux séances qui se chevauchent, passent l'un après l'autre : le second voit le premier. Le verrou du créneau est pris dans une requête à part, avant la lecture : relue dans la même requête que l'attente, la base pourrait compter les places sur une photo prise avant la première réservation.
+
+**Heures pour le modèle.** Les dates rendues au modèle sont en heure de Bruxelles avec leur décalage (`2026-12-13T10:00:00+01:00`) : il n'a aucune conversion à faire, donc aucune à rater.
 
 **Réglages figés dans les tests.** Les tests des règles reçoivent un jeu de réglages fixe (`tests/fixtures/reglages.ts`). Un test vérifie que ce jeu, `settings.ts` et les consignes CS-5 du club disent la même chose.
 
@@ -52,11 +69,15 @@ Les tests utilisent une base à part : le conteneur `postgres-test` de `docker-c
 
 ## Tests
 
-86 tests, sans appel au modèle ni à Internet. **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes le conteneur de la base de test.
+145 tests, sans appel au modèle ni à Internet. **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes le conteneur de la base de test.
 
 Pour vérifier que les tests de droits servent vraiment, cinq droits interdits ont été ajoutés un par un à `002_comptes_et_droits.sql` (lire toute la table des membres, supprimer des réservations, accès du back aux réservations, modification du journal, création de bases). À chaque fois, au moins un test a échoué.
 
 Même vérification pour les règles et la météo : onze protections retirées une par une (séances qui se touchent, pluie à 0,1 mm, arrondi de la pluie sur 24 h, fenêtre de 24 h, valeur manquante, niveau exact, début exact, refus 4xx, délai maximal, échec gardé en mémoire, lecture de `Date.now()`). À chaque fois, au moins un test a échoué.
+
+Pour les outils et le serveur MCP, onze protections retirées une par une : paramètres non stricts, écriture depuis une page, verrou du créneau, verrou du membre, créneaux annulés montrés au membre, séances commencées listées, profil non vérifié, chevauchement ignoré, jeton non vérifié, annulés montrés à tous. À chaque fois, au moins un test a échoué.
+
+Limite : les tests des clics simultanés dépendent de l'ordre réel des requêtes. Sans le verrou du membre, la série a échoué à chacun des trois essais ; un test de concurrence qui passe ne prouve pourtant pas l'absence de toute course.
 
 Limite : le droit de créer des bases est retiré deux fois (dans `002_comptes_et_droits.sql` et à chaque démarrage par `migrate.ts`). Pour qu'un test échoue, il faut retirer les deux protections.
 
@@ -81,3 +102,5 @@ docker compose --profile test exec postgres-test psql -U postgres -d creno_test
 Exemples dans `psql` : `\dt` liste les tables, `\dp` montre les droits, `SELECT * FROM lieux;` affiche les lieux, `\q` pour sortir.
 
 Le programme de migration sera lancé par le conteneur `migrations` (sous-étape 1.10). Il lit `DB_HOST`, `DB_PORT`, `DB_NAME`, `POSTGRES_USER` (par défaut `postgres`), `POSTGRES_PASSWORD`, `DB_BACK_PASSWORD` et `DB_TOOLS_PASSWORD`.
+
+Le serveur MCP (`npm run start -w @creno/tools-server`, après la compilation) sera lancé par son conteneur, à la sous-étape 1.10. Il lit `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_TOOLS_PASSWORD`, `TOKEN_SECRET`, `TOOLS_PORT` (par défaut 3100) et `TOOLS_BIND_HOST` (par défaut `127.0.0.1` ; `0.0.0.0` dans son conteneur). Il n'est jamais exposé sur le poste.

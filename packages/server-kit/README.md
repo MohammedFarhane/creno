@@ -8,14 +8,17 @@ Ce paquet n'est jamais importé par le front : il dépend de Node.js.
 
 | Fichier | Rôle |
 |---|---|
+| `src/fuseau.ts` | Heure de Bruxelles : dates au format ISO avec décalage pour le modèle, minuit d'un jour local, horaires en français pour les résumés. Juste aux changements d'heure |
 | `src/horloge.ts` | Le seul endroit où le code serveur lit l'heure (`maintenant()`). Les tests la figent (`figerHorloge`) et l'avancent (`avancerHorloge`) |
 | `src/jeton.ts` | Jeton signé que le back joint à chaque appel du serveur d'outils : identité, profil, origine (`chat`, `page` ou `confirmation`), durée courte |
 | `src/journal.ts` | Ajout d'une ligne dans la table `journal`, par une requête paramétrée, après masquage des secrets |
-| `src/index.ts` | Point d'entrée : réexporte les trois fichiers |
+| `src/index.ts` | Point d'entrée : réexporte les quatre fichiers |
 
 L'envoi d'e-mail s'ajoutera à l'étape 2.
 
 ## Choix à retenir
+
+**Fuseau.** Le code compare des instants en temps universel. `fuseau.ts` traduit vers l'heure de Bruxelles pour ce que lisent le modèle et les personnes, et calcule le minuit d'un jour local. Il ne lit jamais l'heure : l'instant présent vient de l'horloge.
 
 **Horloge.** Tout calcul lié à l'heure passe par `maintenant()`, jamais par `new Date()` ou `Date.now()`. Les tests peuvent ainsi vérifier un délai de 24 h ou l'expiration d'un jeton sans attendre (`SPEC.md`, « Règles à ne jamais enfreindre », n° 10).
 
@@ -36,7 +39,7 @@ La durée (60 secondes selon la SPEC) n'est pas écrite ici : chaque serveur la 
 
 ## Tests
 
-32 tests. Ceux du jeton jouent le rôle d'un attaquant : chaque jeton falsifié doit être refusé.
+40 tests. Ceux du jeton jouent le rôle d'un attaquant : chaque jeton falsifié doit être refusé.
 
 Pour vérifier que ces tests servent vraiment, chaque protection a été retirée une fois du code ; à chaque fois, au moins un test a échoué. La vérification contre la vraie table `journal` se trouve dans les tests du serveur d'outils (`tests/security/droits-base.test.ts`).
 

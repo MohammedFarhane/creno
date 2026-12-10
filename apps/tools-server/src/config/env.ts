@@ -1,10 +1,11 @@
 /**
  * Lecture et vérification des variables d'environnement du serveur d'outils.
  * Les secrets viennent de .env (par Docker Compose, ou par la configuration des tests) ; jamais du code.
- * Pour l'instant : seulement ce dont le programme de migration a besoin. Le reste arrive à la sous-étape 1.6.
+ * Deux lectures : celle du programme de migration (compte administrateur) et celle du serveur MCP (compte creno_tools).
  */
 // Import en espace de noms, forme recommandée par Zod 4 (voir packages/shared).
 import * as z from 'zod';
+import { LONGUEUR_MIN_SECRET } from '@creno/server-kit';
 
 const texteRequis = z.string().min(1);
 
@@ -30,6 +31,35 @@ export type EnvMigration = z.infer<typeof envMigrationSchema>;
  */
 export function lireEnvMigration(source: NodeJS.ProcessEnv = process.env): EnvMigration {
   const resultat = envMigrationSchema.safeParse(source);
+  if (!resultat.success) {
+    const noms = [...new Set(resultat.error.issues.map((probleme) => probleme.path.join('.')))];
+    throw new Error(`Variables d'environnement manquantes ou invalides : ${noms.join(', ')} (voir .env.example).`);
+  }
+  return resultat.data;
+}
+
+const envServeurSchema = z.object({
+  DB_HOST: texteRequis,
+  DB_PORT: z.coerce.number().int().positive().default(5432),
+  DB_NAME: texteRequis,
+  DB_TOOLS_PASSWORD: texteRequis,
+  TOKEN_SECRET: z.string().min(LONGUEUR_MIN_SECRET),
+  /** Port d'écoute du serveur MCP, sur le réseau interne de Docker. */
+  TOOLS_PORT: z.coerce.number().int().positive().default(3100),
+  /** Adresse d'écoute : 127.0.0.1 sur le poste, 0.0.0.0 dans son conteneur. */
+  TOOLS_BIND_HOST: texteRequis.default('127.0.0.1'),
+});
+export type EnvServeur = z.infer<typeof envServeurSchema>;
+
+/**
+ * Lit les variables nécessaires au serveur MCP. Il se connecte avec le compte creno_tools,
+ * jamais avec le compte administrateur.
+ *
+ * @param source variables d'environnement (process.env par défaut).
+ * @throws Error qui nomme les variables en cause, jamais leur valeur.
+ */
+export function lireEnvServeur(source: NodeJS.ProcessEnv = process.env): EnvServeur {
+  const resultat = envServeurSchema.safeParse(source);
   if (!resultat.success) {
     const noms = [...new Set(resultat.error.issues.map((probleme) => probleme.path.join('.')))];
     throw new Error(`Variables d'environnement manquantes ou invalides : ${noms.join(', ')} (voir .env.example).`);

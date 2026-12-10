@@ -1,6 +1,6 @@
 # SPEC — Créno, le chatbot de réservation du VerticalSquad Club
 
-Version : 1.8 · Date : 9 décembre 2026 · Statut : validée · Mode : complet
+Version : 1.9 · Date : 10 décembre 2026 · Statut : validée · Mode : complet
 
 Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
 
@@ -246,7 +246,8 @@ Règles de la table `journal` :
 
 - Le serveur expose 12 outils. Le schéma d'origine en prévoyait 8 : cet écart est accepté. Un outil de plus reste possible, à condition de l'inscrire d'abord dans ce tableau.
 - Chaque outil exécute une requête écrite à l'avance et vérifie lui-même le profil.
-- `lister_creneaux` cherche sur une période donnée par le modèle (date de début, date de fin). Sans période : les 7 prochains jours. Au plus 31 jours par demande, pour garder une réponse courte (décision du 9 décembre 2026).
+- `lister_creneaux` cherche sur une période donnée par le modèle (date de début, date de fin). Sans période : les 7 prochains jours. Au plus 31 jours par demande, pour garder une réponse courte (décision du 9 décembre 2026). Une séance déjà commencée n'est jamais listée : elle ne se réserve plus. Les heures sont données en heure de Bruxelles, avec leur décalage.
+- `reserver` rend un des trois statuts : à confirmer (vérification à blanc), réservée (après le clic), refusée (avec la raison). Le résumé est toujours écrit par le code.
 - L'identité vient de la session de connexion, jamais d'un paramètre fourni par le modèle.
 - Aucun outil ne supprime, n'envoie d'e-mail à la demande du modèle, ni n'ajoute de membre.
 
@@ -332,6 +333,8 @@ Le bot ne doit jamais :
 | TypeScript | 6.0.3 | Angular 22 exige TypeScript 6.0. La version 7 est écartée |
 | `@anthropic-ai/sdk` | 1.18.0 | |
 | `@modelcontextprotocol/server`, `@modelcontextprotocol/client` | 2.5.0 | Ils demandent Zod 4.2 ou plus |
+| `@modelcontextprotocol/express` | 2.0.2 | Adaptateur officiel : application Express avec protection de l'en-tête `Host` |
+| `@modelcontextprotocol/node` | 2.1.2 | Adaptateur officiel : branche le serveur MCP sur Node.js. Entraîne `hono` 4.13.24 et `@hono/node-server` 2.1.11 |
 | `zod` | 4.6.7 | |
 | `express` | 5.3.0, types `@types/express` 5.0.6 | |
 | `pg` | 8.23.1, types `@types/pg` 8.23.1 | Pilote PostgreSQL, pour le SQL écrit à la main |
@@ -360,6 +363,8 @@ Le bot ne doit jamais :
 5. Écriture : le back met l'action en attente et le front affiche les boutons. Au clic sur « Confirmer », le back appelle le serveur d'outils, qui écrit en base puis envoie l'e-mail. Le message de confirmation affiché est écrit par le code, sans nouvel appel au modèle. Il est ajouté à l'historique, pour que le bot sache ce qui a été fait.
 6. Le serveur d'outils n'est joignable que par le back, sur le réseau interne de Docker. Aucun port n'est ouvert vers l'extérieur.
 7. À chaque appel, le back joint un jeton signé, valable 60 secondes, qui contient l'identifiant et le profil de la personne connectée, ainsi que l'origine de la demande : le chat, une page, ou le clic sur « Confirmer ». Le serveur d'outils vérifie la signature et la date avant d'agir. Le secret de signature est dans `.env`. Le modèle ne voit ni le jeton ni le secret.
+   - Le jeton est vérifié par `server-kit`, avec l'horloge de Créno, avant que la requête n'atteigne le SDK MCP. La protection par jeton du SDK n'est pas utilisée : elle contrôle l'expiration avec l'heure du système, que les tests ne peuvent pas figer.
+   - Chaque requête reçoit un serveur MCP neuf, construit pour l'identité du jeton. Les outils la reçoivent de ce serveur, jamais de leurs paramètres, qui refusent toute clé inattendue.
    - Origine `confirmation` : seule la route du bouton « Confirmer » la signe. Un outil d'écriture appelé avec une autre origine fait une vérification à blanc : il rend le résumé et les avertissements, sans rien écrire. Deuxième protection, en plus de l'action en attente du back.
    - Le jeton change à chaque appel alors que la connexion reste ouverte : il voyage dans chaque appel d'outil, pas dans la connexion.
 8. **Porte unique** : toute opération sur les créneaux et les réservations passe par le serveur d'outils, qu'elle vienne du chat ou d'une page. Le back ne touche jamais à ces tables.
@@ -533,7 +538,7 @@ creno/
 │   ├── shared/                # Ce que le navigateur peut voir
 │   │   └── src/               # Niveaux, statuts, espaces ; formats des échanges (Zod) ; settings.ts des réglages visibles par le navigateur
 │   └── server-kit/            # Outillage commun aux deux serveurs, sans règle métier
-│       └── src/               # Journal, jeton signé, envoi d'e-mail, horloge
+│       └── src/               # Journal, jeton signé, envoi d'e-mail, horloge, fuseau horaire
 │
 ├── apps/
 │   ├── front/                 # Angular
@@ -741,3 +746,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.6 — 9 décembre 2026 — essai du partage de code avec Angular réussi ; risque résiduel mis à jour. Versions du front figées.
 - 1.7 — 9 décembre 2026 — base de données : base de test séparée (`postgres-test`, `127.0.0.1:55432`, données en mémoire). Colonnes ajoutées : date de réservation (règle des 24 h), empreinte du cookie et fermeture des sessions, création des actions en attente. Statuts des actions en attente. Comptes réglés à chaque démarrage, mots de passe hors des fichiers SQL. Coordonnées des lieux relevées. `@types/pg` figé.
 - 1.8 — 9 décembre 2026 — période de `lister_creneaux` (7 jours par défaut, 31 au plus) et limites d'Open-Meteo (5 s par appel, 3 appels au total) fixées par l'utilisateur. Heures examinées par le verdict météo précisées. Commande séparée pour l'appel réel à Open-Meteo.
+- 1.9 — 10 décembre 2026 — serveur d'outils : adaptateurs MCP `express` et `node` figés ; jeton vérifié par `server-kit` plutôt que par le SDK ; un serveur MCP par requête ; séances commencées jamais listées ; heures données en heure de Bruxelles ; trois statuts pour `reserver`. Fuseau horaire ajouté à `server-kit`.

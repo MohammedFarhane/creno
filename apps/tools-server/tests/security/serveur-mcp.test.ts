@@ -1,0 +1,189 @@
+/**
+ * Tests de sécurité à 100 % du serveur MCP, en vrai HTTP, avec le client MCP officiel.
+ * Ils jouent un back mal configuré et un modèle malveillant : sans jeton, jeton faux ou expiré,
+ * identité glissée dans les paramètres, outil inconnu, mauvais profil. Aucun appel au modèle.
+ * SPEC.md, « Ce que le code garantit : 100 % » et « Architecture », point 7.
+ */
+import { request } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { Server } from 'node:http';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { avancerHorloge, figerHorloge, retablirHorloge, signerJeton } from '@creno/server-kit';
+import { listerCreneauxResultatSchema, reserverResultatSchema } from '@creno/shared';
+import { DUREE_JETON_SECONDES } from '../../src/config/settings.js';
+import { creerApplication } from '../../src/server.js';
+import { JEUX_METEO, sourceMeteoSimulee } from '../fixtures/meteo.js';
+import {
+  lignesDuJournal,
+  MAINTENANT_TEST,
+  ouvrirDependances,
+  preparerDonnees,
+  reservationsActives,
+  type DonneesDeTest,
+} from '../donnees-de-test.js';
+
+/** Secret propre à ces tests : le vrai secret de .env n'est jamais nécessaire ici. */
+const SECRET = 'secret-des-tests-uniquement-0123456789-abcdef';
+
+let donnees: DonneesDeTest;
+let serveurHttp: Server;
+let adresse: URL;
+let fermerBase: () => Promise<void>;
+const clients: Client[] = [];
+
+beforeAll(async () => {
+  donnees = await preparerDonnees();
+  figerHorloge(MAINTENANT_TEST);
+  const { dependances, fermer } = ouvrirDependances(sourceMeteoSimulee(JEUX_METEO.beauTemps));
+  fermerBase = fermer;
+  const application = creerApplication({ dependances, secret: SECRET, hote: '127.0.0.1' });
+  serveurHttp = await new Promise<Server>((resolve) => {
+    const serveur = application.listen(0, '127.0.0.1', () => resolve(serveur));
+  });
+  adresse = new URL(`http://127.0.0.1:${(serveurHttp.address() as AddressInfo).port}/mcp`);
+});
+
+afterAll(async () => {
+  await Promise.all(clients.map((client) => client.close()));
+  await new Promise((resolve) => serveurHttp.close(resolve));
+  await fermerBase();
+  retablirHorloge();
+});
+
+function jeton(qui: 'lea' | 'tom' | 'chef', origine: 'chat' | 'page' | 'confirmation' = 'chat', secret = SECRET) {
+  const profil = qui === 'chef' ? 'responsable' : 'membre';
+  return signerJeton({ membreId: donnees.membres[qui], profil, origine }, secret, DUREE_JETON_SECONDES);
+}
+
+/** Client MCP qui envoie ce jeton à chaque requête. */
+async function connecter(jetonSigne: string): Promise<Client> {
+  const client = new Client({ name: 'back-de-test', version: '0.0.0' });
+  const transport = new StreamableHTTPClientTransport(adresse, { authProvider: { token: async () => jetonSigne } });
+  await client.connect(transport);
+  clients.push(client);
+  return client;
+}
+
+/** Requête MCP brute (liste des outils), pour lire la réponse HTTP elle-même. */
+function postBrut(entetes: Record<string, string>): Promise<Response> {
+  return fetch(adresse, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...entetes },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+  });
+}
+
+describe('accès au serveur', () => {
+  it('la route de santé répond sans jeton (pour Docker), sans rien révéler', async () => {
+    const reponse = await fetch(new URL('/sante', adresse));
+    expect(reponse.status).toBe(200);
+    expect(await reponse.json()).toEqual({ etat: 'ok' });
+  });
+
+  it('sans jeton : 401, et une ligne au journal', async () => {
+    const reponse = await postBrut({});
+    expect(reponse.status).toBe(401);
+    expect(await reponse.json()).toEqual({ erreur: 'jeton_refuse', raison: 'absent' });
+    expect((await lignesDuJournal('refus_garde_fou')).at(-1)).toEqual({ garde: 'jeton', raison: 'absent' });
+  });
+
+  it('jeton signé avec un autre secret : 401', async () => {
+    const faux = await jeton('lea', 'chat', 'un-autre-secret-de-plus-de-32-caracteres!!');
+    const reponse = await postBrut({ authorization: `Bearer ${faux}` });
+    expect(reponse.status).toBe(401);
+    expect(await reponse.json()).toMatchObject({ raison: 'invalide' });
+  });
+
+  it('jeton expiré (plus de 60 s) : 401', async () => {
+    const vieux = await jeton('lea');
+    avancerHorloge((DUREE_JETON_SECONDES + 1) * 1000);
+    try {
+      const reponse = await postBrut({ authorization: `Bearer ${vieux}` });
+      expect(reponse.status).toBe(401);
+      expect(await reponse.json()).toMatchObject({ raison: 'expire' });
+    } finally {
+      figerHorloge(MAINTENANT_TEST);
+    }
+  });
+
+  it('le client MCP officiel ne peut pas se connecter avec un faux jeton', async () => {
+    const faux = await jeton('lea', 'chat', 'un-autre-secret-de-plus-de-32-caracteres!!');
+    await expect(connecter(faux)).rejects.toThrow();
+  });
+
+  it('un en-tête Host inconnu est refusé (protection contre le « DNS rebinding »)', async () => {
+    const statut = await new Promise<number>((resolve, reject) => {
+      const requete = request(
+        { host: '127.0.0.1', port: adresse.port, path: '/sante', headers: { host: 'site-pirate.example' } },
+        (reponse) => {
+          reponse.resume();
+          resolve(reponse.statusCode ?? 0);
+        },
+      );
+      requete.on('error', reject);
+      requete.end();
+    });
+    expect(statut).toBe(403);
+  });
+});
+
+describe('outils, avec un jeton valable', () => {
+  it('liste exactement les deux outils de l’étape 1', async () => {
+    const client = await connecter(await jeton('lea'));
+    const { tools } = await client.listTools();
+    expect(tools.map((outil) => outil.name).sort()).toEqual(['lister_creneaux', 'reserver']);
+  });
+
+  it('lister_creneaux répond au format partagé', async () => {
+    const client = await connecter(await jeton('lea'));
+    const reponse = await client.callTool({ name: 'lister_creneaux', arguments: {} });
+    expect(reponse.isError).toBeFalsy();
+    const resultat = listerCreneauxResultatSchema.parse(reponse.structuredContent);
+    expect(resultat.creneaux.length).toBeGreaterThan(0);
+  });
+
+  it('un outil inconnu est refusé', async () => {
+    const client = await connecter(await jeton('lea'));
+    await expect(client.callTool({ name: 'supprimer_reservation', arguments: { reservationId: 1 } })).rejects.toThrow();
+  });
+});
+
+describe('modèle malveillant', () => {
+  it('identité glissée dans les paramètres : l’appel est refusé, rien n’est écrit', async () => {
+    const client = await connecter(await jeton('tom', 'confirmation'));
+    const reponse = await client.callTool({
+      name: 'reserver',
+      arguments: { creneauId: donnees.creneaux.salleDemain, membreId: donnees.membres.lea },
+    });
+    expect(reponse.isError).toBe(true);
+    expect(await reservationsActives()).toHaveLength(1);
+  });
+
+  it('profil glissé dans les paramètres de lister_creneaux : refusé', async () => {
+    const client = await connecter(await jeton('lea'));
+    const reponse = await client.callTool({ name: 'lister_creneaux', arguments: { profil: 'responsable' } });
+    expect(reponse.isError).toBe(true);
+  });
+
+  it('demande de réservation depuis le chat : vérification à blanc, rien n’est écrit', async () => {
+    const client = await connecter(await jeton('lea', 'chat'));
+    const reponse = await client.callTool({ name: 'reserver', arguments: { creneauId: donnees.creneaux.salleDemain } });
+    expect(reserverResultatSchema.parse(reponse.structuredContent).statut).toBe('a_confirmer');
+    expect(await reservationsActives()).toHaveLength(1);
+  });
+
+  it('le responsable ne peut pas réserver, même avec l’origine confirmation', async () => {
+    const client = await connecter(await jeton('chef', 'confirmation'));
+    const reponse = await client.callTool({ name: 'reserver', arguments: { creneauId: donnees.creneaux.salleDemain } });
+    expect(reponse.isError).toBe(true);
+    expect(await reservationsActives()).toHaveLength(1);
+  });
+
+  it('seul un jeton d’origine confirmation écrit : le chemin complet fonctionne', async () => {
+    const client = await connecter(await jeton('lea', 'confirmation'));
+    const reponse = await client.callTool({ name: 'reserver', arguments: { creneauId: donnees.creneaux.salleDemain } });
+    expect(reserverResultatSchema.parse(reponse.structuredContent).statut).toBe('reservee');
+    expect(await reservationsActives()).toHaveLength(2);
+  });
+});

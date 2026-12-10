@@ -57,3 +57,19 @@ export function reponseOpenMeteo(heures: readonly HeureMeteo[]): unknown {
     },
   };
 }
+
+/** Source de météo simulée pour les tests des outils : un jeu fixe, ou une panne. Elle compte ses appels. */
+export function sourceMeteoSimulee(jeu: ValeursMeteo | 'panne') {
+  const source = {
+    appels: 0,
+    async previsions(): Promise<
+      { readonly ok: true; readonly heures: HeureMeteo[] } | { readonly ok: false; readonly raison: string }
+    > {
+      source.appels += 1;
+      return jeu === 'panne'
+        ? { ok: false, raison: 'panne simulée' }
+        : { ok: true, heures: serieHoraire('2026-12-11T00:00:00Z', '2026-12-22T00:00:00Z', jeu) };
+    },
+  };
+  return source;
+}

@@ -719,6 +719,7 @@ Correspondance avec le schéma d'origine :
 ## Questions ouvertes
 
 - **Réservations du responsable** (depuis la version 1.18) : peut-il modifier ses propres réservations, et en annuler une seule ? (Toutes les annuler : oui, version 1.19.) À trancher avant l'étape 2.
+- **Lien vers la page du membre** (« Sorties », Dans le chat) : un lien sous chaque réponse, ou un lien fixe « Mes réservations » en haut de la page ? Et le bot le cite-t-il quand il montre les réservations ? À trancher avant l'étape 2, avec la page du membre.
 - **Tout annuler par le responsable pour un membre** (version 1.19) : la règle des 24 h s'applique-t-elle ? Le membre reçoit-il un e-mail ? Le responsable peut-il aussi annuler une seule réservation d'un membre ? À trancher avant l'étape 2.
 - **Page d'accueil** (demandée le 10 décembre 2026) : son contenu, et si elle est ouverte à tous ou réservée aux personnes connectées. À trancher avant de la construire. En attendant, l'adresse de l'accueil mène au chat.
 

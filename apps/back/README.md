@@ -11,7 +11,7 @@ Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne
 | `src/app.ts` | Application HTTP (Express) : `/sante`, puis l'API sous `/api`, derrière la garde d'origine. Gère les erreurs sans rien montrer de technique |
 | `src/server.ts` | Démarrage : base, journal, Claude, client du serveur d'outils, écoute |
 | `src/api/connexion.ts` | Routes `POST /api/connexion`, `POST /api/deconnexion`, `GET /api/session`, `POST /api/conversation` |
-| `src/api/chat.ts` | Route `POST /api/chat` : 200 (réponse), 400 (message refusé), 429 (limite atteinte), 503 (Claude injoignable) |
+| `src/api/chat.ts` | Route `POST /api/chat` : 200 (réponse), 400 (message refusé), 409 (le bot répond encore au message précédent), 429 (limite atteinte), 503 (Claude injoignable). Un seul message à la fois par membre |
 | `src/api/confirmation.ts` | Route `POST /api/confirmation` : 200 (effectué, abandonné ou refusé), 400 (demande mal formée), 404 (action inconnue), 503 (serveur d'outils injoignable) |
 | `src/confirmation/actions.ts` | Met une écriture vérifiée à blanc en attente : identifiant tiré au hasard, empreinte, 10 minutes ; la précédente est remplacée |
 | `src/confirmation/empreinte.ts` | Empreinte HMAC-SHA256 d'une action : personne, conversation, outil, paramètres |
@@ -46,6 +46,7 @@ Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne
 | `tests/security/client-outils.test.ts` | Tests à 100 % : chaque appel garde son identité, même à vingt en même temps ; reconnexion |
 | `tests/bouton-de-test.ts` | Aides des tests du bouton : proposer, cliquer, lire le statut et les réservations en base |
 | `tests/confirmation.test.ts` | Proposition dans le chat, clic sur « Confirmer » ou « Annuler », remplacement, historique |
+| `tests/security/messages-simultanes.test.ts` | Tests à 100 % : un seul message à la fois par membre, même avec deux onglets ; garde libérée après une erreur |
 | `tests/security/confirmation.test.ts` | Tests à 100 % : aucune écriture sans clic, clics répétés ou simultanés, délai, auteur, empreinte, règles revérifiées, panne |
 | `tests/connexion.test.ts` | Connexion, blocage, sessions, nouvelle conversation et origine, en vrai HTTP, horloge figée |
 | `tests/demo-comptes.test.ts` | Le script des comptes sur la vraie base de test, avec le seul compte `creno_back` |
@@ -66,6 +67,7 @@ Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne
 **Le chat, pas à pas** (`agent/orchestrator.ts`) :
 
 1. Le message passe le garde-fou d'entrée (1 000 caractères, aucune clé en trop). La personne et la conversation viennent de la session.
+   Si le bot répond encore à un message précédent de ce membre, même dans un autre onglet : refus 409, sans appel au modèle. Le message ne compte pas dans les 20 du jour. Sans cette garde, deux messages simultanés passeraient tous deux le contrôle des 20 messages, et deux propositions d'une même conversation se heurteraient. La garde est un simple ensemble (`Set`) des membres en cours, dans la mémoire du back : vérifier et ajouter se font sans attente entre les deux, donc aucune autre requête ne peut s'intercaler. Elle est libérée dans un `finally`, même après une erreur.
 2. Limites : 20 messages par jour pour un membre, plafonds de coût. Atteintes, le modèle n'est pas appelé.
 3. Le message est noté au journal, puis l'historique est relu dans le journal : les 20 derniers messages, avec les appels d'outils de ces tours.
 4. Claude reçoit les consignes (date, prénom, profil, niveau, contact), les outils permis pour ce profil, et l'historique. Le message et chaque résultat d'outil sont entre balises.
@@ -115,20 +117,20 @@ Mot de passe commun : la valeur de `DEMO_PASSWORD` dans ton `.env`.
 
 ## Tests
 
-144 tests, sans appel au vrai modèle : un faux modèle joue Claude, y compris un Claude malveillant. Le serveur d'outils est le vrai, lancé dans les tests. Docker Desktop doit être lancé : ils utilisent la même base de test que le serveur d'outils (`127.0.0.1:55432`).
+150 tests, sans appel au vrai modèle : un faux modèle joue Claude, y compris un Claude malveillant. Le serveur d'outils est le vrai, lancé dans les tests. Docker Desktop doit être lancé : ils utilisent la même base de test que le serveur d'outils (`127.0.0.1:55432`).
 
 Pour vérifier que les tests servent vraiment, des protections ont été retirées une par une. À chaque fois, au moins un test a échoué :
 
 - données de démonstration (5) : gestionnaire de connexion perdue, variante argon2id, refus d'une empreinte illisible, blocage levé à la relance, adresse comparée sans tenir compte des majuscules ;
 - connexion et sessions (13) : cookie lisible ou envoyé depuis un autre site, cookie stocké en clair, expiration ignorée, déconnexion ignorée, blocage ignoré, compteur gardé après le blocage, compteur non remis à zéro après une réussite, compteur qui ne compte pas, origine non vérifiée, en-tête `Origin` absent accepté, ancienne session gardée, en-tête `X-Powered-By`, adresse et mot de passe écrits au journal ;
 - chat et agent (23) : profil non vérifié, paramètres non validés, outils du membre présentés au responsable, origine « confirmation » depuis le chat, plafond des appels d'outils retiré ou décalé de un, coût non vérifié dans la boucle, coût non journalisé, réflexion non renvoyée, cartes perdues, 21e message accepté, limite de messages pour le responsable, responsable compté ou arrêté par le plafond du jour, plafond de conversation ignoré, jour compté en UTC, balises non neutralisées, historique non coupé ou commençant par une réponse, une tentative de trop vers Claude, attente totale non bornée, jeton partagé entre appels simultanés, connexion ratée jamais rouverte ;
-- bouton « Confirmer » (22) : action d'un autre membre ou d'une ancienne conversation acceptée, délai ignoré ou 10 minutes pile acceptées, empreinte non vérifiée ou calculée sans la clé secrète, clés non triées, changement de statut non atomique, action non prise avant l'appel, origine « chat » au clic, liste blanche non revérifiée, outil sans bouton accepté, action non remise en attente après une panne, refus non noté, « Annuler » sans changer le statut, première vérification gardée au lieu de la dernière, action créée malgré une réponse impossible, refus qui efface la proposition, ancienne action non fermée, texte du clic absent de l'historique, réponses du bot non réunies, délai de 100 minutes.
+- bouton « Confirmer » (22) : action d'un autre membre ou d'une ancienne conversation acceptée, délai ignoré ou 10 minutes pile acceptées, empreinte non vérifiée ou calculée sans la clé secrète, clés non triées, changement de statut non atomique, action non prise avant l'appel, origine « chat » au clic, liste blanche non revérifiée, outil sans bouton accepté, action non remise en attente après une panne, refus non noté, « Annuler » sans changer le statut, première vérification gardée au lieu de la dernière, action créée malgré une réponse impossible, refus qui efface la proposition, ancienne action non fermée, texte du clic absent de l'historique, réponses du bot non réunies, délai de 100 minutes ;
+- un message à la fois (5) : garde retirée, membre libéré seulement en cas de succès, membre jamais libéré, garde par conversation au lieu du membre, garde pour tout le monde.
 
 Limites connues :
 
 - Après 5 échecs, le message « compte bloqué » révèle que l'adresse a un compte. C'est un choix : la personne bloquée doit comprendre pourquoi elle ne peut plus entrer.
-- Deux messages envoyés exactement en même temps par la même personne peuvent passer tous les deux le contrôle des 20 messages ou d'un plafond : le compte et l'écriture ne sont pas atomiques. Le dépassement reste d'un message.
-- Deux messages simultanés d'une même conversation qui proposent chacun une réservation : l'un des deux peut échouer (erreur 500). L'index unique de la base garantit qu'il n'existe jamais deux actions en attente pour une conversation.
+- La garde « un message à la fois » vit dans la mémoire du back. Avec plusieurs back en parallèle, il faudrait un verrou en base. Dans Docker, un seul back tourne.
 - Une action expirée garde le statut « en attente » en base jusqu'au clic suivant ou à la proposition suivante, qui la passent en « expirée ». Aucune tâche ne la ferme à l'heure dite : le résultat pour la personne est le même.
 - Un appel au modèle commencé sous un plafond va jusqu'au bout : le total peut dépasser le plafond du coût d'un appel (moins d'un millième de dollar avec Haiku).
 - Le comportement du vrai modèle (ton, refus des questions hors sujet, résistance à l'injection) n'est pas vérifié par ces tests : c'est le rôle du jeu de tests de référence, qui coûte de l'argent et se lance après accord.

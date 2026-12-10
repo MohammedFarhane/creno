@@ -1,6 +1,6 @@
 # SPEC — Créno, le chatbot de réservation du VerticalSquad Club
 
-Version : 1.13 · Date : 10 décembre 2026 · Statut : validée · Mode : complet
+Version : 1.14 · Date : 10 décembre 2026 · Statut : validée · Mode : complet
 
 Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
 
@@ -492,13 +492,14 @@ Demande de l'utilisateur : mettre en place des mécanismes pour sécuriser le ch
 - Appels d'outils par message : 8 au maximum.
 - Messages : 20 par jour et par membre. Au-delà, le chat du membre est bloqué jusqu'au lendemain. Un message fixe, écrit par le code, renvoie vers le responsable au 04/2683957.
 - Le responsable n'a pas de limite de messages. Le plafond par conversation s'applique à tous ; le plafond journalier ne concerne que les membres.
+- Un seul message à la fois par personne, même avec deux onglets ouverts. Un message qui arrive pendant que le bot répond encore est refusé (409), avec un texte fixe écrit par le code. Il n'appelle pas le modèle et ne compte pas dans les 20 messages du jour (décision du 10 décembre 2026). La garde vit dans la mémoire du back : elle suffit avec un seul back, comme dans Docker.
 - Historique envoyé au modèle : les 20 derniers messages. Les messages reçus et les réponses du bot comptent ; les appels d'outils de ces tours sont gardés. L'historique commence toujours par un message reçu. La réflexion du modèle n'est pas rejouée d'un message à l'autre. Le texte affiché après un clic est noté comme réponse du bot, réunie avec la réponse précédente ; l'appel d'outil fait au clic n'est pas rejoué au modèle.
 - Plafond de coût : 0,10 $ par conversation ; 2 $ par jour pour l'ensemble des conversations de tous les membres. Les conversations du responsable n'entrent pas dans ce plafond journalier (valeurs pour Haiku, à relever si changement de modèle).
 - Un jour va de minuit à minuit, heure de Bruxelles, pour le plafond journalier comme pour les 20 messages par jour.
 - Toute limite atteinte arrête le bot proprement, avec un message clair et une ligne au journal.
 - Open-Meteo indisponible : le bot dit que la météo n'est pas connue, sans rien inventer.
 - Claude : 30 secondes au plus par appel, 3 appels au total (un essai, puis deux nouvelles tentatives, seulement après un échec passager : réseau, délai dépassé, service en panne ou surchargé). Au pire, environ 1 min 30 avant un message d'erreur clair (décision du 10 décembre 2026). L'attente totale est bornée à 95 secondes, même si le service demande d'attendre plus longtemps avant de réessayer.
-- Réponses de `POST /api/chat` : 200 avec la réponse du bot ; 400 pour un message refusé (vide, trop long, clé en trop) ; 429 quand une limite est atteinte ; 503 quand Claude reste injoignable. Chaque refus porte un texte écrit par le code.
+- Réponses de `POST /api/chat` : 200 avec la réponse du bot ; 400 pour un message refusé (vide, trop long, clé en trop) ; 409 quand le bot répond encore au message précédent ; 429 quand une limite est atteinte ; 503 quand Claude reste injoignable. Chaque refus porte un texte écrit par le code.
 - Open-Meteo : 5 secondes au plus par appel, 3 appels au total (un essai, puis deux nouvelles tentatives, seulement après un échec passager : réseau, délai dépassé, service en panne ou surchargé). Au pire, 15 secondes avant « météo inconnue » (décision du 9 décembre 2026).
 - Ollama indisponible : le bot dit que les documents ne sont pas consultables pour le moment, sans rien inventer. Les réservations continuent de fonctionner.
 - Météo gardée en mémoire 30 minutes par coordonnées. Les deux espaces d'un même site partagent la même prévision.
@@ -786,3 +787,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.11 — 10 décembre 2026 — back : délai et nouvelles tentatives pour Claude (30 s, 3 appels au total) ; session de 8 h comptée depuis la connexion ; compteur d'échecs remis à zéro à la fin du blocage ; même message pour une adresse inconnue et un mauvais mot de passe.
 - 1.12 — 10 décembre 2026 — agent et chat : réglages de l'appel à Claude (effort `medium`, 4 096 tokens), attente totale bornée à 95 s, historique précisé, cartes tirées des résultats de `lister_creneaux`, seul le prénom envoyé au modèle, jeton propre à chaque appel côté back, réponses de `POST /api/chat`.
 - 1.13 — 10 décembre 2026 — bouton « Confirmer » : empreinte HMAC-SHA256, action liée à la personne et à sa conversation, dernière vérification à blanc retenue, prise de l'action par une seule requête, serveur d'outils injoignable au clic, réponses de `POST /api/confirmation`, texte du clic dans l'historique.
+- 1.14 — 10 décembre 2026 — un seul message à la fois par personne : un message envoyé pendant que le bot répond encore est refusé (409), sans appel au modèle et sans compter dans les 20 messages du jour.

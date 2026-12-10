@@ -6,8 +6,14 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import {
+  chatReponseSchema,
+  confirmationReponseSchema,
   erreurReponseSchema,
   sessionInfoSchema,
+  type ChatDemande,
+  type ChatReponse,
+  type ConfirmationDemande,
+  type ConfirmationReponse,
   type ConnexionDemande,
   type SessionInfo,
 } from '@creno/shared';
@@ -69,6 +75,33 @@ export class Api {
   /** Se déconnecter : le back ferme la session et efface le cookie. */
   async deconnexion(): Promise<void> {
     await this.appeler('POST', '/api/deconnexion');
+  }
+
+  /**
+   * Commence une nouvelle conversation : le bot oublie la précédente, et la proposition qui y attendait
+   * un clic devient caduque. Le front l'appelle aussi à l'ouverture de la page du chat : ce qui est affiché
+   * correspond ainsi toujours à ce que le bot sait (SPEC.md, « Gestion des erreurs et limites d'exécution »).
+   */
+  async nouvelleConversation(): Promise<void> {
+    await this.appeler('POST', '/api/conversation');
+  }
+
+  /**
+   * Envoie un message au bot. La réponse contient son texte, les cartes des créneaux trouvés,
+   * telles que le serveur d'outils les a calculées, et la proposition à confirmer s'il y en a une.
+   * L'attente peut durer jusqu'à 95 secondes si Claude est lent à répondre.
+   */
+  async envoyerMessage(message: string): Promise<ChatReponse> {
+    const demande: ChatDemande = { message };
+    return lire(chatReponseSchema, await this.appeler('POST', '/api/chat', demande));
+  }
+
+  /**
+   * Clic sur « Confirmer » ou « Annuler ». Seul ce clic peut déclencher une écriture :
+   * un « oui » tapé dans le chat ne passe pas par ici (SPEC.md, « Validation humaine »).
+   */
+  async cliquer(demande: ConfirmationDemande): Promise<ConfirmationReponse> {
+    return lire(confirmationReponseSchema, await this.appeler('POST', '/api/confirmation', demande));
   }
 
   /** Envoie la requête et rend le corps de la réponse, encore non vérifié. Tout échec devient une ErreurApi. */

@@ -8,7 +8,8 @@ import type { Journal } from '@creno/server-kit';
 import { OUTIL_RESERVER, reserverResultatSchema, type ConfirmationDemande, type ConfirmationReponse } from '@creno/shared';
 import type pg from 'pg';
 import type { Session } from '../auth/sessions.js';
-import { DUREE_ACTION_EN_ATTENTE_MINUTES, TELEPHONE_RESPONSABLE } from '../config/settings.js';
+import { avecContact } from '../agent/contact.js';
+import { DUREE_ACTION_EN_ATTENTE_MINUTES } from '../config/settings.js';
 import * as requetes from '../db/requetes.js';
 import { verifierAppel } from '../guardrails/tool-policy.js';
 import { texteDuResultat, type ClientOutils } from '../tools-client/client-outils.js';
@@ -32,7 +33,7 @@ export type IssueClic =
   | { readonly type: 'inconnue' }
   | { readonly type: 'indisponible'; readonly texte: string };
 
-/** Textes affichés après un clic. Tous écrits par le code. */
+/** Textes affichés après un clic. Tous écrits par le code ; le contact est ajouté à `indisponible` pour un membre seulement. */
 export const TEXTES_CLIC = {
   abandonnee: 'D’accord, je laisse tomber : rien n’a été fait.',
   expiree:
@@ -45,7 +46,7 @@ export const TEXTES_CLIC = {
   echec: 'L’action n’a pas pu être faite. Rien n’a été écrit.',
   indisponible:
     'Le service de réservation ne répond pas. Réessaie de cliquer dans un instant : la proposition reste valable ' +
-    `${DUREE_ACTION_EN_ATTENTE_MINUTES} minutes. Si c'est urgent, joins le responsable du club au ${TELEPHONE_RESPONSABLE}.`,
+    `${DUREE_ACTION_EN_ATTENTE_MINUTES} minutes.`,
 } as const;
 
 /** Ce qui accompagne chaque ligne du journal d'un clic. */
@@ -147,7 +148,7 @@ async function confirmer(
       type: 'clic_bouton',
       contenu: { actionId: action.id, decision: demande.decision, resultat: 'indisponible', raison: 'outil_injoignable' },
     });
-    return { type: 'indisponible', texte: TEXTES_CLIC.indisponible };
+    return { type: 'indisponible', texte: avecContact(TEXTES_CLIC.indisponible, session.membre.profil) };
   }
 
   const texteOutil = texteDuResultat(resultat);

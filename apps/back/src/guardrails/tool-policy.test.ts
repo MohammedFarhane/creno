@@ -7,8 +7,8 @@ describe('outils présentés au modèle', () => {
     expect(outilsPermis('membre').map((outil) => outil.name)).toEqual(['lister_creneaux', 'reserver']);
   });
 
-  it('responsable : lister_creneaux seulement (il ne réserve pas)', () => {
-    expect(outilsPermis('responsable').map((outil) => outil.name)).toEqual(['lister_creneaux']);
+  it('responsable : lister_creneaux et reserver (il réserve pour lui-même)', () => {
+    expect(outilsPermis('responsable').map((outil) => outil.name)).toEqual(['lister_creneaux', 'reserver']);
   });
 
   it('les schémas refusent toute clé en trop, et ne demandent jamais d’identité', () => {
@@ -27,10 +27,6 @@ describe('vérification d’un appel demandé par le modèle', () => {
 
   it('outil inconnu : refusé', () => {
     expect(verifierAppel('membre', 'supprimer_reservation', {})).toMatchObject({ permis: false, raison: 'outil_inconnu' });
-  });
-
-  it('outil d’un autre profil : refusé', () => {
-    expect(verifierAppel('responsable', 'reserver', { creneauId: 4 })).toMatchObject({ permis: false, raison: 'outil_interdit' });
   });
 
   it('identifiant de membre glissé dans les paramètres : refusé', () => {

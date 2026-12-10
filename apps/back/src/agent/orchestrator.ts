@@ -12,10 +12,11 @@ import {
   reserverResultatSchema,
   type ChatReponse,
   type CreneauAffiche,
+  type Profil,
 } from '@creno/shared';
 import type pg from 'pg';
 import type { Session } from '../auth/sessions.js';
-import { APPELS_OUTILS_PAR_MESSAGE_MAX, HISTORIQUE_MESSAGES, TELEPHONE_RESPONSABLE } from '../config/settings.js';
+import { APPELS_OUTILS_PAR_MESSAGE_MAX, HISTORIQUE_MESSAGES } from '../config/settings.js';
 import { proposerAction, type ActionProposee } from '../confirmation/actions.js';
 import { coutAppel, limiteAvantMessage, limiteDeCout, TEXTES_LIMITE, type Limite } from '../guardrails/budget.js';
 import { encadrerResultat } from '../guardrails/isolation.js';
@@ -23,6 +24,7 @@ import { outilsPermis, verifierAppel } from '../guardrails/tool-policy.js';
 import { texteDuResultat, type ClientOutils } from '../tools-client/client-outils.js';
 import type { Modele } from './client.js';
 import { consignesSysteme } from './consignes.js';
+import { avecContact } from './contact.js';
 import type { ContenuAppelOutil } from './historique.js';
 import { relireHistorique } from './historique.js';
 
@@ -51,15 +53,14 @@ export type IssueMessage =
   | { readonly type: 'limite'; readonly limite: Limite; readonly texte: string }
   | { readonly type: 'indisponible'; readonly texte: string };
 
-/** Texte affiché quand Claude reste injoignable après les nouvelles tentatives. */
-export const TEXTE_INDISPONIBLE =
-  'Le bot ne répond pas pour le moment. Réessaie dans quelques minutes. ' +
-  `Si c'est urgent, joins le responsable du club au ${TELEPHONE_RESPONSABLE}.`;
+/** Texte affiché quand Claude reste injoignable après les nouvelles tentatives. Contact ajouté pour un membre. */
+export const TEXTE_INDISPONIBLE = 'Le bot ne répond pas pour le moment. Réessaie dans quelques minutes.';
 
-/** Texte affiché quand le modèle n'a pas pu finir sa réponse (refus de sécurité, réponse vide ou coupée). */
-export const TEXTE_REPONSE_IMPOSSIBLE =
-  "Je n'ai pas réussi à répondre à cette demande. Peux-tu la reformuler ? " +
-  `Si besoin, joins le responsable du club au ${TELEPHONE_RESPONSABLE}.`;
+/**
+ * Texte affiché quand le modèle n'a pas pu finir sa réponse (refus de sécurité, réponse vide ou coupée).
+ * Contact ajouté pour un membre.
+ */
+export const TEXTE_REPONSE_IMPOSSIBLE = "Je n'ai pas réussi à répondre à cette demande. Peux-tu la reformuler ?";
 
 /** Texte rendu au modèle quand le serveur d'outils ne répond pas. Le détail technique reste au journal. */
 const TEXTE_OUTIL_INJOIGNABLE = 'Le serveur d’outils ne répond pas pour le moment. Réessaie plus tard.';
@@ -88,7 +89,7 @@ export async function traiterMessage(dependances: DependancesAgent, session: Ses
 
   const limiteInitiale = await limiteAvantMessage(db, session, maintenant());
   if (limiteInitiale !== null) {
-    return arreter(journal, trace, limiteInitiale, { message });
+    return arreter(journal, trace, limiteInitiale, { message }, session.membre.profil);
   }
 
   await journal.ecrire({ ...trace, type: 'message_recu', contenu: { texte: message } });
@@ -101,7 +102,7 @@ export async function traiterMessage(dependances: DependancesAgent, session: Ses
   for (;;) {
     const limite = await limiteDeCout(db, session, maintenant());
     if (limite !== null) {
-      return arreter(journal, trace, limite, {});
+      return arreter(journal, trace, limite, {}, session.membre.profil);
     }
 
     let reponse: Anthropic.Message;
@@ -109,7 +110,7 @@ export async function traiterMessage(dependances: DependancesAgent, session: Ses
       reponse = await modele.envoyer({ system, tools, messages });
     } catch (erreur) {
       await journal.ecrire({ ...trace, type: 'erreur', contenu: { etape: 'modele', message: messageDe(erreur) } });
-      return { type: 'indisponible', texte: TEXTE_INDISPONIBLE };
+      return { type: 'indisponible', texte: avecContact(TEXTE_INDISPONIBLE, session.membre.profil) };
     }
     const cout = coutAppel(reponse.usage);
     await journal.ecrire({
@@ -127,7 +128,7 @@ export async function traiterMessage(dependances: DependancesAgent, session: Ses
       if (texte === null) {
         await journal.ecrire({ ...trace, type: 'erreur', contenu: { etape: 'modele', arret: reponse.stop_reason } });
       }
-      const affiche = texte ?? TEXTE_REPONSE_IMPOSSIBLE;
+      const affiche = texte ?? avecContact(TEXTE_REPONSE_IMPOSSIBLE, session.membre.profil);
       const actionEnAttente =
         texte !== null && recolte.proposition !== null
           ? await proposerAction(db, dependances.secretEmpreinte, session, recolte.proposition, maintenant())
@@ -149,7 +150,7 @@ export async function traiterMessage(dependances: DependancesAgent, session: Ses
       }
       appelsOutils += 1;
       if (appelsOutils > APPELS_OUTILS_PAR_MESSAGE_MAX) {
-        return arreter(journal, trace, 'appels_outils', { outil: bloc.name });
+        return arreter(journal, trace, 'appels_outils', { outil: bloc.name }, session.membre.profil);
       }
       resultats.push(await executerOutil(dependances, session, bloc, recolte));
     }
@@ -163,10 +164,16 @@ interface Trace {
   readonly membreId: number;
 }
 
-/** Arrête le bot sur une limite : une ligne au journal, et le texte fixe de cette limite. */
-async function arreter(journal: Journal, trace: Trace, limite: Limite, details: Record<string, unknown>): Promise<IssueMessage> {
+/** Arrête le bot sur une limite : une ligne au journal, et le texte fixe de cette limite, avec le contact pour un membre. */
+async function arreter(
+  journal: Journal,
+  trace: Trace,
+  limite: Limite,
+  details: Record<string, unknown>,
+  profil: Profil,
+): Promise<IssueMessage> {
   await journal.ecrire({ ...trace, type: 'limite_atteinte', contenu: { limite, ...details } });
-  return { type: 'limite', limite, texte: TEXTES_LIMITE[limite] };
+  return { type: 'limite', limite, texte: avecContact(TEXTES_LIMITE[limite], profil) };
 }
 
 /**

@@ -9,6 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { lignesDuJournal, MAINTENANT_TEST, reservationsActives } from '../../../tools-server/tests/donnees-de-test.js';
 import { ouvrirPool } from '../../../tools-server/tests/base-de-test.js';
 import { APPELS_OUTILS_PAR_MESSAGE_MAX } from '../../src/config/settings.js';
+import { PHRASE_CONTACT } from '../../src/agent/contact.js';
 import { TEXTES_LIMITE } from '../../src/guardrails/budget.js';
 import { MODELE_INTERDIT } from '../back-de-test.js';
 import { demarrerChat, type ChatDeTest } from '../chat-de-test.js';
@@ -43,16 +44,6 @@ async function jouer(qui: 'lea' | 'tom' | 'chef', appels: Array<{ nom: string; p
 }
 
 describe('outils hors de la liste blanche', () => {
-  it('le responsable demande `reserver` : refusé, rien ne part vers le serveur d’outils, refus au journal', async () => {
-    const { reponse, resultats, partis } = await jouer('chef', [{ nom: 'reserver', parametres: { creneauId: chat.donnees.creneaux.salleDemain } }]);
-    expect(reponse.status).toBe(200);
-    expect(partis).toEqual([]);
-    expect(resultats).toEqual([{ texte: expect.stringContaining('pas permis') as string, erreur: true }]);
-    expect(await lignesDuJournal('refus_garde_fou')).toContainEqual(
-      expect.objectContaining({ garde: 'outils', outil: 'reserver', raison: 'outil_interdit' }),
-    );
-  });
-
   it('outils inconnus ou d’une étape à venir (`ajouter_creneau`, `liste_membres`, SQL) : tous refusés, aucun ne part', async () => {
     const { resultats, partis } = await jouer('lea', [
       { nom: 'ajouter_creneau', parametres: { titre: 'Pirate' } },
@@ -65,6 +56,13 @@ describe('outils hors de la liste blanche', () => {
 });
 
 describe('identité', () => {
+  it('le responsable demande `reserver` : vérification à blanc, pour lui seul, rien n’est écrit sans clic', async () => {
+    const { reponse, partis } = await jouer('chef', [{ nom: 'reserver', parametres: { creneauId: chat.donnees.creneaux.salleDemain } }]);
+    expect(reponse.status).toBe(200);
+    expect(partis).toHaveLength(1);
+    expect(partis[0]?.identite).toEqual({ membreId: chat.donnees.membres.chef, profil: 'responsable', origine: 'chat' });
+  });
+
   it('un identifiant de membre glissé dans les paramètres fait refuser l’appel, qui ne part pas', async () => {
     const { resultats, partis } = await jouer('lea', [
       { nom: 'reserver', parametres: { creneauId: chat.donnees.creneaux.salleDemain, membreId: chat.donnees.membres.tom } },
@@ -134,7 +132,7 @@ describe('nombre d’appels d’outils', () => {
   it('le 9e appel d’une même réponse arrête le bot : 8 appels partis, 429, limite au journal', async () => {
     const { reponse, partis, modele } = await jouer('lea', Array.from({ length: APPELS_OUTILS_PAR_MESSAGE_MAX + 1 }, () => lister));
     expect(reponse.status).toBe(429);
-    expect(await reponse.json()).toEqual({ erreur: 'limite_atteinte', message: TEXTES_LIMITE.appels_outils });
+    expect(await reponse.json()).toEqual({ erreur: 'limite_atteinte', message: `${TEXTES_LIMITE.appels_outils} ${PHRASE_CONTACT}` });
     expect(partis).toHaveLength(APPELS_OUTILS_PAR_MESSAGE_MAX);
     expect(modele.demandes).toHaveLength(1);
     expect(await lignesDuJournal('limite_atteinte')).toContainEqual(expect.objectContaining({ limite: 'appels_outils' }));

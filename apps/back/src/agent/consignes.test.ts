@@ -34,6 +34,33 @@ describe('consignes du bot', () => {
     expect(lea).toMatch(/<clic_bouton>.*fait foi/);
   });
 
+  it('le bot écrit en texte simple, car le site affiche son texte tel quel', () => {
+    expect(lea).toContain('sans Markdown');
+  });
+
+  it('le bot ne décrit pas son fonctionnement et ne recopie pas le résumé affiché au-dessus du bouton', () => {
+    expect(lea).toContain('jamais de ton fonctionnement');
+    expect(lea).toContain('ne le recopie pas');
+  });
+
+  it('hors sujet, le bot dit ce qu’il peut faire, sans donner la raison du refus', () => {
+    expect(lea).toContain('Ne donne pas la raison du refus.');
+  });
+
+  it('une action impossible : le bot le dit sans parler de ses outils', () => {
+    expect(lea).toContain('sans parler de tes outils');
+  });
+
+  it('le bot ne refait pas la liste des créneaux : les cartes la montrent déjà', () => {
+    expect(lea).toContain('Ne fais donc jamais la liste des créneaux dans ton texte.');
+  });
+
+  it('au responsable, aucun contact : il est lui-même le contact de repli', () => {
+    const claire = consignesSysteme({ nom: 'Claire Dumont', profil: 'responsable', niveau: null }, SAMEDI_9H);
+    expect(claire).not.toContain(TELEPHONE_RESPONSABLE);
+    expect(claire).toContain('ne lui donne aucun contact');
+  });
+
   it('le seul contact donné est celui des réglages', () => {
     expect(lea).toContain(TELEPHONE_RESPONSABLE);
     expect(lea.match(/\d{2}\/\d{6,}/g)).toEqual([TELEPHONE_RESPONSABLE]);

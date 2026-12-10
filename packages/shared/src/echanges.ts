@@ -43,7 +43,7 @@ export type ConnexionDemande = z.infer<typeof connexionDemandeSchema>;
 
 /**
  * Ce que le front sait de la personne connectée.
- * Le niveau est vide pour le responsable, qui ne réserve pas.
+ * Le niveau est vide pour le responsable : il réserve tout créneau, quel que soit le niveau requis.
  */
 export const sessionInfoSchema = z.strictObject({
   nom: z.string(),

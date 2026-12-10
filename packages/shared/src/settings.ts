@@ -12,3 +12,10 @@
  * SPEC.md, « Entrées » et « Gestion des erreurs et limites d'exécution ».
  */
 export const MESSAGE_MAX_CARACTERES = 1000;
+
+/**
+ * Fuseau horaire de toutes les dates de Créno (SPEC.md, « Gestion des erreurs et limites d'exécution »).
+ * Le front l'utilise pour afficher les heures de Bruxelles, quel que soit le fuseau de l'ordinateur ;
+ * les deux serveurs le reprennent par @creno/server-kit.
+ */
+export const FUSEAU_HORAIRE = 'Europe/Brussels';

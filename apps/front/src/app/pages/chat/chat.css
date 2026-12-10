@@ -1,0 +1,105 @@
+/* Page du chat : le fil des bulles, puis la zone de saisie, collée au bas de l'écran. */
+.barre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.fil {
+  display: grid;
+  gap: 0.75rem;
+  padding-block: 1rem;
+}
+
+.bulle {
+  max-width: 40rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: 0.75rem;
+  white-space: pre-wrap;
+  /* La page défile jusqu'au début de la bulle, sous l'en-tête. */
+  scroll-margin-top: 1rem;
+}
+
+.personne {
+  justify-self: end;
+  background: #e3f2ec;
+}
+
+.bot {
+  justify-self: start;
+  width: 100%;
+  border: 1px solid var(--bordure);
+  background: var(--fond-carte);
+}
+
+.cartes {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+  white-space: normal;
+}
+
+.bot app-boutons-confirmation {
+  display: block;
+  margin-block-start: 0.75rem;
+  white-space: normal;
+}
+
+.clic {
+  justify-self: start;
+  border: 1px solid var(--bordure);
+  background: var(--fond);
+}
+
+.clic.effectue {
+  border-color: var(--accent);
+  color: var(--accent-fonce);
+}
+
+.refus {
+  justify-self: start;
+  border: 1px solid var(--erreur);
+  background: var(--fond-erreur);
+  color: var(--erreur);
+}
+
+.vide,
+.attente {
+  margin: 0;
+  color: var(--texte-doux);
+}
+
+.saisie {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: 0.375rem;
+  padding-block: 0.75rem;
+  background: var(--fond);
+}
+
+textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+.pied {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  font-size: 0.875rem;
+  color: var(--texte-doux);
+}
+
+.pied button {
+  margin-inline-start: auto;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

@@ -1,6 +1,6 @@
 # SPEC — Créno, le chatbot de réservation du VerticalSquad Club
 
-Version : 1.16 · Date : 10 décembre 2026 · Statut : validée · Mode : complet
+Version : 1.19 · Date : 10 décembre 2026 · Statut : validée · Mode : complet
 
 Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
 
@@ -162,10 +162,15 @@ Règles de la table `journal` :
 - Niveau requis = minimum (débutant < intermédiaire < professionnel). En dessous : refus, avec l'explication.
 - Séance déjà réservée au même horaire : refus, avec l'explication. Deux séances se chevauchent si l'une commence avant la fin de l'autre. Deux séances qui se touchent (l'une finit à l'heure où l'autre commence) ne se chevauchent pas.
 - Aucune limite de réservations par membre.
-- Le responsable ne réserve pas : `reserver` est réservé au profil membre.
+- Le responsable peut réserver pour lui-même (décision du 10 décembre 2026). Toutes les règles du membre s'appliquent, sauf le niveau : le responsable n'en a pas et réserve tout créneau, quel que soit le niveau requis. Il ne réserve jamais pour un autre membre : l'identité vient du jeton. Sa réservation porte l'origine « réservée par le membre », c'est-à-dire par la personne elle-même.
 
 ### Annuler et modifier
-- Le membre agit seulement sur sa propre réservation, par le chat.
+- Le membre agit seulement sur ses propres réservations, par le chat. Exception : le responsable peut annuler toutes les réservations à venir d'un membre (« Tout annuler », ci-dessous).
+- Tout annuler (décision du 10 décembre 2026, construit à l'étape 2) :
+  - Une personne (membre ou responsable) peut annuler toutes ses réservations à venir en un seul clic. La règle des 24 h vaut pour chacune : celles qui commencent dans moins de 24 h restent, et le bot les cite.
+  - Le responsable peut aussi annuler toutes les réservations à venir d'un membre. La personne qui agit vient toujours du jeton ; le membre visé est un paramètre, et le code vérifie le profil responsable et l'existence du membre.
+  - Rien n'est supprimé : chaque réservation passe à « annulée ». Le bouton « Confirmer » liste toutes les réservations concernées, écrites par le code.
+  - Pas de nouvel outil : `annuler_reservation` annule une réservation ou toutes.
 - Annulation au plus tard 24 h avant la séance.
 - Annuler = passer le statut à « annulée ». La ligne reste, la place se libère aussitôt.
 - Modifier = réserver la nouvelle séance, puis annuler l'ancienne. Refusé si l'ancienne séance commence dans moins de 24 h. Si la nouvelle réservation échoue, l'ancienne est conservée.
@@ -219,16 +224,24 @@ Règles de la table `journal` :
 
 ### Le bot
 - Il tutoie, sur un ton chaleureux et sympathique.
+- Il écrit en texte simple, sans Markdown (ni astérisques, ni titres, ni tableaux) : le site affiche son texte tel quel. Les listes à tirets restent permises.
+- À une question hors sujet, y compris sur lui-même ou son fonctionnement, il répond en une phrase ce qu'il peut faire, sans donner la raison du refus (constaté à l'essai du 10 décembre 2026).
+- Il parle de ce qui sert à la personne, jamais de son fonctionnement ni de ses outils : il n'annonce pas ce qui n'arrive pas (« pas d'avertissement ») et ne rappelle pas le profil ni les droits. Il ne recopie pas le résumé de la réservation, déjà affiché au-dessus du bouton « Confirmer » (constaté à l'essai du 10 décembre 2026).
+- Il ne refait pas la liste des créneaux : les cartes, une par créneau, la montrent déjà. Il écrit deux ou trois phrases : combien de créneaux, lesquels conviennent le mieux et pourquoi, puis une question (constaté à l'essai du 10 décembre 2026 : texte et cartes se répétaient).
 - Il refuse toute question hors sujet (hors réservations et, à partir de l'étape 3, documents du club).
 - Question sans réponse dans les documents : il dit qu'il ne sait pas, n'invente rien, et donne le contact.
-- Contact quand il ne peut pas traiter une demande : le responsable, au 04/2683957 (valeur des réglages).
+- Contact quand il ne peut pas traiter une demande : le responsable, au 04/2683957 (valeur des réglages), donné aux membres seulement.
 
 ## 5. Sorties
 
 ### Dans le chat
-- Réponse en texte, avec un lien vers la page du membre.
+- Réponse en texte. Le lien vers la page du membre est fixe, « Mes réservations », dans l'en-tête de chaque page, pour le membre comme pour le responsable (décision du 10 décembre 2026, construit à l'étape 2 avec la page). Il n'est pas répété sous chaque réponse.
+- Réservations de la personne (étape 2, `mes_reservations`) : la page du membre reste, et le bot peut aussi les lister dans le chat (décision du 10 décembre 2026). Il les montre clairement, sans gros bloc de texte : une phrase au plus, et chaque réservation à part, sur une ligne courte ou dans une carte comme les créneaux. La forme est fixée à l'étape 2.
 - Les cartes affichées sous la réponse sont les créneaux rendus par `lister_creneaux` pendant ce message, sans doublon, tels que le serveur d'outils les a calculés. Le texte du modèle ne les modifie jamais.
 - Chaque créneau présenté affiche : titre, type, date, horaires, site et espace, intérieur ou extérieur, niveau requis, places restantes, météo prévue pour l'extérieur. Pour le responsable, s'y ajoute le statut : ouvert, annulé ou annulé pour météo, affiché de façon visible.
+- La réponse du bot apparaît lettre par lettre, en 1,5 s au plus. L'effet est seulement visuel : la réponse est déjà arrivée en entier. Si le système demande moins d'animations, elle s'affiche d'un coup. Les cartes et les boutons apparaissent une fois le texte écrit (décision du 10 décembre 2026).
+- Un refus du back (message en cours, limite atteinte, service indisponible, action inconnue) s'affiche dans le fil avec le texte écrit par le code. Une session finie ramène à la page de connexion.
+- Chaque ouverture de la page du chat, rechargement compris, commence une nouvelle conversation : ce qui est affiché correspond toujours à ce que le bot sait. Un rechargement fait donc perdre le fil affiché (décision du 10 décembre 2026).
 - À partir de l'étape 3 : chaque réponse tirée d'un document cite sa source, par exemple « Règlement intérieur, RI-5 ».
 
 ### En base
@@ -251,10 +264,10 @@ Règles de la table `journal` :
 | Outil | Profil | Effet | Étape |
 |---|---|---|---|
 | `lister_creneaux` | tous | lecture, avec places restantes et verdict météo | 1 |
-| `reserver` | membre | écriture, avec bouton | 1 |
+| `reserver` | membre ; responsable, pour lui-même | écriture, avec bouton | 1 |
 | `mes_reservations` | membre | lecture, réservations actives du membre connecté | 2 |
 | `modifier_reservation` | membre | écriture, avec bouton | 2 |
-| `annuler_reservation` | membre | écriture, avec bouton | 2 |
+| `annuler_reservation` | membre ; responsable (les siennes, ou toutes celles d'un membre) | écriture, avec bouton ; une réservation ou toutes | 2 |
 | `lister_lieux` | responsable | lecture | 2 |
 | `ajouter_creneau` | responsable | écriture, avec bouton | 2 |
 | `modifier_creneau` | responsable | écriture, avec bouton | 2 |
@@ -307,13 +320,15 @@ Le bot ne doit jamais :
 
 | Action | Qui confirme |
 |---|---|
-| Réserver, modifier, annuler une réservation | le membre lui-même |
+| Réserver une séance | la personne elle-même : un membre, ou le responsable pour lui |
+| Modifier, annuler une réservation | le membre lui-même |
+| Annuler toutes les réservations à venir | la personne elle-même ; le responsable, pour un membre |
 | Ajouter, modifier, annuler un créneau | le responsable lui-même |
 | Remplacer une séance en extérieur par une séance en salle | le responsable, sur la page d'administration |
 | Consulter créneaux, météo, documents | personne |
 
 - Le responsable ne valide jamais les réservations des membres.
-- Contact de repli : le responsable, 04/2683957.
+- Contact de repli : le responsable, 04/2683957. Le bot et les textes écrits par le code (limites, bot ou service indisponible) le donnent aux membres seulement : au responsable, ils disent simplement ce qui se passe (décision du 10 décembre 2026).
 
 ---
 
@@ -704,6 +719,8 @@ Correspondance avec le schéma d'origine :
 
 ## Questions ouvertes
 
+- **Réservations du responsable** (depuis la version 1.18) : peut-il modifier ses propres réservations, et en annuler une seule ? (Toutes les annuler : oui, version 1.19.) À trancher avant l'étape 2.
+- **Tout annuler par le responsable pour un membre** (version 1.19) : la règle des 24 h s'applique-t-elle ? Le membre reçoit-il un e-mail ? Le responsable peut-il aussi annuler une seule réservation d'un membre ? À trancher avant l'étape 2.
 - **Page d'accueil** (demandée le 10 décembre 2026) : son contenu, et si elle est ouverte à tous ou réservée aux personnes connectées. À trancher avant de la construire. En attendant, l'adresse de l'accueil mène au chat.
 
 ## Fonctionnalités à développer plus tard
@@ -790,3 +807,6 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.14 — 10 décembre 2026 — un seul message à la fois par personne : un message envoyé pendant que le bot répond encore est refusé (409), sans appel au modèle et sans compter dans les 20 messages du jour.
 - 1.15 — 10 décembre 2026 — essai avec le vrai modèle (0,006 $ pour deux essais) : placé du côté du bot, le résultat du clic lui faisait croire qu'il avait annoncé la réservation avant le clic, et il se corrigeait à tort. Le résultat du clic revient désormais du côté de la personne, entre balises `<clic_bouton>`, et fait foi.
 - 1.16 — 10 décembre 2026 — le nom « Créno », en haut à gauche, mène à l'accueil. Page d'accueil ajoutée aux pages prévues, contenu à définir (« Questions ouvertes ») ; en attendant, l'accueil mène au chat.
+- 1.17 — 10 décembre 2026 — page du chat : le bot écrit en texte simple, sans Markdown ; sa réponse apparaît lettre par lettre (1,5 s au plus, d'un coup si le système demande moins d'animations) ; les refus du back s'affichent dans le fil ; chaque ouverture de la page commence une nouvelle conversation ; le bot ne refait pas dans son texte la liste des créneaux que les cartes montrent.
+- 1.18 — 10 décembre 2026 — le responsable peut réserver pour lui-même, sans contrôle de niveau, avec toutes les autres règles du membre ; `reserver` est permis aux deux profils. Question ouverte : modifier et annuler pour le responsable ; le bot ne décrit pas son fonctionnement et ne recopie pas le résumé affiché au-dessus du bouton ; hors sujet, il dit ce qu'il peut faire, sans donner la raison.
+- 1.19 — 10 décembre 2026 — contact de repli donné aux membres seulement, par le bot comme par les textes écrits par le code ; « tout annuler » décidé pour l'étape 2 : chacun pour soi en un clic (24 h pour chacune), et le responsable pour un membre, par `annuler_reservation`, sans nouvel outil. Questions ouvertes sur ce droit du responsable ; page du membre gardée, et le bot liste aussi les réservations dans le chat, clairement et sans gros bloc de texte ; lien fixe « Mes réservations » dans l'en-tête.

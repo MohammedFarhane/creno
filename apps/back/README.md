@@ -19,7 +19,8 @@ Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne
 | `src/agent/orchestrator.ts` | La boucle d'appel d'outils : limites, journal, historique, modèle, liste blanche, serveur d'outils, cartes |
 | `src/agent/client.ts` | Appel à Claude Haiku 5.5 : 30 s par appel, 3 appels au total, attente totale bornée |
 | `src/agent/consignes.ts` | Consignes du bot : `prompts/system.md`, complété par le code (prénom, profil, niveau, date, contact) |
-| `src/agent/prompts/system.md` | Le texte des consignes, en français. La compilation le copie dans `dist` |
+| `src/agent/contact.ts` | Contact de repli ajouté aux textes écrits par le code (limites, indisponibilité), pour un membre seulement : le responsable est lui-même ce contact |
+| `src/agent/prompts/system.md` | Le texte des consignes, en français. La compilation le copie dans `dist`. Le bot y est prié d'écrire en texte simple, sans Markdown : le front affiche son texte tel quel |
 | `src/agent/historique.ts` | Reconstruit la conversation à partir du journal : les 20 derniers messages, avec leurs appels d'outils |
 | `src/guardrails/input.ts` | Message reçu : 1 000 caractères au plus, aucune clé en trop |
 | `src/guardrails/tool-policy.ts` | Liste blanche des outils selon le profil, et vérification de chaque appel demandé par le modèle |
@@ -117,13 +118,13 @@ Mot de passe commun : la valeur de `DEMO_PASSWORD` dans ton `.env`.
 
 ## Tests
 
-156 tests, sans appel au vrai modèle : un faux modèle joue Claude, y compris un Claude malveillant. Le serveur d'outils est le vrai, lancé dans les tests. Docker Desktop doit être lancé : ils utilisent la même base de test que le serveur d'outils (`127.0.0.1:55432`).
+165 tests, sans appel au vrai modèle : un faux modèle joue Claude, y compris un Claude malveillant. Le serveur d'outils est le vrai, lancé dans les tests. Docker Desktop doit être lancé : ils utilisent la même base de test que le serveur d'outils (`127.0.0.1:55432`).
 
 Pour vérifier que les tests servent vraiment, des protections ont été retirées une par une. À chaque fois, au moins un test a échoué :
 
 - données de démonstration (5) : gestionnaire de connexion perdue, variante argon2id, refus d'une empreinte illisible, blocage levé à la relance, adresse comparée sans tenir compte des majuscules ;
 - connexion et sessions (13) : cookie lisible ou envoyé depuis un autre site, cookie stocké en clair, expiration ignorée, déconnexion ignorée, blocage ignoré, compteur gardé après le blocage, compteur non remis à zéro après une réussite, compteur qui ne compte pas, origine non vérifiée, en-tête `Origin` absent accepté, ancienne session gardée, en-tête `X-Powered-By`, adresse et mot de passe écrits au journal ;
-- chat et agent (23) : profil non vérifié, paramètres non validés, outils du membre présentés au responsable, origine « confirmation » depuis le chat, plafond des appels d'outils retiré ou décalé de un, coût non vérifié dans la boucle, coût non journalisé, réflexion non renvoyée, cartes perdues, 21e message accepté, limite de messages pour le responsable, responsable compté ou arrêté par le plafond du jour, plafond de conversation ignoré, jour compté en UTC, balises non neutralisées, historique non coupé ou commençant par une réponse, une tentative de trop vers Claude, attente totale non bornée, jeton partagé entre appels simultanés, connexion ratée jamais rouverte ;
+- chat et agent (23) : profil non vérifié, paramètres non validés, `reserver` retiré au responsable, origine « confirmation » depuis le chat, plafond des appels d'outils retiré ou décalé de un, coût non vérifié dans la boucle, coût non journalisé, réflexion non renvoyée, cartes perdues, 21e message accepté, limite de messages pour le responsable, responsable compté ou arrêté par le plafond du jour, plafond de conversation ignoré, jour compté en UTC, balises non neutralisées, historique non coupé ou commençant par une réponse, une tentative de trop vers Claude, attente totale non bornée, jeton partagé entre appels simultanés, connexion ratée jamais rouverte ;
 - bouton « Confirmer » (22) : action d'un autre membre ou d'une ancienne conversation acceptée, délai ignoré ou 10 minutes pile acceptées, empreinte non vérifiée ou calculée sans la clé secrète, clés non triées, changement de statut non atomique, action non prise avant l'appel, origine « chat » au clic, liste blanche non revérifiée, outil sans bouton accepté, action non remise en attente après une panne, refus non noté, « Annuler » sans changer le statut, première vérification gardée au lieu de la dernière, action créée malgré une réponse impossible, refus qui efface la proposition, ancienne action non fermée, texte du clic absent de l'historique, réponses du bot non réunies, délai de 100 minutes ;
 - résultat du clic dans l'historique (6) : remis du côté du bot, sans balise, balise non neutralisée, tours du même côté jamais réunis, réunion oubliée après des résultats d'outils, consigne du clic retirée ;
 - un message à la fois (5) : garde retirée, membre libéré seulement en cas de succès, membre jamais libéré, garde par conversation au lieu du membre, garde pour tout le monde.

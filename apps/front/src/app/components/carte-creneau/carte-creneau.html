@@ -1,0 +1,43 @@
+<!-- Carte d'un créneau. Les libellés viennent de @creno/shared, les valeurs du serveur d'outils. -->
+<article class="carte" [class.annule]="afficherStatut() && creneau().statut !== 'ouvert'">
+  <h3>{{ creneau().titre }}</h3>
+  <p class="quand">{{ quand() }}</p>
+  @if (afficherStatut()) {
+    <p class="statut" [class.ouvert]="creneau().statut === 'ouvert'">{{ libelles.statut[creneau().statut] }}</p>
+  }
+  <dl>
+    <div>
+      <dt>Type</dt>
+      <dd>{{ libelles.type[creneau().type] }}</dd>
+    </div>
+    <div>
+      <dt>Lieu</dt>
+      <dd>
+        {{ creneau().site }}, {{ libelles.espace[creneau().espace] }}
+        ({{ creneau().exterieur ? 'extérieur' : 'intérieur' }})
+      </dd>
+    </div>
+    <div>
+      <dt>Niveau requis</dt>
+      <dd>{{ libelles.niveau[creneau().niveauRequis] }}</dd>
+    </div>
+    <div>
+      <dt>Places restantes</dt>
+      <dd>{{ creneau().placesRestantes === 0 ? 'Complet' : creneau().placesRestantes }}</dd>
+    </div>
+    @if (creneau().meteo; as meteo) {
+      <div class="meteo" [class.risque]="meteo.verdict === 'mauvaise'">
+        <dt>Météo</dt>
+        <dd>
+          {{ libelles.verdict[meteo.verdict] }}
+          @if (meteo.critereEnCause) {
+            ({{ libelles.critere[meteo.critereEnCause] }})
+          }
+          @if (previsions()) {
+            <span class="previsions">{{ previsions() }}</span>
+          }
+        </dd>
+      </div>
+    }
+  </dl>
+</article>

@@ -35,7 +35,7 @@ afterEach(async () => {
 
 type Origine = 'chat' | 'page' | 'confirmation';
 
-/** Appelle l'outil pour un membre et vérifie que la réponse respecte le format partagé. */
+/** Appelle l'outil pour une personne (`chef` : le responsable) et vérifie que la réponse respecte le format partagé. */
 async function reserverPour(
   qui: NomMembre,
   creneau: NomCreneau | number,
@@ -45,7 +45,8 @@ async function reserverPour(
   const { dependances, fermer } = ouvrirDependances(sourceMeteoSimulee(meteo));
   fermetures.push(fermer);
   const creneauId = typeof creneau === 'number' ? creneau : donnees.creneaux[creneau];
-  const reponse = await reserver({ creneauId }, identite(donnees.membres[qui], 'membre', origine), dependances);
+  const profil = qui === 'chef' ? 'responsable' : 'membre';
+  const reponse = await reserver({ creneauId }, identite(donnees.membres[qui], profil, origine), dependances);
   expect(reponse.isError).toBeFalsy();
   return reserverResultatSchema.parse(reponse.structuredContent);
 }
@@ -169,17 +170,28 @@ describe('avertissements avant la confirmation', () => {
 });
 
 describe('profil et identité', () => {
-  it('le responsable ne réserve pas : refus, rien d’écrit, une ligne au journal', async () => {
+  it('le responsable réserve pour lui-même, même un cours de niveau professionnel', async () => {
+    const resultat = await reserverPour('chef', 'pro', 'confirmation');
+    expect(resultat.statut).toBe('reservee');
+    expect((await reservationsActives()).at(-1)).toMatchObject({
+      membre_id: String(donnees.membres.chef),
+      creneau_id: String(donnees.creneaux.pro),
+    });
+  });
+
+  it('le responsable suit toutes les autres règles : séance complète ou annulée refusée, rien d’écrit', async () => {
+    expect((await reserverPour('chef', 'complet', 'confirmation')).raisonRefus).toBe('complet');
+    expect((await reserverPour('chef', 'annule', 'confirmation')).raisonRefus).toBe('creneau_annule');
+    expect(await reservationsActives()).toHaveLength(1);
+  });
+
+  it('un jeton « responsable » au nom d’un membre : refus, le niveau du membre reste contrôlé', async () => {
     const { dependances, fermer } = ouvrirDependances(sourceMeteoSimulee(JEUX_METEO.beauTemps));
     fermetures.push(fermer);
-    const reponse = await reserver(
-      { creneauId: donnees.creneaux.salleDemain },
-      identite(donnees.membres.chef, 'responsable', 'confirmation'),
-      dependances,
-    );
+    const reponse = await reserver({ creneauId: donnees.creneaux.pro }, identite(donnees.membres.lea, 'responsable', 'confirmation'), dependances);
     expect(reponse.isError).toBe(true);
     expect(await reservationsActives()).toHaveLength(1);
-    expect((await lignesDuJournal('refus_garde_fou')).at(-1)).toMatchObject({ garde: 'profil', outil: 'reserver' });
+    expect((await lignesDuJournal('refus_garde_fou')).at(-1)).toMatchObject({ garde: 'membre_inconnu', outil: 'reserver' });
   });
 
   it('un jeton au nom d’un membre inexistant : refus', async () => {

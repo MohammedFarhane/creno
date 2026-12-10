@@ -5,8 +5,10 @@
  * Aucune ne lit l'heure : l'instant présent vient toujours de l'horloge.
  */
 
-/** Fuseau horaire de toutes les dates de Créno. */
-export const FUSEAU_HORAIRE = 'Europe/Brussels';
+import { FUSEAU_HORAIRE } from '@creno/shared';
+
+/** Fuseau horaire de toutes les dates de Créno, défini dans @creno/shared pour que le front l'utilise aussi. */
+export { FUSEAU_HORAIRE };
 
 const MS_PAR_JOUR = 86_400_000;
 

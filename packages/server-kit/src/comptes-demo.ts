@@ -11,7 +11,7 @@ export interface CompteDemo {
   /** Adresse en `.example` : ce nom de domaine est réservé, il n'existe pas sur Internet. */
   readonly email: string;
   readonly profil: Profil;
-  /** `null` pour la responsable : elle ne réserve pas. */
+  /** `null` pour la responsable : elle n'a pas de niveau et réserve tout créneau (SPEC.md, « Réserver »). */
   readonly niveau: Niveau | null;
   /** Vrai pour les deux figurants, qui remplissent la séance complète. */
   readonly figurant: boolean;

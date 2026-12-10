@@ -1,6 +1,7 @@
 /**
  * Consignes du bot : le fichier prompts/system.md, complété par le code avec la personne connectée,
- * la date et le contact du responsable (SPEC.md, « Le bot » et « Données personnelles minimales »).
+ * la date et le contact du responsable, donné aux membres seulement (SPEC.md, « Le bot », « Validation humaine »
+ * et « Données personnelles minimales »).
  */
 import { readFileSync } from 'node:fs';
 import { FUSEAU_HORAIRE, jourBruxelles } from '@creno/server-kit';
@@ -32,10 +33,17 @@ export function consignesSysteme(personne: { nom: string; profil: Profil; niveau
   const valeurs: Record<string, string> = {
     PRENOM: personne.nom.split(' ')[0] ?? personne.nom,
     PROFIL: LIBELLES_PROFIL[personne.profil],
-    NIVEAU: personne.niveau === null ? 'aucun : le responsable ne réserve pas' : LIBELLES_NIVEAU[personne.niveau],
+    NIVEAU:
+      personne.niveau === null
+        ? 'aucun ; le niveau requis ne compte pas pour elle : elle peut réserver tout créneau'
+        : LIBELLES_NIVEAU[personne.niveau],
     DATE: FORMAT_DATE.format(instant),
     JOUR: jourBruxelles(instant),
-    TELEPHONE: TELEPHONE_RESPONSABLE,
+    // Le responsable est lui-même le contact de repli : lui donner son propre numéro n'aurait pas de sens.
+    CONTACT:
+      personne.profil === 'responsable'
+        ? 'Quand tu ne peux pas traiter une demande, dis-le simplement. La personne connectée est le responsable du club : ne lui donne aucun contact.'
+        : `Quand tu ne peux pas traiter une demande, donne ce contact, et aucun autre : le responsable du club, au ${TELEPHONE_RESPONSABLE}.`,
   };
   const consignes = MODELE_CONSIGNES.replace(/\{\{([A-Z]+)\}\}/g, (caseEntiere, nom: string) => valeurs[nom] ?? caseEntiere);
   if (consignes.includes('{{')) {

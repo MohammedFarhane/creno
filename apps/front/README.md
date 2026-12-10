@@ -78,6 +78,8 @@ npm run start -w @creno/front            # serveur de développement : http://lo
 
 Ce serveur relaie `/api` vers le back, sur `127.0.0.1:3200` (`proxy.conf.json`). Le navigateur ne parle donc qu'à une seule adresse, comme avec Docker.
 
+Le paquet partagé n'est pas mis en cache par ce serveur (`prebundle.exclude` dans `angular.json`) : sinon, après une modification de `@creno/shared`, il servirait une ancienne copie, et la page resterait blanche (erreur « does not provide an export named … » dans la console).
+
 Il faut un back lancé sur ce port, avec la variable `FRONT_ORIGIN` à `http://localhost:4200` : le back refuse toute écriture qui ne vient pas de l'adresse du front (`apps/back/README.md`).
 
 Le port 4200 ne sert qu'au développement. À la sous-étape 1.10, Docker lancera tout le projet d'une seule commande, et le front sera servi sur le port 8080.

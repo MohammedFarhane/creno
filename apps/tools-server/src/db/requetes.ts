@@ -190,3 +190,58 @@ export async function ajouterReservation(
   );
   return Number(rows[0]?.id);
 }
+
+/** Identifiant d'un lieu par son site et son espace ; `undefined` s'il n'existe pas. */
+export async function idLieu(db: Executeur, site: string, espace: Espace): Promise<number | undefined> {
+  const { rows } = await db.query<{ id: string }>('SELECT id FROM lieux WHERE site = $1 AND espace = $2', [site, espace]);
+  const ligne = rows[0];
+  return ligne === undefined ? undefined : Number(ligne.id);
+}
+
+/**
+ * Identifiant d'un créneau identique déjà présent : même début, même lieu, même titre.
+ * Sert au script de démonstration, pour ne pas ajouter deux fois le même créneau à la relance.
+ */
+export async function idCreneauIdentique(
+  db: Executeur,
+  creneau: { debut: Date; lieuId: number; titre: string },
+): Promise<number | undefined> {
+  const { rows } = await db.query<{ id: string }>(
+    'SELECT id FROM creneaux WHERE debut = $1 AND lieu_id = $2 AND titre = $3 ORDER BY id LIMIT 1',
+    [creneau.debut, creneau.lieuId, creneau.titre],
+  );
+  const ligne = rows[0];
+  return ligne === undefined ? undefined : Number(ligne.id);
+}
+
+/** Ajoute un créneau ouvert. @returns son identifiant. */
+export async function ajouterCreneau(
+  client: pg.PoolClient,
+  creneau: {
+    debut: Date;
+    fin: Date;
+    type: TypeCreneau;
+    titre: string;
+    lieuId: number;
+    niveauRequis: Niveau;
+    nombrePlaces: number;
+  },
+): Promise<number> {
+  const { rows } = await client.query<{ id: string }>(
+    `INSERT INTO creneaux (debut, fin, type, titre, lieu_id, niveau_requis, nombre_places)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     RETURNING id`,
+    [creneau.debut, creneau.fin, creneau.type, creneau.titre, creneau.lieuId, creneau.niveauRequis, creneau.nombrePlaces],
+  );
+  return Number(rows[0]?.id);
+}
+
+/**
+ * Identifiant d'un membre par son e-mail, sans tenir compte des majuscules ; `undefined` s'il n'existe pas.
+ * Sert au script de démonstration, pour retrouver les figurants. Le compte creno_tools lit l'e-mail, jamais le mot de passe.
+ */
+export async function idMembreParEmail(db: Executeur, email: string): Promise<number | undefined> {
+  const { rows } = await db.query<{ id: string }>('SELECT id FROM membres WHERE lower(email) = lower($1)', [email]);
+  const ligne = rows[0];
+  return ligne === undefined ? undefined : Number(ligne.id);
+}

@@ -109,7 +109,7 @@ Vocabulaire :
   - samedi, 10:00 à 16:00 : sortie en falaise, à tour de rôle aux Grands Malades (intermédiaire), aux Rochers de Beez (débutant) et aux Rochers de Freÿr (professionnel) ;
   - dimanche, 10:00 à 12:00 : cours professionnel, Liège, salle.
 - Deux séances s'y ajoutent à chaque lancement :
-  - la prochaine séance de 18:00 (Liège, mur extérieur) : elle commence toujours dans moins de 24 h. Pour la présentation, lancer le script le matin même ;
+  - une séance de dernière minute (Liège, mur extérieur) : ce soir à 18:00 ; lancé à 18:00 ou plus tard, le lendemain à 17:00. Elle commence ainsi toujours dans moins de 24 h. Pour la présentation, lancer le script le matin même ;
   - un atelier de 2 places, deux jours plus tard à midi (Namur, salle), rempli par les deux figurants.
 - Les figurants réservent par la même fonction que le clic sur « Confirmer » : les données de démonstration respectent les règles métier.
 - Le script ne crée que des séances futures. À la relance, il ajoute seulement les créneaux absents (même début, même lieu, même titre). Rien n'est supprimé ni annulé : les anciens créneaux restent, et disparaissent des listes une fois passés (décision du 10 décembre 2026).

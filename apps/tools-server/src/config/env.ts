@@ -66,3 +66,27 @@ export function lireEnvServeur(source: NodeJS.ProcessEnv = process.env): EnvServ
   }
   return resultat.data;
 }
+
+const envDemoSchema = z.object({
+  DB_HOST: texteRequis,
+  DB_PORT: z.coerce.number().int().positive().default(5432),
+  DB_NAME: texteRequis,
+  DB_TOOLS_PASSWORD: texteRequis,
+});
+export type EnvDemo = z.infer<typeof envDemoSchema>;
+
+/**
+ * Lit les variables du script des créneaux de démonstration. Il se connecte avec le compte creno_tools,
+ * comme le serveur MCP : la porte unique vers les créneaux est respectée.
+ *
+ * @param source variables d'environnement (process.env par défaut).
+ * @throws Error qui nomme les variables en cause, jamais leur valeur.
+ */
+export function lireEnvDemo(source: NodeJS.ProcessEnv = process.env): EnvDemo {
+  const resultat = envDemoSchema.safeParse(source);
+  if (!resultat.success) {
+    const noms = [...new Set(resultat.error.issues.map((probleme) => probleme.path.join('.')))];
+    throw new Error(`Variables d'environnement manquantes ou invalides : ${noms.join(', ')} (voir .env.example).`);
+  }
+  return resultat.data;
+}

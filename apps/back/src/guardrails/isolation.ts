@@ -1,7 +1,8 @@
 /**
  * Isolation du contenu externe (SPEC.md, « Garde-fous retenus », Injection de prompt).
- * Le message de la personne et chaque résultat d'outil sont placés entre balises avant d'aller au modèle,
- * qui les traite comme des données, jamais comme des consignes. Leur contenu ne peut pas fermer la balise.
+ * Le message de la personne, chaque résultat d'outil et le résultat d'un clic sont placés entre balises avant
+ * d'aller au modèle, qui les traite comme des données, jamais comme des consignes. Leur contenu ne peut pas
+ * fermer la balise, ni en ouvrir une autre.
  */
 
 /**
@@ -21,6 +22,14 @@ function neutraliserAttribut(texte: string): string {
 /** Encadre le message écrit par la personne. */
 export function encadrerMessage(texte: string): string {
   return `<message_utilisateur>\n${neutraliser(texte)}\n</message_utilisateur>`;
+}
+
+/**
+ * Encadre le résultat d'un clic sur « Confirmer » ou « Annuler », écrit par le code. La personne ne peut pas
+ * fabriquer cette balise : dans ses messages, `<` et `>` sont neutralisés.
+ */
+export function encadrerClic(texte: string): string {
+  return `<clic_bouton>\n${neutraliser(texte)}\n</clic_bouton>`;
 }
 
 /**

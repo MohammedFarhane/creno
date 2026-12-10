@@ -158,6 +158,21 @@ describe('historique de la conversation', () => {
     expect(autre.demandes[0]?.messages).toHaveLength(1);
   });
 
+  it('après un arrêt au milieu des outils, l’historique suivant alterne bien les côtés (un tour après l’autre)', async () => {
+    figerHorloge('2026-12-18T10:00:00+01:00');
+    const cookie = await chat.seConnecter('tom');
+    const lister = { nom: 'lister_creneaux', parametres: {} };
+    chat.utiliserModele(fauxModele([demandeOutils(Array.from({ length: 9 }, () => lister))]));
+    expect((await chat.envoyer(cookie, { message: 'Cherche partout' })).status).toBe(429);
+
+    const suite = fauxModele([reponseTexte('Reprenons.')]);
+    chat.utiliserModele(suite);
+    await reponseDu(cookie, 'On reprend ?');
+    const roles = (suite.demandes[0]?.messages ?? []).map((message) => message.role);
+    expect(roles.every((role, i) => i === 0 || role !== roles[i - 1])).toBe(true);
+    expect(roles.at(-1)).toBe('user');
+  });
+
   it('seuls les 20 derniers messages repartent, et l’historique commence par un message reçu', async () => {
     figerHorloge('2026-12-19T10:00:00+01:00');
     const cookie = await chat.seConnecter('zoe');
@@ -290,6 +305,8 @@ describe('limites d’exécution', () => {
     const { rows } = await chat.db.query<{ limite: string }>(
       "SELECT contenu->>'limite' AS limite FROM journal WHERE type_evenement = 'limite_atteinte'",
     );
-    expect(new Set(rows.map((ligne) => ligne.limite))).toEqual(new Set(['messages_du_jour', 'cout_conversation', 'cout_du_jour']));
+    expect(new Set(rows.map((ligne) => ligne.limite))).toEqual(
+      new Set(['messages_du_jour', 'cout_conversation', 'cout_du_jour', 'appels_outils']),
+    );
   });
 });

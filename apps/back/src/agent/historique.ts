@@ -7,10 +7,13 @@ import type Anthropic from '@anthropic-ai/sdk';
 import * as z from 'zod';
 import type pg from 'pg';
 import * as requetes from '../db/requetes.js';
-import { encadrerMessage, encadrerResultat } from '../guardrails/isolation.js';
+import { encadrerClic, encadrerMessage, encadrerResultat } from '../guardrails/isolation.js';
 
-/** Contenu d'un message reçu ou d'une réponse du bot dans le journal. */
-export const contenuTexteSchema = z.object({ texte: z.string() });
+/**
+ * Contenu d'un message reçu ou d'une réponse du bot dans le journal. L'origine « confirmation » marque
+ * le texte affiché après un clic sur « Confirmer » ou « Annuler ».
+ */
+export const contenuTexteSchema = z.object({ texte: z.string(), origine: z.literal('confirmation').optional() });
 
 /** Contenu d'un appel d'outil dans le journal : de quoi rejouer l'appel et son résultat. */
 export const contenuAppelOutilSchema = z.object({
@@ -31,10 +34,12 @@ export type ContenuAppelOutil = z.infer<typeof contenuAppelOutilSchema>;
  * La réflexion du modèle (blocs « thinking ») n'est pas rejouée d'un message à l'autre : seule la boucle
  * en cours la renvoie, intacte.
  *
- * Après un clic sur « Confirmer » ou « Annuler », le texte affiché est noté comme réponse du bot : il suit donc
- * une autre réponse du bot, et les deux sont réunies en un seul tour. L'appel d'outil fait au moment du clic
- * n'est pas rejoué : ce n'est pas le modèle qui l'a demandé, il n'a donc pas d'identifiant d'appel (`appelId`)
- * et le schéma `contenuAppelOutilSchema` l'écarte.
+ * Le résultat d'un clic sur « Confirmer » ou « Annuler » revient au modèle du côté de la personne, entre balises
+ * `<clic_bouton>` : c'est un fait rapporté par le site. Placé du côté du bot, le modèle croirait l'avoir écrit
+ * lui-même avant le clic, et se corrigerait (constaté lors de l'essai avec le vrai modèle, le 10 décembre 2026).
+ * Deux tours du même côté qui se suivent sont réunis : l'API attend des tours qui alternent.
+ * L'appel d'outil fait au moment du clic n'est pas rejoué : ce n'est pas le modèle qui l'a demandé, il n'a donc
+ * pas d'identifiant d'appel (`appelId`) et le schéma `contenuAppelOutilSchema` l'écarte.
  *
  * Une ligne au contenu inattendu est ignorée, plutôt que d'envoyer au modèle une donnée mal formée.
  *
@@ -67,14 +72,28 @@ export async function relireHistorique(db: pg.Pool, conversationId: string, maxM
     if (!texte.success) {
       continue;
     }
-    const precedent = messages.at(-1);
     if (ligne.type === 'message_recu') {
-      messages.push({ role: 'user', content: encadrerMessage(texte.data.texte) });
-    } else if (precedent?.role === 'assistant' && typeof precedent.content === 'string') {
-      precedent.content = `${precedent.content}\n\n${texte.data.texte}`;
+      ajouter(messages, 'user', encadrerMessage(texte.data.texte));
+    } else if (texte.data.origine === 'confirmation') {
+      ajouter(messages, 'user', encadrerClic(texte.data.texte));
     } else {
-      messages.push({ role: 'assistant', content: texte.data.texte });
+      ajouter(messages, 'assistant', texte.data.texte);
     }
   }
   return messages;
+}
+
+/**
+ * Ajoute un texte du côté donné. S'il suit un tour du même côté, il y est réuni : après un clic, par exemple,
+ * le résultat du clic et le message suivant forment un seul tour de la personne.
+ */
+function ajouter(messages: Anthropic.MessageParam[], role: Anthropic.MessageParam['role'], texte: string): void {
+  const precedent = messages.at(-1);
+  if (precedent?.role !== role) {
+    messages.push({ role, content: texte });
+  } else if (typeof precedent.content === 'string') {
+    precedent.content = `${precedent.content}\n\n${texte}`;
+  } else {
+    precedent.content.push({ type: 'text', text: texte });
+  }
 }

@@ -88,7 +88,7 @@ Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne
 5. La liste blanche est revérifiée : outil permis pour ce profil, et outil qui passe par le bouton (seulement `reserver` pour l'instant).
 6. L'action passe en « confirmée » par une seule requête `UPDATE … WHERE statut = 'en_attente'`. De deux clics simultanés, un seul la trouve encore en attente.
 7. Alors seulement, `reserver` part vers le serveur d'outils avec l'origine « confirmation ». Le serveur d'outils revérifie toutes les règles (place, niveau, horaire, chevauchement) et écrit.
-8. Le texte affiché est écrit par le code. Il est noté au journal comme réponse du bot : au message suivant, le bot sait ce qui a été fait.
+8. Le texte affiché est écrit par le code. Au message suivant, il revient au bot du côté de la personne, entre balises `<clic_bouton>`, comme un fait rapporté par le site : le bot sait ce qui a été fait. Placé du côté du bot, ce texte lui faisait croire qu'il avait lui-même annoncé la réservation avant le clic, et il se corrigeait à tort (constaté lors de l'essai avec le vrai modèle). La personne ne peut pas fabriquer cette balise : dans ses messages, `<` et `>` sont neutralisés.
 
 Si le serveur d'outils ne répond pas, l'action redevient « en attente » et la personne peut recliquer. Si l'écriture avait quand même eu lieu, le second clic reçoit le refus « déjà réservé » du serveur d'outils : jamais de doublon.
 
@@ -117,7 +117,7 @@ Mot de passe commun : la valeur de `DEMO_PASSWORD` dans ton `.env`.
 
 ## Tests
 
-150 tests, sans appel au vrai modèle : un faux modèle joue Claude, y compris un Claude malveillant. Le serveur d'outils est le vrai, lancé dans les tests. Docker Desktop doit être lancé : ils utilisent la même base de test que le serveur d'outils (`127.0.0.1:55432`).
+156 tests, sans appel au vrai modèle : un faux modèle joue Claude, y compris un Claude malveillant. Le serveur d'outils est le vrai, lancé dans les tests. Docker Desktop doit être lancé : ils utilisent la même base de test que le serveur d'outils (`127.0.0.1:55432`).
 
 Pour vérifier que les tests servent vraiment, des protections ont été retirées une par une. À chaque fois, au moins un test a échoué :
 
@@ -125,6 +125,7 @@ Pour vérifier que les tests servent vraiment, des protections ont été retiré
 - connexion et sessions (13) : cookie lisible ou envoyé depuis un autre site, cookie stocké en clair, expiration ignorée, déconnexion ignorée, blocage ignoré, compteur gardé après le blocage, compteur non remis à zéro après une réussite, compteur qui ne compte pas, origine non vérifiée, en-tête `Origin` absent accepté, ancienne session gardée, en-tête `X-Powered-By`, adresse et mot de passe écrits au journal ;
 - chat et agent (23) : profil non vérifié, paramètres non validés, outils du membre présentés au responsable, origine « confirmation » depuis le chat, plafond des appels d'outils retiré ou décalé de un, coût non vérifié dans la boucle, coût non journalisé, réflexion non renvoyée, cartes perdues, 21e message accepté, limite de messages pour le responsable, responsable compté ou arrêté par le plafond du jour, plafond de conversation ignoré, jour compté en UTC, balises non neutralisées, historique non coupé ou commençant par une réponse, une tentative de trop vers Claude, attente totale non bornée, jeton partagé entre appels simultanés, connexion ratée jamais rouverte ;
 - bouton « Confirmer » (22) : action d'un autre membre ou d'une ancienne conversation acceptée, délai ignoré ou 10 minutes pile acceptées, empreinte non vérifiée ou calculée sans la clé secrète, clés non triées, changement de statut non atomique, action non prise avant l'appel, origine « chat » au clic, liste blanche non revérifiée, outil sans bouton accepté, action non remise en attente après une panne, refus non noté, « Annuler » sans changer le statut, première vérification gardée au lieu de la dernière, action créée malgré une réponse impossible, refus qui efface la proposition, ancienne action non fermée, texte du clic absent de l'historique, réponses du bot non réunies, délai de 100 minutes ;
+- résultat du clic dans l'historique (6) : remis du côté du bot, sans balise, balise non neutralisée, tours du même côté jamais réunis, réunion oubliée après des résultats d'outils, consigne du clic retirée ;
 - un message à la fois (5) : garde retirée, membre libéré seulement en cas de succès, membre jamais libéré, garde par conversation au lieu du membre, garde pour tout le monde.
 
 Limites connues :
@@ -133,7 +134,8 @@ Limites connues :
 - La garde « un message à la fois » vit dans la mémoire du back. Avec plusieurs back en parallèle, il faudrait un verrou en base. Dans Docker, un seul back tourne.
 - Une action expirée garde le statut « en attente » en base jusqu'au clic suivant ou à la proposition suivante, qui la passent en « expirée ». Aucune tâche ne la ferme à l'heure dite : le résultat pour la personne est le même.
 - Un appel au modèle commencé sous un plafond va jusqu'au bout : le total peut dépasser le plafond du coût d'un appel (moins d'un millième de dollar avec Haiku).
-- Le comportement du vrai modèle (ton, refus des questions hors sujet, résistance à l'injection) n'est pas vérifié par ces tests : c'est le rôle du jeu de tests de référence, qui coûte de l'argent et se lance après accord.
+- Le comportement du vrai modèle (ton, refus des questions hors sujet, résistance à l'injection) n'est pas vérifié par ces tests : c'est le rôle du jeu de tests de référence, qui coûte de l'argent et se lance après accord. Un essai à la main du 10 décembre 2026 (4 messages et un clic, 6 appels au modèle, environ 24 000 tokens en entrée, 0,003 $) a donné des réponses correctes : créneaux et météo repris du serveur, niveau professionnel écarté, avertissement des 24 h, poème refusé.
+- Sous Windows, le processus qui exécute les tests s'arrête parfois brutalement (code 3221226505, un plantage de Node lui-même). Cela arrive sur un fichier différent à chaque fois, dans le back comme dans le serveur d'outils, environ une fois sur quatre juste après `npm run build`, rarement sinon. Aucun test n'échoue : relancer la série suffit. Cause non trouvée (rien dans le journal d'événements de Windows) : à surveiller.
 
 ## Commandes (PowerShell, depuis la racine du dépôt)
 

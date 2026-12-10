@@ -27,6 +27,13 @@ describe('consignes du bot', () => {
     expect(consignesSysteme({ nom: 'Claire Dumont', profil: 'responsable', niveau: null }, SAMEDI_9H)).toContain('Responsable');
   });
 
+  it('chaque balise ajoutée par le code est expliquée au bot, dont le résultat d’un clic qui fait foi', () => {
+    for (const balise of ['<message_utilisateur>', '<resultat_outil>', '<clic_bouton>']) {
+      expect(lea).toContain(balise);
+    }
+    expect(lea).toMatch(/<clic_bouton>.*fait foi/);
+  });
+
   it('le seul contact donné est celui des réglages', () => {
     expect(lea).toContain(TELEPHONE_RESPONSABLE);
     expect(lea.match(/\d{2}\/\d{6,}/g)).toEqual([TELEPHONE_RESPONSABLE]);

@@ -162,7 +162,7 @@ describe('clic sur « Confirmer »', () => {
     expect(fin[2]?.contenu).toEqual({ texte: reponse.texte, origine: 'confirmation', actionId: action.id });
   });
 
-  it('au message suivant, le bot sait ce qui a été fait ; l’appel du clic ne lui est pas rejoué', async () => {
+  it('au message suivant, le résultat du clic revient au bot du côté de la personne, entre balises <clic_bouton>', async () => {
     const cookie = await chat.seConnecter('lea');
     const action = await proposer(chat, cookie, await chat.creerCreneau());
     const { texte } = await cliquer(chat, cookie, action.id);
@@ -170,13 +170,34 @@ describe('clic sur « Confirmer »', () => {
     const { modele } = await message(chat, cookie, [reponseTexte('Avec plaisir !')], 'Merci !');
     const messages = modele.demandes[0]?.messages ?? [];
     expect(messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user', 'assistant', 'user']);
-    expect(messages[3]?.content).toBe(`${PHRASE_PROPOSITION}\n\n${texte}`);
-    const appels = messages.flatMap((m) => (Array.isArray(m.content) ? m.content.filter((bloc) => bloc.type === 'tool_use') : []));
+    // La proposition du bot reste telle qu'il l'a écrite : le bot ne croit pas avoir annoncé la réservation lui-même.
+    expect(messages[3]?.content).toBe(PHRASE_PROPOSITION);
+    expect(messages[4]?.content).toBe(
+      `<clic_bouton>\n${texte}\n</clic_bouton>\n\n<message_utilisateur>\nMerci !\n</message_utilisateur>`,
+    );
+  });
+
+  it('l’appel d’outil fait au clic n’est pas rejoué au bot comme s’il l’avait demandé', async () => {
+    const cookie = await chat.seConnecter('lea');
+    await cliquer(chat, cookie, (await proposer(chat, cookie, await chat.creerCreneau())).id);
+    const { modele } = await message(chat, cookie, [reponseTexte('Avec plaisir !')], 'Merci !');
+    const appels = (modele.demandes[0]?.messages ?? []).flatMap((m) =>
+      Array.isArray(m.content) ? m.content.filter((bloc) => bloc.type === 'tool_use') : [],
+    );
     expect(appels).toHaveLength(1);
   });
 });
 
 describe('clic sur « Annuler »', () => {
+  it('au message suivant, le bot sait que rien n’a été fait', async () => {
+    const cookie = await chat.seConnecter('tom');
+    await cliquer(chat, cookie, (await proposer(chat, cookie, await chat.creerCreneau())).id, 'annuler');
+    const { modele } = await message(chat, cookie, [reponseTexte('Pas de souci.')], 'Finalement non');
+    expect(modele.demandes[0]?.messages.at(-1)?.content).toBe(
+      `<clic_bouton>\n${TEXTES_CLIC.abandonnee}\n</clic_bouton>\n\n<message_utilisateur>\nFinalement non\n</message_utilisateur>`,
+    );
+  });
+
   it('rien n’est écrit ; un « Confirmer » ensuite est refusé', async () => {
     const cookie = await chat.seConnecter('tom');
     const creneau = await chat.creerCreneau();

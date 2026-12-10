@@ -38,6 +38,10 @@ describe('consignes du bot', () => {
     expect(lea).toContain('sans Markdown');
   });
 
+  it('le bot ne refait pas la liste des créneaux : les cartes la montrent déjà', () => {
+    expect(lea).toContain('Ne fais donc jamais la liste des créneaux dans ton texte.');
+  });
+
   it('le seul contact donné est celui des réglages', () => {
     expect(lea).toContain(TELEPHONE_RESPONSABLE);
     expect(lea.match(/\d{2}\/\d{6,}/g)).toEqual([TELEPHONE_RESPONSABLE]);

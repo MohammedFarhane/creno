@@ -154,6 +154,15 @@ docker compose run --rm demo-comptes
 docker compose run --rm demo-creneaux
 ```
 
+Repartir d'une base de démonstration vide, par exemple avant la présentation. Attention : `down -v` efface toute la base de Docker (réservations, messages, journal et coûts), sans retour possible. La base de test n'est pas touchée : ses données sont en mémoire, pas dans un volume.
+
+```powershell
+docker compose down -v                   # arrête tout et efface la base de Docker
+docker compose up -d                     # relance ; les migrations recréent la base
+docker compose run --rm demo-comptes
+docker compose run --rm demo-creneaux
+```
+
 Les mêmes données sur la base de test, pour un essai sans Docker. La base de test doit tourner (elle reste démarrée après `npm test`). Attention : les tests suivants la recréent, et ces données disparaissent.
 
 ```powershell

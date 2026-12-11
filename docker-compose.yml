@@ -1,9 +1,148 @@
-# Conteneurs de Créno (SPEC.md, « Docker »).
-# À cette sous-étape, seulement la base de test ; les autres conteneurs arrivent à la sous-étape 1.10.
-# Les valeurs ${...} viennent du fichier .env, lu automatiquement par Docker Compose.
+# Conteneurs de Créno (SPEC.md, « Architecture » et « Docker »).
+# Lancement de tout le projet, depuis la racine du dépôt : docker compose up -d --build
+# Les valeurs ${...} viennent du fichier .env, lu par Docker Compose au lancement. Aucune n'entre dans une image.
+#
+# Ports ouverts sur le poste, et seulement sur 127.0.0.1 (pas depuis les autres machines du réseau) :
+#   8080 : le front (pages et relais /api vers le back) ;
+#   8025 : l'interface de Mailpit, qui reçoit tous les e-mails.
+# Le back, le serveur d'outils et PostgreSQL restent sur le réseau interne de Docker.
 name: creno
 
 services:
+  # Base de données de l'application. Ses données vivent dans un volume : elles survivent à un redémarrage.
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg18
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant dans .env}
+      POSTGRES_DB: creno
+    volumes:
+      - donnees-postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d creno"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  # Conteneur éphémère : applique les migrations et règle les deux comptes de la base, puis s'arrête.
+  # Même image que le serveur d'outils, autre commande. Seul conteneur qui connaît le mot de passe administrateur.
+  migrations:
+    image: creno-tools-server
+    build:
+      context: .
+      dockerfile: apps/tools-server/Dockerfile
+    command: ["node", "dist/migrate.js"]
+    environment:
+      DB_HOST: postgres
+      DB_NAME: creno
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant dans .env}
+      DB_BACK_PASSWORD: ${DB_BACK_PASSWORD:?DB_BACK_PASSWORD manquant dans .env}
+      DB_TOOLS_PASSWORD: ${DB_TOOLS_PASSWORD:?DB_TOOLS_PASSWORD manquant dans .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  # Serveur d'outils : seule porte vers les créneaux et les réservations. Joignable par le back seulement.
+  tools-server:
+    image: creno-tools-server
+    build:
+      context: .
+      dockerfile: apps/tools-server/Dockerfile
+    environment:
+      DB_HOST: postgres
+      DB_NAME: creno
+      DB_TOOLS_PASSWORD: ${DB_TOOLS_PASSWORD:?DB_TOOLS_PASSWORD manquant dans .env}
+      TOKEN_SECRET: ${TOKEN_SECRET:?TOKEN_SECRET manquant dans .env}
+      TOOLS_BIND_HOST: 0.0.0.0
+      TOOLS_PORT: "3100"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3100/sante').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Back : connexion, sessions, chat avec Claude, bouton « Confirmer ». Joignable par le front seulement.
+  back:
+    image: creno-back
+    build:
+      context: .
+      dockerfile: apps/back/Dockerfile
+    environment:
+      DB_HOST: postgres
+      DB_NAME: creno
+      DB_BACK_PASSWORD: ${DB_BACK_PASSWORD:?DB_BACK_PASSWORD manquant dans .env}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?ANTHROPIC_API_KEY manquant dans .env}
+      TOKEN_SECRET: ${TOKEN_SECRET:?TOKEN_SECRET manquant dans .env}
+      BACK_BIND_HOST: 0.0.0.0
+      BACK_PORT: "3200"
+      FRONT_ORIGIN: http://localhost:8080
+      TOOLS_URL: http://tools-server:3100/mcp
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3200/sante').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+      tools-server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Front : pages Angular servies par nginx, qui relaie /api vers le back.
+  front:
+    image: creno-front
+    build:
+      context: .
+      dockerfile: apps/front/Dockerfile
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      back:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Mailpit : reçoit tous les e-mails envoyés par Créno (étape 2), sans rien envoyer sur Internet.
+  # Seule son interface est ouverte sur le poste ; son port SMTP (1025) reste interne.
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - "127.0.0.1:8025:8025"
+    restart: unless-stopped
+
+  # Comptes de démonstration (profil « demo », jamais lancés par « docker compose up »).
+  # Commande : docker compose run --rm demo-comptes
+  demo-comptes:
+    image: creno-back
+    profiles: ["demo"]
+    command: ["node", "dist/demo.js"]
+    environment:
+      DB_HOST: postgres
+      DB_NAME: creno
+      DB_BACK_PASSWORD: ${DB_BACK_PASSWORD:?DB_BACK_PASSWORD manquant dans .env}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?DEMO_PASSWORD manquant dans .env}
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+
+  # Créneaux de démonstration (profil « demo »). Commande : docker compose run --rm demo-creneaux
+  demo-creneaux:
+    image: creno-tools-server
+    profiles: ["demo"]
+    command: ["node", "dist/demo.js"]
+    environment:
+      DB_HOST: postgres
+      DB_NAME: creno
+      DB_TOOLS_PASSWORD: ${DB_TOOLS_PASSWORD:?DB_TOOLS_PASSWORD manquant dans .env}
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+
   # Base de test : lancée seulement par les tests (profil « test »), jamais par « docker compose up ».
   # Joignable uniquement depuis le poste (127.0.0.1), sur le port 55432.
   # Données en mémoire (tmpfs) : elles disparaissent à l'arrêt du conteneur.
@@ -22,3 +161,6 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+volumes:
+  donnees-postgres:

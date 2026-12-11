@@ -19,6 +19,7 @@ Il a quatre entrées :
 | `src/weather/memoire.ts` | Mémoire courte : une prévision gardée 30 minutes par coordonnées |
 | `src/migrate.ts` | Programme de migration : applique les fichiers de `database/migrations` pas encore appliqués, un par transaction, puis règle les deux comptes (droits limités, mots de passe de `.env`) |
 | `src/config/env.ts` | Lit et vérifie les variables d'environnement. Une erreur cite le nom des variables, jamais leur valeur |
+| `Dockerfile` | Image du serveur d'outils, sans droits d'administrateur. Sert aussi aux conteneurs `migrations` et `demo-creneaux` |
 | `src/server.ts` | Application HTTP : `/sante` pour Docker, `/mcp` protégée par le jeton ; un serveur MCP neuf par requête, construit pour l'identité du jeton |
 | `src/security/identite.ts` | Vérifie le jeton signé (avec `server-kit`) avant toute requête MCP ; refus 401 et ligne au journal |
 | `src/tools/lister-creneaux.ts` | Outil `lister_creneaux` : créneaux non commencés de la période, places restantes, météo ; annulés visibles du responsable seulement |
@@ -40,6 +41,7 @@ Il a quatre entrées :
 | `tests/demo-creneaux.test.ts` | Le script des créneaux sur la vraie base : plan entier, atelier complet, relance sans doublon |
 | `tests/security/connexion-perdue.test.ts` | Une connexion coupée par la base ne fait pas tomber le serveur et n'affiche jamais le mot de passe |
 | `tests/security/serveur-mcp.test.ts` | Le serveur en vrai HTTP face à un modèle malveillant : sans jeton, faux jeton, jeton expiré, identité glissée dans les paramètres, mauvais profil |
+| `tests/security/docker.test.ts` | Configuration Docker, lue sans les valeurs de `.env` : seuls 8080, 8025 et 55432 ouverts, sur 127.0.0.1 ; ordre de démarrage ; secrets venus de `.env` ; versions figées ; programmes sans droits d'administrateur |
 
 ## Choix à retenir
 
@@ -79,7 +81,7 @@ Les tests utilisent une base à part : le conteneur `postgres-test` de `docker-c
 
 ## Tests
 
-172 tests, sans appel au modèle ni à Internet. **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes le conteneur de la base de test.
+181 tests, sans appel au modèle ni à Internet. **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes le conteneur de la base de test.
 
 Pour vérifier que les tests de droits servent vraiment, cinq droits interdits ont été ajoutés un par un à `002_comptes_et_droits.sql` (lire toute la table des membres, supprimer des réservations, accès du back aux réservations, modification du journal, création de bases). À chaque fois, au moins un test a échoué.
 
@@ -88,6 +90,8 @@ Même vérification pour les règles et la météo : onze protections retirées 
 Pour les outils et le serveur MCP, onze protections retirées une par une : paramètres non stricts, écriture depuis une page, verrou du créneau, verrou du membre, créneaux annulés montrés au membre, séances commencées listées, profil non vérifié, chevauchement ignoré, jeton non vérifié, annulés montrés à tous. À chaque fois, au moins un test a échoué.
 
 Pour la réservation du responsable (SPEC 1.18), deux protections retirées une par une : exception de niveau du responsable, profil du jeton comparé à celui de la base. À chaque fois, au moins un test a échoué.
+
+Pour la configuration Docker, six erreurs introduites une par une : port du back ouvert, front ouvert au réseau, secret écrit en dur, back lancé en administrateur, `.env` copié dans les images, image en version « latest ». À chaque fois, au moins un test a échoué.
 
 Pour les données de démonstration, sept protections retirées une par une : gestionnaire de connexion perdue, séance de dernière minute à 18:00 le lendemain, séances passées gardées, falaise unique, relance sans contrôle de doublon, figurants sans clic, décalage horaire d'hiver figé. À chaque fois, au moins un test a échoué.
 
@@ -103,7 +107,7 @@ npm run build -w @creno/shared -w @creno/server-kit      # le serveur d'outils i
 npm run test -w @creno/tools-server                      # tests (démarre la base de test)
 npm run test:meteo-reelle -w @creno/tools-server         # appel réel à Open-Meteo (Internet requis)
 npm run typecheck -w @creno/tools-server                 # vérification des types, tests compris
-npm run demo:creneaux -w @creno/tools-server             # créneaux de démonstration (après la compilation et les comptes)
+npm run demo:creneaux -w @creno/tools-server             # créneaux de démonstration, sur la base de test (dans Docker : docker compose run --rm demo-creneaux)
 npm run build -w @creno/tools-server                     # compile vers apps/tools-server/dist
 docker compose --profile test down                       # arrête la base de test (ses données disparaissent)
 ```

@@ -19,7 +19,7 @@ Il a quatre entrées :
 | `src/weather/memoire.ts` | Mémoire courte : une prévision gardée 30 minutes par coordonnées |
 | `src/migrate.ts` | Programme de migration : applique les fichiers de `database/migrations` pas encore appliqués, un par transaction, puis règle les deux comptes (droits limités, mots de passe de `.env`) |
 | `src/config/env.ts` | Lit et vérifie les variables d'environnement. Une erreur cite le nom des variables, jamais leur valeur |
-| `Dockerfile` | Image du serveur d'outils, sans droits d'administrateur. Sert aussi aux conteneurs `migrations` et `demo-creneaux` |
+| `Dockerfile` | Image du serveur d'outils, sans droits d'administrateur. Sert aussi aux conteneurs `migrations` et `demo-creneaux` ; son étape `tests` sert au conteneur des tests dans Linux |
 | `src/server.ts` | Application HTTP : `/sante` pour Docker, `/mcp` protégée par le jeton ; un serveur MCP neuf par requête, construit pour l'identité du jeton |
 | `src/security/identite.ts` | Vérifie le jeton signé (avec `server-kit`) avant toute requête MCP ; refus 401 et ligne au journal |
 | `src/tools/lister-creneaux.ts` | Outil `lister_creneaux` : créneaux non commencés de la période, places restantes, météo ; annulés visibles du responsable seulement |
@@ -36,7 +36,7 @@ Il a quatre entrées :
 | `src/demo/creneaux-demo.ts` | Ajoute les créneaux absents du plan, puis fait réserver l'atelier par les deux figurants, avec l'outil `reserver` |
 | `src/demo.ts` | Entrée du script des créneaux de démonstration |
 | `tests/base-de-test.ts` | Outils des tests : connexions avec chacun des trois comptes, remise à zéro de la base de test |
-| `tests/preparation-globale.ts` | Lancée avant tous les tests : démarre la base de test et la remet à zéro |
+| `tests/preparation-globale.ts` | Lancée avant tous les tests : démarre la base de test (sauf dans le conteneur des tests) et la remet à zéro |
 | `tests/security/droits-base.test.ts` | Tests de sécurité sur la vraie base : droits de chaque compte, aucune suppression, journal en ajout seul |
 | `src/migrate.test.ts` | Tests du programme de migration : ordre, pas de double application, annulation d'un fichier en échec |
 | `tests/fixtures/` | Données des tests : réglages figés, météo simulée, règlement de référence (`reglement-interieur.md`, à ne jamais indexer) |
@@ -46,7 +46,7 @@ Il a quatre entrées :
 | `tests/demo-creneaux.test.ts` | Le script des créneaux sur la vraie base : plan entier, atelier complet, relance sans doublon |
 | `tests/security/connexion-perdue.test.ts` | Une connexion coupée par la base ne fait pas tomber le serveur et n'affiche jamais le mot de passe |
 | `tests/security/serveur-mcp.test.ts` | Le serveur en vrai HTTP face à un modèle malveillant : sans jeton, faux jeton, jeton expiré, identité glissée dans les paramètres, mauvais profil, réservations d'un autre membre lues ou annulées |
-| `tests/security/docker.test.ts` | Configuration Docker, lue sans les valeurs de `.env` : seuls 8080, 8025 et 55432 ouverts, sur 127.0.0.1 ; ordre de démarrage ; secrets venus de `.env` ; versions figées ; programmes sans droits d'administrateur |
+| `tests/security/docker.test.ts` | Configuration Docker, lue sans les valeurs de `.env` : seuls 8080, 8025 et 55432 ouverts, sur 127.0.0.1 ; ordre de démarrage ; secrets venus de `.env` ; versions figées ; programmes sans droits d'administrateur ; réseau à part pour le conteneur des tests |
 
 ## Choix à retenir
 
@@ -92,9 +92,24 @@ Les tests utilisent une base à part : le conteneur `postgres-test` de `docker-c
 
 `vitest.config.ts` impose l'adresse, le port et le nom de la base de test : les tests ne peuvent pas viser une autre base par erreur.
 
+### Les mêmes tests dans Linux
+
+Le conteneur `tests` (profil `test`) lance les tests du serveur d'outils puis ceux du back dans Linux, face à la même base de test :
+
+```powershell
+docker compose --profile test run --rm --build tests
+```
+
+- Son image vient de l'étape `tests` du `Dockerfile`. Cette étape est placée avant l'étape finale : l'image construite par défaut reste celle du serveur d'outils.
+- Il n'ouvre aucun port et tourne avec le compte `node`, sans droits d'administrateur.
+- Il est seul avec `postgres-test` sur le réseau `tests`. Il connaît le mot de passe administrateur (pour remettre la base de test à zéro), mais ne peut pas joindre la base de l'application.
+- Il joint la base sur `postgres-test:5432`. La variable `CRENO_TESTS_DANS_DOCKER=1` le signale à `vitest.config.ts` et à `tests/preparation-globale.ts`, qui ne lance alors pas `docker compose`.
+- `tests/security/docker.test.ts` n'y tourne pas : il appelle la commande `docker`, absente du conteneur. Il tourne sur le poste.
+- Ne lance pas les tests sur le poste et dans le conteneur en même temps : ils remettent à zéro la même base.
+
 ## Tests
 
-181 tests, sans appel au modèle ni à Internet. **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes le conteneur de la base de test.
+254 tests, sans appel au modèle ni à Internet (242 dans le conteneur Linux, où `docker.test.ts` ne tourne pas). **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes le conteneur de la base de test.
 
 Pour vérifier que les tests de droits servent vraiment, cinq droits interdits ont été ajoutés un par un à `002_comptes_et_droits.sql` (lire toute la table des membres, supprimer des réservations, accès du back aux réservations, modification du journal, création de bases). À chaque fois, au moins un test a échoué.
 
@@ -106,9 +121,13 @@ Pour la réservation du responsable (SPEC 1.18), deux protections retirées une 
 
 Pour la configuration Docker, six erreurs introduites une par une : port du back ouvert, front ouvert au réseau, secret écrit en dur, back lancé en administrateur, `.env` copié dans les images, image en version « latest ». À chaque fois, au moins un test a échoué.
 
+Pour le conteneur des tests (SPEC 1.24), sept erreurs introduites une par une : conteneur des tests sur le réseau par défaut, base de l'application sur le réseau des tests, conteneur des tests sans profil, sans attente de la base, sans `target`, étape `tests` placée en dernier dans le `Dockerfile`, mot de passe écrit en dur. À chaque fois, un test a échoué.
+
 Pour les données de démonstration, sept protections retirées une par une : gestionnaire de connexion perdue, séance de dernière minute à 18:00 le lendemain, séances passées gardées, falaise unique, relance sans contrôle de doublon, figurants sans clic, décalage horaire d'hiver figé. À chaque fois, au moins un test a échoué.
 
 Limite : les tests des clics simultanés dépendent de l'ordre réel des requêtes. Sans le verrou du membre, la série a échoué à chacun des trois essais ; un test de concurrence qui passe ne prouve pourtant pas l'absence de toute course.
+
+Limite : sous Windows, le processus des tests s'arrête parfois brutalement (code 3221226505), à un endroit différent à chaque fois. Aucun test n'échoue : relancer la série suffit. Essais du 14 décembre 2026 : jamais sans la base (30 lancements des tests purs), parfois avec (environ 1 lancement sur 8 d'un seul fichier) ; un petit script Node.js qui ouvre et ferme des connexions en boucle, sans Vitest ni code de Créno, s'est aussi arrêté 2 fois sur 21. Dans le conteneur Linux, 10 lancements complets (serveur d'outils et back), aucun arrêt. Cause probable : le relais réseau de Docker Desktop vers `127.0.0.1:55432`, ou Node.js sous Windows ; pas le code de Créno. Dix lancements ne sont pas une preuve : c'est un indice fort.
 
 Limite : le droit de créer des bases est retiré deux fois (dans `002_comptes_et_droits.sql` et à chaque démarrage par `migrate.ts`). Pour qu'un test échoue, il faut retirer les deux protections.
 
@@ -118,6 +137,7 @@ Limite : le droit de créer des bases est retiré deux fois (dans `002_comptes_e
 npm install                                              # une seule fois
 npm run build -w @creno/shared -w @creno/server-kit      # le serveur d'outils importe les paquets compilés
 npm run test -w @creno/tools-server                      # tests (démarre la base de test)
+docker compose --profile test run --rm --build tests     # les tests du serveur d'outils et du back, dans Linux
 npm run test:meteo-reelle -w @creno/tools-server         # appel réel à Open-Meteo (Internet requis)
 npm run typecheck -w @creno/tools-server                 # vérification des types, tests compris
 npm run demo:creneaux -w @creno/tools-server             # créneaux de démonstration, sur la base de test (dans Docker : docker compose run --rm demo-creneaux)

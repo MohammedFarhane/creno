@@ -1,6 +1,6 @@
 # SPEC — Créno, le chatbot de réservation du VerticalSquad Club
 
-Version : 1.23 · Date : 14 décembre 2026 · Statut : validée · Mode : complet
+Version : 1.24 · Date : 14 décembre 2026 · Statut : validée · Mode : complet
 
 Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
 
@@ -438,6 +438,7 @@ L'assistant de code écrit les `Dockerfile` et le `docker-compose.yml` à l'éta
 - Le conteneur du front sert les pages Angular et relaie les appels vers le back. Le navigateur ne parle donc qu'à une seule adresse.
 - Ports ouverts sur le poste, et seulement sur `127.0.0.1` (pas depuis les autres machines du réseau) : le front et l'interface de Mailpit, rien d'autre. Le back, le serveur d'outils et PostgreSQL restent sur le réseau interne.
 - Seule exception, pour les tests : le conteneur `postgres-test` (profil `test`, jamais lancé par la commande de lancement du projet) écoute sur `127.0.0.1:55432`, joignable depuis le poste seulement. Ses données vivent en mémoire.
+- Les tests du serveur d'outils et du back peuvent aussi tourner dans Linux, par le conteneur `tests` (profil `test`) : `docker compose --profile test run --rm --build tests`. Son image vient de l'étape `tests` du `Dockerfile` du serveur d'outils, placée avant l'étape finale. Il n'ouvre aucun port. Il est seul avec `postgres-test` sur un réseau à part, `tests` : il connaît le mot de passe administrateur, pour remettre la base de test à zéro, mais ne peut pas joindre la base de l'application. Raison : sous Windows, le processus des tests s'arrête parfois brutalement, quand les tests ouvrent et ferment beaucoup de connexions vers la base ; dans Linux, on vérifie que ce n'est pas un défaut de Créno (décision du 14 décembre 2026).
 - Le front utilise le port 8080 et Mailpit le port 8025. Les ports 3000 et 5432 sont déjà pris sur le poste par d'autres conteneurs (Open WebUI et un ancien PostgreSQL), sans lien avec ce projet.
 - Les secrets viennent de `.env` au lancement. Aucun n'est copié dans une image.
 - Les données de PostgreSQL vivent dans un volume, pour survivre à un redémarrage.
@@ -448,7 +449,7 @@ L'assistant de code écrit les `Dockerfile` et le `docker-compose.yml` à l'éta
 - Une seule commande lance tout le projet : `docker compose up -d --build`.
 - Les données de démonstration se chargent par deux conteneurs du profil `demo`, jamais lancés par cette commande : `docker compose run --rm demo-comptes`, puis `docker compose run --rm demo-creneaux` (décision du 10 décembre 2026).
 - Le relais du front (nginx) attend le back 120 s : une réponse du back peut durer environ 95 s (« Gestion des erreurs et limites d'exécution », Claude).
-- Un test lit `docker compose config` sans les valeurs de `.env` et vérifie ces règles : ports, ordre de démarrage, secrets, versions figées, programmes sans droits d'administrateur.
+- Un test lit `docker compose config` sans les valeurs de `.env` et vérifie ces règles : ports, ordre de démarrage, secrets, versions figées, programmes sans droits d'administrateur, réseau à part pour les tests.
 
 ### Coût estimé (ordres de grandeur, à confirmer par le suivi réel)
 
@@ -540,6 +541,7 @@ Demande de l'utilisateur : mettre en place des mécanismes pour sécuriser le ch
 
 ### Conditions de test
 - Base de test séparée, remise à zéro avant chaque série : conteneur `postgres-test`, base `creno_test`, sur `127.0.0.1:55432`. Les tests le démarrent eux-mêmes (Docker Desktop doit tourner), suppriment et recréent la base, puis appliquent les migrations. Garde-fou : seule une base dont le nom finit par `_test` peut être remise à zéro.
+- Les mêmes tests du serveur d'outils et du back tournent sur le poste ou dans le conteneur Linux `tests` (« Docker ») ; dans ce conteneur, la base de test est jointe sur `postgres-test:5432`, par le réseau des tests. Le test de la configuration Docker, qui appelle la commande `docker`, tourne seulement sur le poste.
 - Les droits des deux comptes sont vérifiés sur cette vraie base : tout ce qui doit être refusé l'est par PostgreSQL lui-même.
 - Horloge fixe : le code lit l'heure à un seul endroit, remplaçable dans les tests.
 - Météo simulée : jeux de prévisions fixes (beau temps, pluie, vent fort, pas de prévision). Chaque jeu fige toutes les valeurs, humidité comprise. L'appel réel à Open-Meteo est vérifié à part, par une commande séparée (`npm run test:meteo-reelle`).
@@ -579,7 +581,7 @@ creno/
 ├── SPEC.md                    # La référence du projet
 ├── CLAUDE.md                  # Instructions pour l'assistant de code
 ├── README.md                  # Présentation et lancement
-├── docker-compose.yml         # Décrit les conteneurs (dont migrations, éphémère, postgres-test, pour les tests, et demo-*, pour la démonstration) et leur réseau
+├── docker-compose.yml         # Décrit les conteneurs (dont migrations, éphémère, postgres-test et tests, pour les tests, et demo-*, pour la démonstration) et leurs réseaux
 ├── .dockerignore              # Ce qui n'entre jamais dans une image, dont .env
 ├── .env.example
 ├── .gitattributes             # Fins de ligne LF, PDF en binaire
@@ -638,7 +640,7 @@ creno/
 │   │       └── run.ts
 │   │
 │   └── tools-server/          # Seule porte vers les créneaux et les réservations
-│       ├── Dockerfile         # Sert aussi au planificateur
+│       ├── Dockerfile         # Sert aussi au planificateur ; son étape « tests » lance les tests dans Linux
 │       ├── src/
 │       │   ├── server.ts      # Entrée 1 : le serveur MCP
 │       │   ├── scheduler.ts   # Entrée 2 : le planificateur (étape 4)
@@ -829,3 +831,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.21 — 14 décembre 2026 — questions ouvertes de l'étape 2 tranchées : le responsable modifie et annule ses propres réservations ; la règle des 24 h ne s'applique jamais au responsable ; pour annuler, le bot montre les réservations et la personne en choisit une, plusieurs ou toutes, confirmées par un seul clic ; le responsable annule de la même façon les réservations à venir d'un membre, et le membre reçoit un e-mail ; `mes_reservations` ouvert au responsable, pour lui-même ou pour un membre désigné.
 - 1.22 — 14 décembre 2026 — `mes_reservations` et `annuler_reservation` précisés : séances commencées jamais listées, annulable ou non dit par le code, trois statuts, refus entier si une réservation n'appartient pas au membre concerné, liste précise gardée par le back pour le clic.
 - 1.23 — 14 décembre 2026 — `modifier_reservation` précisé : trois statuts, une seule transaction, séance remplacée hors chevauchement, inscription d'office modifiable jusqu'au début ; plus d'avertissement des 24 h pour le responsable.
+- 1.24 — 14 décembre 2026 — tests du serveur d'outils et du back aussi dans Linux : conteneur `tests` (profil `test`), étape `tests` du `Dockerfile` du serveur d'outils, réseau `tests` à part avec `postgres-test`. Raison : plantage rare du processus des tests sous Windows.

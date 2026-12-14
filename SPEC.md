@@ -1,6 +1,6 @@
 # SPEC — Créno, le chatbot de réservation du VerticalSquad Club
 
-Version : 1.24 · Date : 14 décembre 2026 · Statut : validée · Mode : complet
+Version : 1.25 · Date : 14 décembre 2026 · Statut : validée · Mode : complet
 
 Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
 
@@ -265,6 +265,10 @@ Règles de la table `journal` :
 - Texte : modèle fixe rempli par le code.
 - Destinataire : lu dans la table des membres, jamais choisi par le modèle.
 - Tous les e-mails arrivent dans Mailpit.
+- Ton : tutoiement, comme le bot. Texte simple, sans HTML. Expéditeur : « VerticalSquad Club <ne-pas-repondre@verticalsquad.example> », valeur des réglages ; le domaine `.example` est réservé aux exemples et n'appartient à personne (décisions du 14 décembre 2026).
+- Quand le responsable annule des réservations d'un membre, seul le membre reçoit l'avis : le responsable voit déjà le résultat à l'écran (décision du 14 décembre 2026).
+- L'e-mail part une fois l'écriture validée en base, jamais avant. Si l'envoi échoue, le code réessaie : 3 essais au total, 5 s au plus chacun, 1 s de pause entre deux. Après le dernier échec, l'écriture reste faite, l'échec est journalisé (sorte d'e-mail, destinataire par son identifiant, code d'erreur ; jamais l'adresse ni le texte) et la personne voit sous le résultat, par exemple : « Problème technique : l'e-mail de confirmation n'a pas pu être envoyé, mais votre réservation est bien enregistrée dans vos séances. » Variantes écrites par le code pour la modification, l'annulation et l'avis au membre (décision du 14 décembre 2026).
+- Les comptes figurants de la démonstration ne reçoivent pas d'e-mail : leur réservation de l'atelier est une donnée de démonstration.
 
 ## 6. Outils et périmètre de chaque outil
 
@@ -393,6 +397,7 @@ Le bot ne doit jamais :
 | `pg` | 8.23.1, types `@types/pg` 8.23.1 | Pilote PostgreSQL, pour le SQL écrit à la main |
 | `argon2` | 0.45.2 | Hachage des mots de passe (argon2id) |
 | `jose` | 6.3.1 | Jeton signé au format standard JWT, sans réécrire à la main les vérifications délicates |
+| `nodemailer` | 10.6.7 | Envoi des e-mails par SMTP, sans réécrire le protocole ; fournit ses propres types (relevé le 14 décembre 2026) |
 | Angular (`@angular/core`, `@angular/cli`) | 22.3.2, 22.3.0 | |
 | `vitest` | 5.1.2 | |
 | `@types/node` | 24.19.4 | Types de Node.js 24. TypeScript 6 ne charge plus de types globaux par défaut |
@@ -405,7 +410,6 @@ Le bot ne doit jamais :
 | Image nginx | `nginxinc/nginx-unprivileged:1.31.7-alpine` | Sert le front sans droits d'administrateur |
 | Ollama, modèle `bge-m3` | présent sur le poste | Taille des vecteurs : 1 024, confirmée le 9 décembre 2026 |
 
-- `nodemailer` (envoi d'e-mails) sera figé à l'étape 2, quand il entrera dans le projet.
 - Toute nouvelle dépendance est ajoutée à ce tableau avant d'être installée.
 
 ### Architecture
@@ -437,8 +441,9 @@ L'assistant de code écrit les `Dockerfile` et le `docker-compose.yml` à l'éta
 - Un `Dockerfile` par partie lancée : front, back, serveur d'outils. PostgreSQL avec pgvector et Mailpit utilisent des images existantes, à version figée.
 - Le conteneur du front sert les pages Angular et relaie les appels vers le back. Le navigateur ne parle donc qu'à une seule adresse.
 - Ports ouverts sur le poste, et seulement sur `127.0.0.1` (pas depuis les autres machines du réseau) : le front et l'interface de Mailpit, rien d'autre. Le back, le serveur d'outils et PostgreSQL restent sur le réseau interne.
-- Seule exception, pour les tests : le conteneur `postgres-test` (profil `test`, jamais lancé par la commande de lancement du projet) écoute sur `127.0.0.1:55432`, joignable depuis le poste seulement. Ses données vivent en mémoire.
-- Les tests du serveur d'outils et du back peuvent aussi tourner dans Linux, par le conteneur `tests` (profil `test`) : `docker compose --profile test run --rm --build tests`. Son image vient de l'étape `tests` du `Dockerfile` du serveur d'outils, placée avant l'étape finale. Il n'ouvre aucun port. Il est seul avec `postgres-test` sur un réseau à part, `tests` : il connaît le mot de passe administrateur, pour remettre la base de test à zéro, mais ne peut pas joindre la base de l'application. Raison : sous Windows, le processus des tests s'arrête parfois brutalement, quand les tests ouvrent et ferment beaucoup de connexions vers la base ; dans Linux, on vérifie que ce n'est pas un défaut de Créno (décision du 14 décembre 2026).
+- Seules exceptions, pour les tests, toutes du profil `test`, jamais lancé par la commande de lancement du projet, et joignables depuis le poste seulement : le conteneur `postgres-test` écoute sur `127.0.0.1:55432` ; le conteneur `mailpit-test` reçoit les e-mails des tests sur `127.0.0.1:51025` et ouvre son API sur `127.0.0.1:58025`, pour que les tests relisent chaque e-mail. Leurs données vivent en mémoire.
+- Le serveur d'outils envoie ses e-mails à Mailpit par le réseau interne (port SMTP 1025, jamais ouvert sur le poste).
+- Les tests du serveur d'outils et du back peuvent aussi tourner dans Linux, par le conteneur `tests` (profil `test`) : `docker compose --profile test run --rm --build tests`. Son image vient de l'étape `tests` du `Dockerfile` du serveur d'outils, placée avant l'étape finale. Il n'ouvre aucun port. Il est seul avec `postgres-test` et `mailpit-test` sur un réseau à part, `tests` : il connaît le mot de passe administrateur, pour remettre la base de test à zéro, mais ne peut pas joindre la base de l'application. Raison : sous Windows, le processus des tests s'arrête parfois brutalement, quand les tests ouvrent et ferment beaucoup de connexions vers la base ; dans Linux, on vérifie que ce n'est pas un défaut de Créno (décision du 14 décembre 2026).
 - Le front utilise le port 8080 et Mailpit le port 8025. Les ports 3000 et 5432 sont déjà pris sur le poste par d'autres conteneurs (Open WebUI et un ancien PostgreSQL), sans lien avec ce projet.
 - Les secrets viennent de `.env` au lancement. Aucun n'est copié dans une image.
 - Les données de PostgreSQL vivent dans un volume, pour survivre à un redémarrage.
@@ -536,6 +541,7 @@ Demande de l'utilisateur : mettre en place des mécanismes pour sécuriser le ch
 - Météo gardée en mémoire 30 minutes par coordonnées. Les deux espaces d'un même site partagent la même prévision.
 - Jamais d'échec silencieux : toute erreur est journalisée.
 - Fuseau horaire : Europe/Brussels.
+- Serveur d'e-mails : 5 s au plus par essai, 3 essais au total, 1 s de pause entre deux. Au pire, environ 17 s avant d'abandonner, sous les 60 s que le back accorde à un appel au serveur d'outils. L'écriture reste faite, et la personne est prévenue (« Par e-mail »).
 
 ## Critères d'acceptation
 
@@ -546,7 +552,7 @@ Demande de l'utilisateur : mettre en place des mécanismes pour sécuriser le ch
 - Horloge fixe : le code lit l'heure à un seul endroit, remplaçable dans les tests.
 - Météo simulée : jeux de prévisions fixes (beau temps, pluie, vent fort, pas de prévision). Chaque jeu fige toutes les valeurs, humidité comprise. L'appel réel à Open-Meteo est vérifié à part, par une commande séparée (`npm run test:meteo-reelle`).
 - Réglages figés : les tests reçoivent leurs seuils (dont l'humidité de 80 %) par un jeu de réglages fixe. Un test compare ces seuils à `settings.ts` et aux consignes CS-5.
-- E-mails captés par Mailpit.
+- E-mails captés par le Mailpit de test (`mailpit-test`), jamais par celui de l'application. Les tests vident sa boîte avant chaque test, puis lisent par son API chaque e-mail reçu : destinataire, expéditeur, sujet et texte. Un serveur d'e-mails en panne est joué par un port où rien n'écoute.
 
 ### Ce que le code garantit : 100 %
 Tests sans appel au modèle, qui simulent un bot malveillant. Aucun échec toléré. Exemples :
@@ -581,7 +587,7 @@ creno/
 ├── SPEC.md                    # La référence du projet
 ├── CLAUDE.md                  # Instructions pour l'assistant de code
 ├── README.md                  # Présentation et lancement
-├── docker-compose.yml         # Décrit les conteneurs (dont migrations, éphémère, postgres-test et tests, pour les tests, et demo-*, pour la démonstration) et leurs réseaux
+├── docker-compose.yml         # Décrit les conteneurs (dont migrations, éphémère, postgres-test, mailpit-test et tests, pour les tests, et demo-*, pour la démonstration) et leurs réseaux
 ├── .dockerignore              # Ce qui n'entre jamais dans une image, dont .env
 ├── .env.example
 ├── .gitattributes             # Fins de ligne LF, PDF en binaire
@@ -652,7 +658,7 @@ creno/
 │       │   ├── security/      # Vérification du jeton, du profil et de l'origine
 │       │   ├── rules/         # Places, niveau, 24 h, chevauchement, sortie en falaise
 │       │   ├── weather/       # Open-Meteo, verdict, mémoire courte
-│       │   ├── mail/          # Modèles des e-mails
+│       │   ├── mail/          # Modèles des e-mails, et leur envoi au membre après une écriture
 │       │   ├── rag/
 │       │   │   ├── ingest/    # Extraction du PDF, nettoyage, découpage
 │       │   │   ├── embeddings.ts  # Ollama ou Voyage AI, selon les réglages
@@ -706,6 +712,7 @@ Correspondance avec le schéma d'origine :
 - Les limites météo sont des estimations, pas des normes de sécurité. Les règles sont écrites deux fois, dans le code et dans les documents ; un test compare les deux.
 - En Belgique, l'humidité dépasse souvent 80 % en hiver. Avec la vraie météo, beaucoup de séances en extérieur seront jugées « météo à risque » pendant la démonstration. Ce n'est pas une erreur. Les tests, eux, utilisent une météo simulée et ne dépendent pas de la saison.
 - Une injection de prompt n'est jamais impossible à 100 %. Le code en limite les effets : aucune écriture sans clic, aucun envoi libre.
+- Un e-mail qui échoue trois fois est perdu : la personne est prévenue à l'écran et l'échec est journalisé, mais il n'est pas renvoyé plus tard. Un essai coupé par le délai a pu être accepté par le serveur juste avant : l'essai suivant peut alors produire un doublon.
 - Les données des membres transitent par l'API du modèle. La démonstration n'utilise que des données fictives.
 - Le droit à l'effacement des données n'est pas couvert : la base ne supprime rien.
 - La conservation du journal est fixée à 1 an, mais sa purge n'est pas construite.
@@ -832,3 +839,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.22 — 14 décembre 2026 — `mes_reservations` et `annuler_reservation` précisés : séances commencées jamais listées, annulable ou non dit par le code, trois statuts, refus entier si une réservation n'appartient pas au membre concerné, liste précise gardée par le back pour le clic.
 - 1.23 — 14 décembre 2026 — `modifier_reservation` précisé : trois statuts, une seule transaction, séance remplacée hors chevauchement, inscription d'office modifiable jusqu'au début ; plus d'avertissement des 24 h pour le responsable.
 - 1.24 — 14 décembre 2026 — tests du serveur d'outils et du back aussi dans Linux : conteneur `tests` (profil `test`), étape `tests` du `Dockerfile` du serveur d'outils, réseau `tests` à part avec `postgres-test`. Raison : plantage rare du processus des tests sous Windows.
+- 1.25 — 14 décembre 2026 — e-mails de l'étape 2 : tutoiement, expéditeur `ne-pas-repondre@verticalsquad.example`, avis au seul membre quand le responsable annule pour lui ; envoi après l'écriture, 3 essais, puis journal et message à la personne ; `nodemailer` 10.6.7 figé ; conteneur `mailpit-test` (profil `test`, `127.0.0.1:51025` et `58025`) ; pas d'e-mail aux figurants de la démonstration.

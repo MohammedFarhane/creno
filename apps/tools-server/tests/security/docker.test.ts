@@ -22,6 +22,7 @@ interface Service {
   readonly profiles?: string[];
   readonly environment?: Record<string, string | null>;
   readonly depends_on?: Record<string, { condition: string }>;
+  readonly networks?: Record<string, unknown>;
 }
 
 /** La configuration de tous les conteneurs, y compris ceux des profils « test » et « demo ». */
@@ -61,6 +62,7 @@ describe('ports ouverts sur le poste', () => {
 
   it('la base de test et la démo ne démarrent jamais avec « docker compose up » (profils)', () => {
     expect(services['postgres-test']?.profiles).toEqual(['test']);
+    expect(services['tests']?.profiles).toEqual(['test']);
     expect(services['demo-comptes']?.profiles).toEqual(['demo']);
     expect(services['demo-creneaux']?.profiles).toEqual(['demo']);
   });
@@ -71,6 +73,10 @@ describe('ordre de démarrage', () => {
     expect(services['migrations']?.depends_on?.['postgres']?.condition).toBe('service_healthy');
     expect(services['tools-server']?.depends_on?.['migrations']?.condition).toBe('service_completed_successfully');
     expect(services['back']?.depends_on?.['migrations']?.condition).toBe('service_completed_successfully');
+  });
+
+  it('le conteneur des tests attend que la base de test soit prête', () => {
+    expect(services['tests']?.depends_on?.['postgres-test']?.condition).toBe('service_healthy');
   });
 });
 
@@ -85,12 +91,24 @@ describe('secrets', () => {
     expect(secrets.filter((secret) => !secret.depuisEnv)).toEqual([]);
   });
 
-  it('le mot de passe administrateur de PostgreSQL ne va qu’à PostgreSQL et aux migrations', () => {
+  it('le mot de passe administrateur de PostgreSQL ne va qu’aux deux bases, aux migrations et au conteneur des tests', () => {
     const avecMotDePasseAdmin = Object.entries(services)
       .filter(([, service]) => service.environment?.['POSTGRES_PASSWORD'] !== undefined)
       .map(([nom]) => nom)
       .sort();
-    expect(avecMotDePasseAdmin).toEqual(['migrations', 'postgres', 'postgres-test']);
+    expect(avecMotDePasseAdmin).toEqual(['migrations', 'postgres', 'postgres-test', 'tests']);
+  });
+
+  it('le conteneur des tests ne peut pas joindre la base de l’application : réseaux séparés', () => {
+    // Le conteneur des tests connaît le mot de passe administrateur (il remet la base de test à zéro).
+    // Il n'est que sur le réseau « tests », avec postgres-test ; la base de l'application n'y est pas.
+    expect(Object.keys(services['tests']?.networks ?? {})).toEqual(['tests']);
+    expect(Object.keys(services['postgres-test']?.networks ?? {})).toEqual(['tests']);
+    const surLeReseauDesTests = Object.entries(services)
+      .filter(([, service]) => Object.keys(service.networks ?? {}).includes('tests'))
+      .map(([nom]) => nom)
+      .sort();
+    expect(surLeReseauDesTests).toEqual(['postgres-test', 'tests']);
   });
 
   it('.env n’entre jamais dans une image', () => {

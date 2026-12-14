@@ -6,6 +6,7 @@
 #   8080 : le front (pages et relais /api vers le back) ;
 #   8025 : l'interface de Mailpit, qui reçoit tous les e-mails.
 # Le back, le serveur d'outils et PostgreSQL restent sur le réseau interne de Docker.
+# Les conteneurs du profil « test » ont leur propre réseau, où la base de l'application n'est pas.
 name: creno
 
 services:
@@ -156,11 +157,40 @@ services:
       - "127.0.0.1:55432:5432"
     tmpfs:
       - /var/lib/postgresql
+    networks:
+      - tests
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d creno_test"]
       interval: 2s
       timeout: 3s
       retries: 30
 
+  # Tests du serveur d'outils et du back dans Linux (profil « test »), face à la base de test.
+  # Commande : docker compose --profile test run --rm --build tests
+  # Seul sur le réseau des tests avec postgres-test : il ne peut pas joindre la base de l'application,
+  # même s'il connaît le mot de passe administrateur, nécessaire pour remettre la base de test à zéro.
+  tests:
+    image: creno-tests
+    profiles: ["test"]
+    build:
+      context: .
+      dockerfile: apps/tools-server/Dockerfile
+      target: tests
+    environment:
+      CRENO_TESTS_DANS_DOCKER: "1"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant dans .env}
+      DB_BACK_PASSWORD: ${DB_BACK_PASSWORD:?DB_BACK_PASSWORD manquant dans .env}
+      DB_TOOLS_PASSWORD: ${DB_TOOLS_PASSWORD:?DB_TOOLS_PASSWORD manquant dans .env}
+    networks:
+      - tests
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+    restart: "no"
+
 volumes:
   donnees-postgres:
+
+networks:
+  # Réseau des tests : postgres-test et le conteneur des tests, rien d'autre.
+  tests:

@@ -1,11 +1,10 @@
 /**
  * Envoi d'un e-mail au membre, ou à chaque inscrit d'un créneau, après une écriture validée en base
  * (SPEC.md, « Architecture », point 5). Le destinataire est lu dans la table des membres.
- * Les figurants de la démonstration ne reçoivent rien (SPEC.md, « Par e-mail »). Si l'e-mail ne part pas après tous les essais, l'écriture reste
- * faite : l'échec est journalisé et la personne prévenue à l'écran (décision du 14 décembre 2026).
+ * Si l'e-mail ne part pas après tous les essais, l'écriture reste faite : l'échec est journalisé et la personne prévenue à l'écran (décision du 14 décembre 2026).
  */
 import type { CallToolResult } from '@modelcontextprotocol/server';
-import { COMPTES_DEMO, type Identite } from '@creno/server-kit';
+import type { Identite } from '@creno/server-kit';
 import * as requetes from '../db/requetes.js';
 import { journaliser, resultat, type Dependances } from '../tools/commun.js';
 import type { ModeleCourrier } from './modeles.js';
@@ -58,11 +57,8 @@ function listerNoms(noms: readonly string[]): string {
   return noms.length <= 1 ? noms.join('') : `${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}`;
 }
 
-/** Adresses des figurants de la démonstration : ce ne sont pas de vraies personnes, ils ne reçoivent rien. */
-const ADRESSES_FIGURANTS = new Set(COMPTES_DEMO.filter((compte) => compte.figurant).map((compte) => compte.email.toLowerCase()));
-
 /**
- * Envoie l'e-mail au membre. Rend vrai s'il est parti, ou s'il n'avait pas à partir : un figurant ne reçoit rien.
+ * Envoie l'e-mail au membre. Rend vrai s'il est parti.
  * Ne lève jamais d'erreur : l'écriture est déjà validée, une panne ici ne doit pas faire croire qu'elle a échoué.
  * Le journal garde la sorte d'e-mail, le destinataire (par son identifiant), le nombre d'essais et le code d'erreur ;
  * jamais l'adresse ni le texte.
@@ -77,8 +73,6 @@ export async function envoyerAuMembre(
     const email = await requetes.emailDuMembre(dependances.db, avis.membreId);
     if (email === undefined) {
       echec = { code: 'membre_introuvable' };
-    } else if (ADRESSES_FIGURANTS.has(email.toLowerCase())) {
-      return true;
     } else {
       const envoi = await dependances.poste.envoyer({ a: email, ...avis.modele });
       if (envoi.envoye) {

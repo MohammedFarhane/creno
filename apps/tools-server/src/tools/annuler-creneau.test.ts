@@ -113,14 +113,15 @@ describe('vérification à blanc, puis écriture après le clic', () => {
     });
   });
 
-  it('le responsable inscrit reçoit l’avis ; un figurant de la démonstration ne reçoit rien', async () => {
+  it('le responsable inscrit reçoit l’avis, et un figurant de la démonstration comme tout membre', async () => {
     const marc = await ajouterMembreDeTest('Marc Petit', 'marc.petit@verticalsquad.example', 'debutant');
     await ajouterReservationDeTest(marc, donnees.creneaux.pro);
     await ajouterReservationDeTest(donnees.membres.chef, donnees.creneaux.pro);
     const resultat = await annuler(donnees.creneaux.pro, 'confirmation');
     expect(resultat.resume).toContain('2 réservations annulées.');
     expect(resultat.avertissements).toEqual([]);
-    expect((await courriersRecus()).map((courrier) => courrier.a)).toEqual([['chef@example.org']]);
+    const destinataires = (await courriersRecus()).map((courrier) => courrier.a[0]).sort();
+    expect(destinataires).toEqual(['chef@example.org', 'marc.petit@verticalsquad.example']);
   });
 
   it('créneau sans inscrit : annulé, aucun e-mail, pas de ligne sur les réservations', async () => {

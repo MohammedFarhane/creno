@@ -22,6 +22,12 @@ describe('outils présentés au modèle', () => {
     expect(avecMembreVise('responsable')).toEqual(['mes_reservations', 'annuler_reservation']);
   });
 
+  it('le modèle d’un membre ne lit jamais le nom membreViseId, même dans une description', () => {
+    expect(JSON.stringify(outilsPermis('membre'))).not.toContain('membreViseId');
+    const descriptions = outilsPermis('responsable').filter((outil) => outil.description?.includes('membreViseId'));
+    expect(descriptions.map((outil) => outil.name)).toEqual(['mes_reservations', 'annuler_reservation']);
+  });
+
   it('les schémas refusent toute clé en trop, et ne demandent jamais d’identité', () => {
     for (const outil of outilsPermis('membre')) {
       expect(outil.input_schema.type).toBe('object');

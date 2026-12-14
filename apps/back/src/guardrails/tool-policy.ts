@@ -27,6 +27,8 @@ import {
 interface OutilConnu {
   readonly nom: string;
   readonly description: string;
+  /** Phrase ajoutée à la description pour le responsable seulement : elle parle de `membreViseId`. */
+  readonly complementResponsable?: string;
   readonly parametres: Readonly<Partial<Record<Profil, z.ZodType>>>;
 }
 
@@ -58,6 +60,7 @@ const OUTILS: readonly OutilConnu[] = [
 /**
  * Les outils présentés au modèle pour ce profil, au format de l'API Anthropic.
  * Le schéma des paramètres est tiré des schémas Zod partagés : un seul endroit pour la forme des paramètres.
+ * Pour un membre, ni les paramètres ni la description ne parlent de `membreViseId`.
  */
 export function outilsPermis(profil: Profil): Anthropic.Tool[] {
   return OUTILS.flatMap((outil) => {
@@ -66,7 +69,11 @@ export function outilsPermis(profil: Profil): Anthropic.Tool[] {
       return [];
     }
     const { $schema: _version, ...schema } = z.toJSONSchema(parametres);
-    return [{ name: outil.nom, description: outil.description, input_schema: schema as Anthropic.Tool.InputSchema }];
+    const description =
+      profil === 'responsable' && outil.complementResponsable !== undefined
+        ? `${outil.description} ${outil.complementResponsable}`
+        : outil.description;
+    return [{ name: outil.nom, description, input_schema: schema as Anthropic.Tool.InputSchema }];
   });
 }
 

@@ -293,12 +293,16 @@ export type ReserverResultat = z.infer<typeof reserverResultatSchema>;
 // --- Réservations de la personne, et leur annulation (étape 2) ------------------------------
 // SPEC.md, « Annuler et modifier » et « Outils et périmètre de chaque outil » (décisions du 10 et du 14 décembre 2026).
 
+/*
+ * `complementResponsable` : phrase ajoutée à la description pour le responsable seulement. Le modèle d'un membre
+ * ne lit donc jamais le nom `membreViseId`, qu'il n'a pas le droit d'utiliser (SPEC.md, « Architecture », point 3).
+ */
 export const OUTIL_MES_RESERVATIONS = {
   nom: 'mes_reservations',
   description:
     'Liste les réservations à venir de la personne connectée, dans l’ordre chronologique, et dit pour chacune ' +
-    'si elle peut encore être annulée. Le responsable peut aussi voir celles d’un membre, en donnant membreViseId. ' +
-    'Les valeurs sont calculées par le serveur : ne les modifie pas.',
+    'si elle peut encore être annulée. Les valeurs sont calculées par le serveur : ne les modifie pas.',
+  complementResponsable: 'Le responsable peut aussi voir celles d’un membre, en donnant membreViseId.',
 } as const;
 
 export const OUTIL_ANNULER_RESERVATION = {
@@ -306,8 +310,8 @@ export const OUTIL_ANNULER_RESERVATION = {
   description:
     'Prépare l’annulation de réservations à venir : une, plusieurs choisies par la personne, ou toutes. ' +
     'Montre d’abord les réservations avec mes_reservations et laisse la personne choisir. Rien n’est écrit : ' +
-    'le serveur vérifie les règles et rend un résumé, puis la personne confirme elle-même par un bouton. ' +
-    'Le responsable peut aussi annuler celles d’un membre, en donnant membreViseId.',
+    'le serveur vérifie les règles et rend un résumé, puis la personne confirme elle-même par un bouton.',
+  complementResponsable: 'Le responsable peut aussi annuler celles d’un membre, en donnant membreViseId.',
 } as const;
 
 /**

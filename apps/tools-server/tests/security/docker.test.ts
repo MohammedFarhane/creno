@@ -44,13 +44,15 @@ function lire(chemin: string): string {
 }
 
 describe('ports ouverts sur le poste', () => {
-  it('seulement le front (8080), Mailpit (8025) et la base de test (55432), et seulement sur 127.0.0.1', () => {
+  it('seulement le front (8080), Mailpit (8025), la base de test (55432) et le Mailpit de test (51025, 58025), sur 127.0.0.1', () => {
     const publies = Object.entries(services).flatMap(([nom, service]) =>
       (service.ports ?? []).map((port) => ({ nom, hote: port.host_ip, port: port.published })),
     );
     expect(publies.sort((a, b) => a.nom.localeCompare(b.nom))).toEqual([
       { nom: 'front', hote: '127.0.0.1', port: '8080' },
       { nom: 'mailpit', hote: '127.0.0.1', port: '8025' },
+      { nom: 'mailpit-test', hote: '127.0.0.1', port: '51025' },
+      { nom: 'mailpit-test', hote: '127.0.0.1', port: '58025' },
       { nom: 'postgres-test', hote: '127.0.0.1', port: '55432' },
     ]);
   });
@@ -63,6 +65,7 @@ describe('ports ouverts sur le poste', () => {
 
   it('la base de test et la démo ne démarrent jamais avec « docker compose up » (profils)', () => {
     expect(services['postgres-test']?.profiles).toEqual(['test']);
+    expect(services['mailpit-test']?.profiles).toEqual(['test']);
     expect(services['tests']?.profiles).toEqual(['test']);
     expect(services['demo-comptes']?.profiles).toEqual(['demo']);
     expect(services['demo-creneaux']?.profiles).toEqual(['demo']);
@@ -76,8 +79,14 @@ describe('ordre de démarrage', () => {
     expect(services['back']?.depends_on?.['migrations']?.condition).toBe('service_completed_successfully');
   });
 
-  it('le conteneur des tests attend que la base de test soit prête', () => {
+  it('le conteneur des tests attend que la base de test et le Mailpit de test soient prêts', () => {
     expect(services['tests']?.depends_on?.['postgres-test']?.condition).toBe('service_healthy');
+    expect(services['tests']?.depends_on?.['mailpit-test']?.condition).toBe('service_healthy');
+  });
+
+  it('le serveur d’outils envoie ses e-mails à Mailpit, sur le réseau interne', () => {
+    expect(services['tools-server']?.environment?.['SMTP_HOST']).toBe('mailpit');
+    expect(services['tools-server']?.environment?.['SMTP_PORT']).toBe('1025');
   });
 });
 
@@ -105,11 +114,12 @@ describe('secrets', () => {
     // Il n'est que sur le réseau « tests », avec postgres-test ; la base de l'application n'y est pas.
     expect(Object.keys(services['tests']?.networks ?? {})).toEqual(['tests']);
     expect(Object.keys(services['postgres-test']?.networks ?? {})).toEqual(['tests']);
+    expect(Object.keys(services['mailpit-test']?.networks ?? {})).toEqual(['tests']);
     const surLeReseauDesTests = Object.entries(services)
       .filter(([, service]) => Object.keys(service.networks ?? {}).includes('tests'))
       .map(([nom]) => nom)
       .sort();
-    expect(surLeReseauDesTests).toEqual(['postgres-test', 'tests']);
+    expect(surLeReseauDesTests).toEqual(['mailpit-test', 'postgres-test', 'tests']);
   });
 
   it('.env n’entre jamais dans une image', () => {

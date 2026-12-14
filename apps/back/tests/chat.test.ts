@@ -80,6 +80,7 @@ describe('réponse du bot', () => {
     expect(await reponseDu(cookie, 'Bonjour')).toEqual({
       texte: 'Salut Léa ! Que puis-je faire pour toi ?',
       creneaux: [],
+      reservations: null,
       actionEnAttente: null,
     });
 
@@ -96,12 +97,15 @@ describe('réponse du bot', () => {
     await reponseDu(await chat.seConnecter('lea'), 'Bonjour');
     expect(modele.demandes[0]?.system).toContain('samedi 12 décembre 2026');
     expect(modele.demandes[0]?.system).toContain('Léa');
-    expect(modele.demandes[0]?.tools.map((outil) => outil.name)).toEqual(['lister_creneaux', 'reserver']);
+    const outils = ['lister_creneaux', 'reserver', 'mes_reservations', 'annuler_reservation', 'modifier_reservation'];
+    expect(modele.demandes[0]?.tools.map((outil) => outil.name)).toEqual(outils);
+    expect(JSON.stringify(modele.demandes[0]?.tools)).not.toContain('membreViseId');
 
     const pourLeResponsable = fauxModele([reponseTexte('Bonjour !')]);
     chat.utiliserModele(pourLeResponsable);
     await reponseDu(await chat.seConnecter('chef'), 'Bonjour');
-    expect(pourLeResponsable.demandes[0]?.tools.map((outil) => outil.name)).toEqual(['lister_creneaux', 'reserver']);
+    expect(pourLeResponsable.demandes[0]?.tools.map((outil) => outil.name)).toEqual(outils);
+    expect(JSON.stringify(pourLeResponsable.demandes[0]?.tools)).toContain('membreViseId');
   });
 
   it('les cartes viennent du serveur d’outils, jamais du texte du modèle', async () => {

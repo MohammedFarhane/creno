@@ -37,7 +37,7 @@ import {
 export const NOM_OUTIL = OUTIL_ANNULER_RESERVATION.nom;
 
 /** Description lue par le modèle, partagée avec le back (@creno/shared). */
-const DESCRIPTION = OUTIL_ANNULER_RESERVATION.description;
+const DESCRIPTION = `${OUTIL_ANNULER_RESERVATION.description} ${OUTIL_ANNULER_RESERVATION.complementResponsable}`;
 
 /** Ce que la personne demande d'annuler : une liste précise, ou « toutes ». */
 type Choix = AnnulerReservationParametres['reservations'];

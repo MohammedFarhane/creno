@@ -55,8 +55,9 @@ describe('consignes du bot', () => {
     expect(lea).toContain('sans parler de tes outils');
   });
 
-  it('le bot ne refait pas la liste des créneaux : les cartes la montrent déjà', () => {
+  it('le bot ne refait pas la liste des créneaux ni des réservations : les cartes la montrent déjà', () => {
     expect(lea).toContain('Ne fais donc jamais la liste des créneaux dans ton texte.');
+    expect(lea).toContain('Ne fais donc jamais la liste des réservations dans ton texte.');
   });
 
   it('au responsable, aucun contact : il est lui-même le contact de repli', () => {

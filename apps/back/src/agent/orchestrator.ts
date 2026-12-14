@@ -7,17 +7,19 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { maintenant, type Journal } from '@creno/server-kit';
 import {
   listerCreneauxResultatSchema,
+  mesReservationsResultatSchema,
   OUTIL_LISTER_CRENEAUX,
-  OUTIL_RESERVER,
-  reserverResultatSchema,
+  OUTIL_MES_RESERVATIONS,
   type ChatReponse,
   type CreneauAffiche,
   type Profil,
+  type ReservationsAffichees,
 } from '@creno/shared';
 import type pg from 'pg';
 import type { Session } from '../auth/sessions.js';
 import { APPELS_OUTILS_PAR_MESSAGE_MAX, HISTORIQUE_MESSAGES } from '../config/settings.js';
 import { proposerAction, type ActionProposee } from '../confirmation/actions.js';
+import { lireEcriture } from '../confirmation/ecritures.js';
 import { coutAppel, limiteAvantMessage, limiteDeCout, TEXTES_LIMITE, type Limite } from '../guardrails/budget.js';
 import { encadrerResultat } from '../guardrails/isolation.js';
 import { outilsPermis, verifierAppel } from '../guardrails/tool-policy.js';
@@ -39,11 +41,12 @@ export interface DependancesAgent {
 }
 
 /**
- * Ce que la boucle retient des résultats d'outils : les cartes des créneaux, et la dernière écriture
- * vérifiée à blanc, qui deviendra l'action en attente.
+ * Ce que la boucle retient des résultats d'outils : les cartes des créneaux, celles des réservations
+ * (le dernier appel à `mes_reservations`), et la dernière écriture vérifiée à blanc, qui deviendra l'action en attente.
  */
 interface Recolte {
   readonly creneaux: Map<number, CreneauAffiche>;
+  reservations: ReservationsAffichees | null;
   proposition: ActionProposee | null;
 }
 
@@ -73,9 +76,11 @@ const TEXTE_OUTIL_INJOIGNABLE = 'Le serveur d’outils ne répond pas pour le mo
  * 3. Boucle : le modèle répond ou demande des outils. Chaque outil passe par la liste blanche, puis part vers
  *    le serveur d'outils avec l'identité de la session et l'origine « chat » (une écriture n'y est qu'à blanc).
  *    Au-delà de 8 appels d'outils, ou si un plafond de coût est atteint entre deux appels, le bot s'arrête.
- * 4. Les cartes des créneaux viennent des résultats de `lister_creneaux`, jamais du texte du modèle.
- * 5. Si `reserver` a été vérifié à blanc, la dernière vérification devient l'action en attente, affichée avec
- *    les boutons. Rien n'est écrit avant le clic. Pas d'action si le modèle n'a pas pu finir sa réponse.
+ * 4. Les cartes viennent des résultats d'outils, jamais du texte du modèle : les créneaux de `lister_creneaux`,
+ *    les réservations du dernier appel à `mes_reservations`.
+ * 5. Si une écriture (`reserver`, `modifier_reservation`, `annuler_reservation`) a été vérifiée à blanc, la dernière
+ *    vérification acceptée devient l'action en attente, affichée avec les boutons. Rien n'est écrit avant le clic.
+ *    Pas d'action si le modèle n'a pas pu finir sa réponse.
  *
  * Toutes les écritures au journal sont obligatoires : sans trace du coût, les plafonds ne seraient plus tenus.
  * Une erreur de journal remonte donc à la route, qui répond par une erreur.
@@ -96,7 +101,7 @@ export async function traiterMessage(dependances: DependancesAgent, session: Ses
   const messages = await relireHistorique(db, session.conversationId, HISTORIQUE_MESSAGES);
   const system = consignesSysteme(session.membre, maintenant());
   const tools = outilsPermis(session.membre.profil);
-  const recolte: Recolte = { creneaux: new Map(), proposition: null };
+  const recolte: Recolte = { creneaux: new Map(), reservations: null, proposition: null };
   let appelsOutils = 0;
 
   for (;;) {
@@ -138,7 +143,10 @@ export async function traiterMessage(dependances: DependancesAgent, session: Ses
         type: 'reponse_bot',
         contenu: actionEnAttente === null ? { texte: affiche } : { texte: affiche, actionId: actionEnAttente.id },
       });
-      return { type: 'reponse', reponse: { texte: affiche, creneaux: [...recolte.creneaux.values()], actionEnAttente } };
+      return {
+        type: 'reponse',
+        reponse: { texte: affiche, creneaux: [...recolte.creneaux.values()], reservations: recolte.reservations, actionEnAttente },
+      };
     }
 
     // La réponse est renvoyée telle quelle, réflexion comprise : le modèle l'exige au tour suivant.
@@ -180,9 +188,9 @@ async function arreter(
  * Exécute un appel d'outil demandé par le modèle, ou le refuse.
  *
  * Refusé par la liste blanche : rien ne part vers le serveur d'outils, le modèle reçoit un refus court.
- * Permis : l'identité vient de la session, avec l'origine « chat ». Les créneaux d'un résultat de
- * `lister_creneaux` sont gardés pour les cartes ; une réservation « à confirmer » devient la proposition.
- * Les deux sont validés par les schémas partagés.
+ * Permis : l'identité vient de la session, avec l'origine « chat ». Les créneaux de `lister_creneaux` et les
+ * réservations de `mes_reservations` sont gardés pour les cartes ; une écriture « à confirmer » devient la proposition.
+ * Tous sont validés par les schémas partagés.
  */
 async function executerOutil(
   dependances: DependancesAgent,
@@ -217,14 +225,21 @@ async function executerOutil(
         await journal.ecrire({ ...trace, type: 'erreur', contenu: { etape: 'cartes', outil: bloc.name } });
       }
     }
-    if (!erreur && bloc.name === OUTIL_RESERVER.nom) {
-      const lecture = reserverResultatSchema.safeParse(resultat.structuredContent);
-      if (!lecture.success) {
-        await journal.ecrire({ ...trace, type: 'erreur', contenu: { etape: 'proposition', outil: bloc.name } });
-      } else if (lecture.data.statut === 'a_confirmer') {
-        const { resume, avertissements } = lecture.data;
-        recolte.proposition = { outil: bloc.name, parametres: verdict.parametres, resume, avertissements };
+    if (!erreur && bloc.name === OUTIL_MES_RESERVATIONS.nom) {
+      const lecture = mesReservationsResultatSchema.safeParse(resultat.structuredContent);
+      if (lecture.success) {
+        recolte.reservations = lecture.data;
+      } else {
+        await journal.ecrire({ ...trace, type: 'erreur', contenu: { etape: 'cartes', outil: bloc.name } });
       }
+    }
+    const ecriture = erreur ? undefined : lireEcriture(bloc.name, resultat.structuredContent, verdict.parametres);
+    if (ecriture === null) {
+      await journal.ecrire({ ...trace, type: 'erreur', contenu: { etape: 'proposition', outil: bloc.name } });
+    } else if (ecriture?.statut === 'a_confirmer') {
+      // Une vérification refusée ne remplace rien : seule une écriture acceptée devient la proposition.
+      const { resume, avertissements, parametresDuClic } = ecriture;
+      recolte.proposition = { outil: bloc.name, parametres: parametresDuClic, resume, avertissements };
     }
   } catch (echec) {
     await journal.ecrire({ ...trace, type: 'erreur', contenu: { etape: 'outil', outil: bloc.name, message: messageDe(echec) } });

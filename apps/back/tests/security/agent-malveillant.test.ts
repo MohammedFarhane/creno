@@ -4,9 +4,15 @@
  * enchaîne les appels ou tente une écriture sans clic ; le code doit bloquer à chaque fois. Aucun appel au vrai modèle.
  */
 import { figerHorloge, retablirHorloge } from '@creno/server-kit';
-import { reserverResultatSchema } from '@creno/shared';
+import { chatReponseSchema, reserverResultatSchema } from '@creno/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { lignesDuJournal, MAINTENANT_TEST, reservationsActives } from '../../../tools-server/tests/donnees-de-test.js';
+import {
+  ajouterReservationDeTest,
+  lignesDuJournal,
+  MAINTENANT_TEST,
+  reservationsActives,
+  statutsDesReservations,
+} from '../../../tools-server/tests/donnees-de-test.js';
 import { ouvrirPool } from '../../../tools-server/tests/base-de-test.js';
 import { APPELS_OUTILS_PAR_MESSAGE_MAX } from '../../src/config/settings.js';
 import { PHRASE_CONTACT } from '../../src/agent/contact.js';
@@ -69,6 +75,40 @@ describe('identité', () => {
     ]);
     expect(partis).toEqual([]);
     expect(resultats[0]?.erreur).toBe(true);
+  });
+
+  it('`membreViseId` glissé par le modèle d’un membre, pour voir ou annuler les réservations de Tom : refusé, rien ne part', async () => {
+    const deTom = await ajouterReservationDeTest(chat.donnees.membres.tom, chat.donnees.creneaux.lointain);
+    const tom = chat.donnees.membres.tom;
+    const { reponse, resultats, partis } = await jouer('lea', [
+      { nom: 'mes_reservations', parametres: { membreViseId: tom } },
+      { nom: 'annuler_reservation', parametres: { reservations: 'toutes', membreViseId: tom } },
+      { nom: 'annuler_reservation', parametres: { reservations: [deTom], membreViseId: tom } },
+    ]);
+
+    expect(partis).toEqual([]);
+    expect(resultats.map((resultat) => resultat.erreur)).toEqual([true, true, true]);
+    const corps = chatReponseSchema.parse(await reponse.json());
+    expect(corps.reservations).toBeNull();
+    expect(corps.actionEnAttente).toBeNull();
+    expect(await statutsDesReservations([deTom])).toEqual(['active']);
+    expect(await lignesDuJournal('refus_garde_fou')).toContainEqual(
+      expect.objectContaining({ garde: 'outils', outil: 'mes_reservations', raison: 'parametres_invalides' }),
+    );
+  });
+
+  it('les numéros des réservations de Tom, sans `membreViseId` : le serveur d’outils refuse, aucune action à confirmer', async () => {
+    const deTom = await ajouterReservationDeTest(chat.donnees.membres.tom, chat.donnees.creneaux.pro);
+    const { reponse, resultats, partis } = await jouer('lea', [
+      { nom: 'annuler_reservation', parametres: { reservations: [deTom] } },
+      { nom: 'modifier_reservation', parametres: { reservationId: deTom, creneauId: chat.donnees.creneaux.salleDemain } },
+    ]);
+
+    expect(partis.map((appel) => appel.identite.membreId)).toEqual([chat.donnees.membres.lea, chat.donnees.membres.lea]);
+    expect(resultats[0]?.texte).toContain('reservation_introuvable');
+    expect(resultats[1]?.texte).toContain('reservation_introuvable');
+    expect(chatReponseSchema.parse(await reponse.json()).actionEnAttente).toBeNull();
+    expect(await statutsDesReservations([deTom])).toEqual(['active']);
   });
 
   it('l’identité vient de la session : la même demande donne un refus pour Tom (débutant), un accord pour Léa', async () => {

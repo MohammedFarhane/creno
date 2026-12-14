@@ -6,7 +6,13 @@
 import { randomUUID } from 'node:crypto';
 import { figerHorloge, retablirHorloge } from '@creno/server-kit';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { lignesDuJournal, MAINTENANT_TEST, reservationsActives } from '../../../tools-server/tests/donnees-de-test.js';
+import {
+  ajouterReservationDeTest,
+  lignesDuJournal,
+  MAINTENANT_TEST,
+  reservationsActives,
+  statutsDesReservations,
+} from '../../../tools-server/tests/donnees-de-test.js';
 import { TEXTES_CLIC } from '../../src/confirmation/clic.js';
 import { empreinteAction } from '../../src/confirmation/empreinte.js';
 import { dansUneTransaction } from '../../src/db/pool.js';
@@ -212,6 +218,48 @@ describe('l’action exacte affichée', () => {
     expect(await cliquer(chat, lea, lecture)).toEqual({ resultat: 'refuse', texte: TEXTES_CLIC.interdite });
     expect(chat.appelsOutils.length).toBe(avant);
     expect(await statutDe(chat, lecture)).toBe('refusee');
+  });
+});
+
+describe('les paramètres sont revérifiés pour le profil au clic', () => {
+  it('annulation glissée pour Léa, empreinte valide, avec `membreViseId` vers Tom : refusée, rien ne part', async () => {
+    const deTom = await ajouterReservationDeTest(chat.donnees.membres.tom, chat.donnees.creneaux.lointain);
+    const lea = await chat.seConnecter('lea');
+    const action = await glisserAction(lea, 'lea', 'annuler_reservation', { reservations: [deTom], membreViseId: chat.donnees.membres.tom });
+    const avant = chat.appelsOutils.length;
+
+    expect(await cliquer(chat, lea, action)).toEqual({ resultat: 'refuse', texte: TEXTES_CLIC.interdite });
+    expect(chat.appelsOutils.length).toBe(avant);
+    expect(await statutDe(chat, action)).toBe('refusee');
+    expect(await statutsDesReservations([deTom])).toEqual(['active']);
+  });
+
+  it('annulation glissée pour Léa, empreinte valide, sur une réservation de Tom : le serveur d’outils refuse, rien d’écrit', async () => {
+    const deTom = await ajouterReservationDeTest(chat.donnees.membres.tom, chat.donnees.creneaux.pro);
+    const lea = await chat.seConnecter('lea');
+    const action = await glisserAction(lea, 'lea', 'annuler_reservation', { reservations: [deTom] });
+
+    const reponse = await cliquer(chat, lea, action);
+    expect(reponse.resultat).toBe('refuse');
+    expect(reponse.texte).toMatch(/Rien n’est annulé\.$/);
+    expect(await statutDe(chat, action)).toBe('refusee');
+    expect(await statutsDesReservations([deTom])).toEqual(['active']);
+  });
+});
+
+describe('une vérification refusée ne remplace pas la proposition', () => {
+  it('`reserver` accepté, puis `annuler_reservation` refusé dans le même message : le bouton réserve, il n’annule rien', async () => {
+    const creneau = await chat.creerCreneau();
+    const lea = await chat.seConnecter('lea');
+    const { corps } = await message(chat, lea, [
+      demandeOutils([reserver(creneau), { nom: 'annuler_reservation', parametres: { reservations: [999_999] } }]),
+      reponseTexte('Clique sur « Confirmer ».'),
+    ]);
+
+    const action = corps.actionEnAttente;
+    expect(action?.resume).toMatch(/^Réserver /);
+    const { rows } = await chat.db.query<{ outil: string }>('SELECT outil FROM actions_en_attente WHERE id = $1', [action?.id]);
+    expect(rows[0]?.outil).toBe('reserver');
   });
 });
 

@@ -1,6 +1,6 @@
 /**
  * Page du chat (SPEC.md, « Sorties », « Validation humaine » et « Gestion des erreurs et limites d'exécution »).
- * Elle envoie les messages au back et affiche le fil : messages, réponses du bot, cartes des créneaux,
+ * Elle envoie les messages au back et affiche le fil : messages, réponses du bot, cartes des créneaux et des réservations,
  * propositions à confirmer, résultats des clics et refus. Elle ne décide rien : le back et le serveur d'outils décident.
  * Chaque ouverture de la page commence une nouvelle conversation : ce qui est affiché correspond toujours à ce que le bot sait.
  */
@@ -22,6 +22,7 @@ import {
 } from '@creno/shared';
 import { BoutonsConfirmation } from '../../components/boutons-confirmation/boutons-confirmation';
 import { CarteCreneau } from '../../components/carte-creneau/carte-creneau';
+import { CarteReservation } from '../../components/carte-reservation/carte-reservation';
 import { TexteProgressif } from '../../components/texte-progressif/texte-progressif';
 import { Api, ErreurApi, TEXTE_SERVICE_INJOIGNABLE } from '../../services/api';
 import { Session } from '../../services/session';
@@ -29,7 +30,7 @@ import { Session } from '../../services/session';
 /**
  * Un élément du fil :
  * - `personne` : un message envoyé ;
- * - `bot` : une réponse du bot, avec ses cartes et sa proposition ; `ecrit` passe à vrai quand le texte a fini de s'écrire ;
+ * - `bot` : une réponse du bot, avec ses cartes (créneaux, réservations) et sa proposition ; `ecrit` passe à vrai quand le texte a fini de s'écrire ;
  * - `clic` : le résultat d'un clic, écrit par le code ;
  * - `refus` : une erreur ou un refus du back (message en cours, limite atteinte, service indisponible…), avec son texte.
  */
@@ -41,7 +42,7 @@ type Entree =
 
 @Component({
   selector: 'app-chat',
-  imports: [BoutonsConfirmation, CarteCreneau, TexteProgressif],
+  imports: [BoutonsConfirmation, CarteCreneau, CarteReservation, TexteProgressif],
   templateUrl: './chat.html',
   styleUrl: './chat.css',
 })

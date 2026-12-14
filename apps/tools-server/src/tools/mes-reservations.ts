@@ -22,7 +22,7 @@ import { lirePersonnes, proteger, resultat, TEXTES_NON_ANNULABLE, verifierProfil
 export const NOM_OUTIL = OUTIL_MES_RESERVATIONS.nom;
 
 /** Description lue par le modèle, partagée avec le back (@creno/shared). */
-const DESCRIPTION = OUTIL_MES_RESERVATIONS.description;
+const DESCRIPTION = `${OUTIL_MES_RESERVATIONS.description} ${OUTIL_MES_RESERVATIONS.complementResponsable}`;
 
 /**
  * Liste les réservations pour la personne du jeton.

@@ -1,0 +1,73 @@
+<!-- Formulaire d'un créneau. Les noms des champs sont ceux des paramètres des outils : titre, type, lieuId… -->
+<form #formulaire class="formulaire" (submit)="envoyer($event, formulaire)">
+  @if (creneau(); as modifie) {
+    <h2>Modifier « {{ modifie.titre }} »</h2>
+    <p class="rappel">
+      Actuellement : {{ quand() }}, {{ modifie.site }}, {{ libelles.espace[modifie.espace] }}. Laisse vide ce qui ne change pas.
+    </p>
+  } @else {
+    <h2>Ajouter un créneau</h2>
+  }
+
+  <div class="champs">
+    <div class="champ large">
+      <label for="titre">Titre</label>
+      <input type="text" id="titre" name="titre" [required]="ajout()" />
+    </div>
+
+    <div class="champ">
+      <label for="type">Type</label>
+      <select id="type" name="type" [required]="ajout()">
+        <option value="">{{ ajout() ? 'Choisis un type' : 'Inchangé' }}</option>
+        @for (type of types; track type) {
+          <option [value]="type">{{ libelles.type[type] }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="champ">
+      <label for="lieu">Lieu</label>
+      <select id="lieu" name="lieuId" [required]="ajout()">
+        <option value="">{{ ajout() ? 'Choisis un lieu' : 'Inchangé' }}</option>
+        @for (lieu of lieux(); track lieu.id) {
+          <option [value]="lieu.id">{{ lieu.site }}, {{ libelles.espace[lieu.espace] }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="champ">
+      <label for="jour">Jour</label>
+      <input type="date" id="jour" name="jour" [required]="ajout()" />
+    </div>
+
+    <div class="champ">
+      <label for="heure-debut">Début (heure de Bruxelles)</label>
+      <input type="time" id="heure-debut" name="heureDebut" [required]="ajout()" />
+    </div>
+
+    <div class="champ">
+      <label for="heure-fin">Fin, le même jour</label>
+      <input type="time" id="heure-fin" name="heureFin" [required]="ajout()" />
+    </div>
+
+    <div class="champ">
+      <label for="niveau">Niveau requis</label>
+      <select id="niveau" name="niveauRequis" [required]="ajout()">
+        <option value="">{{ ajout() ? 'Choisis un niveau' : 'Inchangé' }}</option>
+        @for (niveau of niveaux; track niveau) {
+          <option [value]="niveau">{{ libelles.niveau[niveau] }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="champ">
+      <label for="places">Nombre de places</label>
+      <input type="number" id="places" name="nombrePlaces" min="1" step="1" [required]="ajout()" />
+    </div>
+  </div>
+
+  <div class="boutons">
+    <button type="submit" [disabled]="enCours()">{{ enCours() ? 'Vérification…' : 'Vérifier' }}</button>
+    <button type="button" class="secondaire" (click)="fermeture.emit()">Fermer</button>
+  </div>
+</form>

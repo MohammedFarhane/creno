@@ -4,11 +4,13 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  annulerReservationParametresSchema,
   chatDemandeSchema,
   confirmationDemandeSchema,
   connexionDemandeSchema,
   creneauAfficheSchema,
   erreurReponseSchema,
+  mesReservationsParametresSchema,
 } from './echanges.js';
 import { MESSAGE_MAX_CARACTERES } from './settings.js';
 
@@ -132,5 +134,31 @@ describe('creneauAfficheSchema', () => {
     expect(creneauAfficheSchema.safeParse({ ...creneau, debut: '2026-12-19T09:00:00' }).success).toBe(
       false,
     );
+  });
+});
+
+describe('paramètres des réservations (mes_reservations, annuler_reservation)', () => {
+  it('annuler : accepte une liste choisie ou « toutes »', () => {
+    expect(annulerReservationParametresSchema.safeParse({ reservations: [3] }).success).toBe(true);
+    expect(annulerReservationParametresSchema.safeParse({ reservations: [3, 7] }).success).toBe(true);
+    expect(annulerReservationParametresSchema.safeParse({ reservations: 'toutes' }).success).toBe(true);
+  });
+
+  it('annuler : refuse une liste vide, un autre mot que « toutes » ou un identifiant invalide', () => {
+    expect(annulerReservationParametresSchema.safeParse({ reservations: [] }).success).toBe(false);
+    expect(annulerReservationParametresSchema.safeParse({ reservations: 'tout' }).success).toBe(false);
+    expect(annulerReservationParametresSchema.safeParse({ reservations: [0] }).success).toBe(false);
+    expect(annulerReservationParametresSchema.safeParse({}).success).toBe(false);
+  });
+
+  it('le membre visé passe le schéma : c’est le serveur d’outils qui le réserve au responsable', () => {
+    expect(annulerReservationParametresSchema.safeParse({ reservations: 'toutes', membreViseId: 4 }).success).toBe(true);
+    expect(mesReservationsParametresSchema.safeParse({ membreViseId: 4 }).success).toBe(true);
+    expect(mesReservationsParametresSchema.safeParse({}).success).toBe(true);
+  });
+
+  it('refuse une identité glissée sous un autre nom', () => {
+    expect(mesReservationsParametresSchema.safeParse({ membreId: 4 }).success).toBe(false);
+    expect(annulerReservationParametresSchema.safeParse({ reservations: [3], membreId: 4 }).success).toBe(false);
   });
 });

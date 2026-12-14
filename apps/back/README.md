@@ -137,13 +137,14 @@ Limites connues :
 - Une action expirée garde le statut « en attente » en base jusqu'au clic suivant ou à la proposition suivante, qui la passent en « expirée ». Aucune tâche ne la ferme à l'heure dite : le résultat pour la personne est le même.
 - Un appel au modèle commencé sous un plafond va jusqu'au bout : le total peut dépasser le plafond du coût d'un appel (moins d'un millième de dollar avec Haiku).
 - Le comportement du vrai modèle (ton, refus des questions hors sujet, résistance à l'injection) n'est pas vérifié par ces tests : c'est le rôle du jeu de tests de référence, qui coûte de l'argent et se lance après accord. Un essai à la main du 10 décembre 2026 (4 messages et un clic, 6 appels au modèle, environ 24 000 tokens en entrée, 0,003 $) a donné des réponses correctes : créneaux et météo repris du serveur, niveau professionnel écarté, avertissement des 24 h, poème refusé.
-- Sous Windows, le processus qui exécute les tests s'arrête parfois brutalement (code 3221226505, un plantage de Node lui-même). Cela arrive sur un fichier différent à chaque fois, dans le back comme dans le serveur d'outils, environ une fois sur quatre juste après `npm run build`, rarement sinon. Aucun test n'échoue : relancer la série suffit. Cause non trouvée (rien dans le journal d'événements de Windows) : à surveiller.
+- Sous Windows, le processus qui exécute les tests s'arrête parfois brutalement (code 3221226505, un plantage de Node lui-même). Cela arrive sur un fichier différent à chaque fois, dans le back comme dans le serveur d'outils. Aucun test n'échoue : relancer la série suffit. Le plantage semble lié aux nombreuses connexions vers la base de test, pas au code de Créno : dans le conteneur Linux (`docker compose --profile test run --rm --build tests`), 10 lancements complets n'ont donné aucun arrêt. Détails des essais : README du serveur d'outils, « Tests ».
 
 ## Commandes (PowerShell, depuis la racine du dépôt)
 
 ```powershell
 npm run build                    # compile tout
 npm run test -w @creno/back      # tests du back (démarre la base de test)
+docker compose --profile test run --rm --build tests  # tests du serveur d'outils et du back, dans Linux
 npm run typecheck -w @creno/back # vérification des types
 ```
 

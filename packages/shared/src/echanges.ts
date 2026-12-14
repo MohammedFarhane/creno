@@ -10,6 +10,7 @@ import {
   critereMeteoSchema,
   espaceSchema,
   niveauSchema,
+  origineReservationSchema,
   profilSchema,
   statutCreneauSchema,
   typeCreneauSchema,
@@ -247,3 +248,121 @@ export const reserverResultatSchema = z.strictObject({
   reservationId: z.int().positive().nullable(),
 });
 export type ReserverResultat = z.infer<typeof reserverResultatSchema>;
+
+// --- Réservations de la personne, et leur annulation (étape 2) ------------------------------
+// SPEC.md, « Annuler et modifier » et « Outils et périmètre de chaque outil » (décisions du 10 et du 14 décembre 2026).
+
+export const OUTIL_MES_RESERVATIONS = {
+  nom: 'mes_reservations',
+  description:
+    'Liste les réservations à venir de la personne connectée, dans l’ordre chronologique, et dit pour chacune ' +
+    'si elle peut encore être annulée. Le responsable peut aussi voir celles d’un membre, en donnant membreViseId. ' +
+    'Les valeurs sont calculées par le serveur : ne les modifie pas.',
+} as const;
+
+export const OUTIL_ANNULER_RESERVATION = {
+  nom: 'annuler_reservation',
+  description:
+    'Prépare l’annulation de réservations à venir : une, plusieurs choisies par la personne, ou toutes. ' +
+    'Montre d’abord les réservations avec mes_reservations et laisse la personne choisir. Rien n’est écrit : ' +
+    'le serveur vérifie les règles et rend un résumé, puis la personne confirme elle-même par un bouton. ' +
+    'Le responsable peut aussi annuler celles d’un membre, en donnant membreViseId.',
+} as const;
+
+/**
+ * Membre visé par le responsable. Ce n'est jamais l'identité de la personne qui agit : elle vient du jeton.
+ * Un membre qui envoie ce paramètre est refusé par le serveur d'outils.
+ */
+const membreViseIdSchema = z
+  .int()
+  .positive()
+  .optional()
+  .describe('Réservé au responsable : identifiant du membre concerné. À omettre pour ses propres réservations.');
+
+/** Le membre visé, tel que le serveur d'outils l'a trouvé : de quoi le nommer dans la réponse. */
+export const membreViseSchema = z.strictObject({
+  id: z.int().positive(),
+  nom: z.string(),
+});
+export type MembreVise = z.infer<typeof membreViseSchema>;
+
+/**
+ * Une réservation active à venir, avec sa séance. `annulable` est décidé par le code pour la personne
+ * qui demande (le responsable n'est pas tenu par les 24 h) ; `remarque` dit pourquoi elle ne l'est plus.
+ */
+export const reservationAfficheeSchema = z.strictObject({
+  id: z.int().positive(),
+  creneauId: z.int().positive(),
+  titre: z.string(),
+  type: typeCreneauSchema,
+  debut: dateHeureSchema,
+  fin: dateHeureSchema,
+  site: z.string(),
+  espace: espaceSchema,
+  origine: origineReservationSchema,
+  annulable: z.boolean(),
+  remarque: z.string().nullable(),
+});
+export type ReservationAffichee = z.infer<typeof reservationAfficheeSchema>;
+
+/** Paramètres de `mes_reservations` : rien pour ses propres réservations ; le membre visé, pour le responsable. */
+export const mesReservationsParametresSchema = z.strictObject({
+  membreViseId: membreViseIdSchema,
+});
+export type MesReservationsParametres = z.infer<typeof mesReservationsParametresSchema>;
+
+/** Résultat de `mes_reservations`. `membreVise` est vide quand la personne regarde ses propres réservations. */
+export const mesReservationsResultatSchema = z.strictObject({
+  membreVise: membreViseSchema.nullable(),
+  reservations: z.array(reservationAfficheeSchema),
+});
+export type MesReservationsResultat = z.infer<typeof mesReservationsResultatSchema>;
+
+/** Valeur qui demande d'annuler toutes les réservations à venir. */
+export const TOUTES_LES_RESERVATIONS = 'toutes';
+
+/** Paramètres de `annuler_reservation` : les réservations choisies, ou « toutes ». */
+export const annulerReservationParametresSchema = z.strictObject({
+  reservations: z
+    .union([z.literal(TOUTES_LES_RESERVATIONS), z.array(z.int().positive()).min(1)])
+    .describe(
+      'Identifiants des réservations choisies par la personne, tels que mes_reservations les donne, ' +
+        'ou "toutes" pour toutes ses réservations à venir.',
+    ),
+  membreViseId: membreViseIdSchema,
+});
+export type AnnulerReservationParametres = z.infer<typeof annulerReservationParametresSchema>;
+
+/**
+ * Raisons d'un refus d'annulation, décidées par le code :
+ * - `reservation_introuvable` : une réservation demandée n'est pas une réservation active de la personne concernée ;
+ * - `aucune_reservation` : « toutes », mais il n'y a aucune réservation à venir ;
+ * - `plus_annulable` : aucune des réservations demandées ne peut encore être annulée.
+ */
+export const RAISONS_REFUS_ANNULATION = ['reservation_introuvable', 'aucune_reservation', 'plus_annulable'] as const;
+export const raisonRefusAnnulationSchema = z.enum(RAISONS_REFUS_ANNULATION);
+export type RaisonRefusAnnulation = z.infer<typeof raisonRefusAnnulationSchema>;
+
+/**
+ * Issue de `annuler_reservation` :
+ * - `a_confirmer` : vérification à blanc, rien n'est écrit ;
+ * - `annulees` : écrites, après le clic et une nouvelle vérification ;
+ * - `refusee` : rien n'est écrit.
+ */
+export const STATUTS_RESULTAT_ANNULER = ['a_confirmer', 'annulees', 'refusee'] as const;
+
+/**
+ * Résultat de `annuler_reservation`. `reservationIds` donne les réservations qui seront annulées (à blanc)
+ * ou qui l'ont été (après le clic) : jamais celles qui ne peuvent plus l'être, citées dans les avertissements.
+ * Le back doit garder cette liste précise comme paramètres de l'action à confirmer : le clic annule alors
+ * exactement ce que le résumé montre, même si « toutes » avait été demandé.
+ */
+export const annulerReservationResultatSchema = z.strictObject({
+  statut: z.enum(STATUTS_RESULTAT_ANNULER),
+  membreVise: membreViseSchema.nullable(),
+  reservationIds: z.array(z.int().positive()),
+  resume: z.string(),
+  avertissements: z.array(z.string()),
+  raisonRefus: raisonRefusAnnulationSchema.nullable(),
+});
+export type AnnulerReservationResultat = z.infer<typeof annulerReservationResultatSchema>;

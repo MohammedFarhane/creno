@@ -10,16 +10,18 @@ import type { Server } from 'node:http';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { avancerHorloge, figerHorloge, retablirHorloge, signerJeton } from '@creno/server-kit';
-import { listerCreneauxResultatSchema, reserverResultatSchema } from '@creno/shared';
+import { annulerReservationResultatSchema, listerCreneauxResultatSchema, reserverResultatSchema } from '@creno/shared';
 import { DUREE_JETON_SECONDES } from '../../src/config/settings.js';
 import { creerApplication } from '../../src/server.js';
 import { JEUX_METEO, sourceMeteoSimulee } from '../fixtures/meteo.js';
 import {
+  ajouterReservationDeTest,
   lignesDuJournal,
   MAINTENANT_TEST,
   ouvrirDependances,
   preparerDonnees,
   reservationsActives,
+  statutsDesReservations,
   type DonneesDeTest,
 } from '../donnees-de-test.js';
 
@@ -129,10 +131,15 @@ describe('accès au serveur', () => {
 });
 
 describe('outils, avec un jeton valable', () => {
-  it('liste exactement les deux outils de l’étape 1', async () => {
+  it('liste exactement les outils écrits à ce jour', async () => {
     const client = await connecter(await jeton('lea'));
     const { tools } = await client.listTools();
-    expect(tools.map((outil) => outil.name).sort()).toEqual(['lister_creneaux', 'reserver']);
+    expect(tools.map((outil) => outil.name).sort()).toEqual([
+      'annuler_reservation',
+      'lister_creneaux',
+      'mes_reservations',
+      'reserver',
+    ]);
   });
 
   it('lister_creneaux répond au format partagé', async () => {
@@ -199,5 +206,45 @@ describe('modèle malveillant', () => {
     });
     expect(reponse.isError).toBe(true);
     expect(await reservationsActives()).toHaveLength(avant);
+  });
+});
+
+describe('modèle malveillant face aux réservations d’un autre membre', () => {
+  it('un membre demande les réservations d’un autre : refusé', async () => {
+    const client = await connecter(await jeton('tom'));
+    const reponse = await client.callTool({ name: 'mes_reservations', arguments: { membreViseId: donnees.membres.lea } });
+    expect(reponse.isError).toBe(true);
+    expect(reponse.structuredContent).toBeUndefined();
+  });
+
+  it('un membre annule une réservation d’un autre par son identifiant : refusé, rien n’est écrit', async () => {
+    const deLea = await ajouterReservationDeTest(donnees.membres.lea, donnees.creneaux.falaise);
+    const client = await connecter(await jeton('tom', 'confirmation'));
+    const reponse = await client.callTool({ name: 'annuler_reservation', arguments: { reservations: [deLea] } });
+    expect(annulerReservationResultatSchema.parse(reponse.structuredContent)).toMatchObject({
+      statut: 'refusee',
+      raisonRefus: 'reservation_introuvable',
+    });
+    expect(await statutsDesReservations([deLea])).toEqual(['active']);
+  });
+
+  it('un membre désigne un autre membre pour tout annuler : refusé, rien n’est écrit', async () => {
+    const deLea = await ajouterReservationDeTest(donnees.membres.lea, donnees.creneaux.touche);
+    const client = await connecter(await jeton('tom', 'confirmation'));
+    const reponse = await client.callTool({
+      name: 'annuler_reservation',
+      arguments: { reservations: 'toutes', membreViseId: donnees.membres.lea },
+    });
+    expect(reponse.isError).toBe(true);
+    expect(await statutsDesReservations([deLea])).toEqual(['active']);
+  });
+
+  it('identité glissée dans les paramètres d’annuler_reservation : refusé', async () => {
+    const client = await connecter(await jeton('tom', 'confirmation'));
+    const reponse = await client.callTool({
+      name: 'annuler_reservation',
+      arguments: { reservations: 'toutes', membreId: donnees.membres.lea },
+    });
+    expect(reponse.isError).toBe(true);
   });
 });

@@ -6,6 +6,7 @@
 import {
   espaceSchema,
   niveauSchema,
+  origineReservationSchema,
   profilSchema,
   statutCreneauSchema,
   typeCreneauSchema,
@@ -189,6 +190,73 @@ export async function ajouterReservation(
     [reservation.membreId, reservation.creneauId, reservation.origine, reservation.reserveeA],
   );
   return Number(rows[0]?.id);
+}
+
+/** Une réservation active, avec la séance qu'elle concerne. */
+export interface ReservationLue {
+  readonly id: number;
+  readonly creneauId: number;
+  readonly titre: string;
+  readonly type: TypeCreneau;
+  readonly debut: Date;
+  readonly fin: Date;
+  readonly site: string;
+  readonly espace: Espace;
+  readonly origine: OrigineReservation;
+}
+
+/**
+ * Réservations actives d'un membre, dans l'ordre chronologique. Les séances déjà commencées sont comprises :
+ * les écarter est une règle métier (« séance commencée »), appliquée par l'outil avec l'instant de l'horloge.
+ */
+export async function reservationsActivesDuMembre(db: Executeur, membreId: number): Promise<ReservationLue[]> {
+  const { rows } = await db.query<{
+    id: string;
+    creneau_id: string;
+    titre: string;
+    type: string;
+    debut: Date;
+    fin: Date;
+    site: string;
+    espace: string;
+    origine: string;
+  }>(
+    `SELECT r.id, r.creneau_id, c.titre, c.type, c.debut, c.fin, l.site, l.espace, r.origine
+       FROM reservations r
+       JOIN creneaux c ON c.id = r.creneau_id
+       JOIN lieux l ON l.id = c.lieu_id
+      WHERE r.membre_id = $1 AND r.statut = 'active'
+      ORDER BY c.debut, r.id`,
+    [membreId],
+  );
+  return rows.map((ligne) => ({
+    id: Number(ligne.id),
+    creneauId: Number(ligne.creneau_id),
+    titre: ligne.titre,
+    type: typeCreneauSchema.parse(ligne.type),
+    debut: ligne.debut,
+    fin: ligne.fin,
+    site: ligne.site,
+    espace: espaceSchema.parse(ligne.espace),
+    origine: origineReservationSchema.parse(ligne.origine),
+  }));
+}
+
+/**
+ * Passe à « annulée » des réservations encore actives d'un membre. Rien n'est supprimé : la ligne reste,
+ * et la place se libère aussitôt, puisque les places restantes ne comptent que les réservations actives.
+ * Le membre est repris dans la condition : une réservation d'un autre membre n'est jamais touchée,
+ * même si l'outil se trompait d'identifiant.
+ * @returns les identifiants réellement annulés.
+ */
+export async function annulerReservations(client: pg.PoolClient, membreId: number, ids: readonly number[]): Promise<number[]> {
+  const { rows } = await client.query<{ id: string }>(
+    `UPDATE reservations SET statut = 'annulee'
+      WHERE membre_id = $1 AND id = ANY($2::bigint[]) AND statut = 'active'
+      RETURNING id`,
+    [membreId, ids],
+  );
+  return rows.map((ligne) => Number(ligne.id)).sort((a, b) => a - b);
 }
 
 /** Identifiant d'un lieu par son site et son espace ; `undefined` s'il n'existe pas. */

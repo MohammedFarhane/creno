@@ -194,12 +194,17 @@ describe('profil et identité', () => {
     expect((await lignesDuJournal('refus_garde_fou')).at(-1)).toMatchObject({ garde: 'membre_inconnu', outil: 'reserver' });
   });
 
-  it('un jeton au nom d’un membre inexistant : refus', async () => {
+  it('un jeton au nom d’un membre inexistant : refus, écrit au journal sans membre, avec l’identifiant du jeton', async () => {
     const { dependances, fermer } = ouvrirDependances(sourceMeteoSimulee(JEUX_METEO.beauTemps));
     fermetures.push(fermer);
     const reponse = await reserver({ creneauId: donnees.creneaux.salleDemain }, identite(999_999, 'membre', 'confirmation'), dependances);
     expect(reponse.isError).toBe(true);
     expect(await reservationsActives()).toHaveLength(1);
+    expect((await lignesDuJournal('refus_garde_fou')).at(-1)).toEqual({
+      garde: 'membre_inconnu',
+      outil: 'reserver',
+      membreIdDuJeton: 999_999,
+    });
   });
 });
 

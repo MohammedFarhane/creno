@@ -4,7 +4,7 @@ Le serveur d'outils de Créno : la **seule porte** vers les créneaux et les ré
 
 Il a quatre entrées :
 
-1. `src/server.ts` : le serveur MCP, en HTTP Streamable. Deux outils à l'étape 1 (`lister_creneaux`, `reserver`), douze à la fin ;
+1. `src/server.ts` : le serveur MCP, en HTTP Streamable. Quatre outils à ce jour (`lister_creneaux`, `reserver`, `mes_reservations`, `annuler_reservation`), douze à la fin ;
 2. `src/scheduler.ts` : le planificateur (étape 4, pas encore écrit) ;
 3. `src/migrate.ts` : applique les migrations de la base, puis s'arrête ;
 4. `src/demo.ts` : ajoute les créneaux de démonstration, puis s'arrête.
@@ -14,7 +14,7 @@ Il a quatre entrées :
 | Fichier | Rôle |
 |---|---|
 | `src/config/settings.ts` | Réglages métier : seuils météo (CS-5), horizon de 7 jours, délai de 24 h, mémoire météo, limites d'Open-Meteo, période de `lister_creneaux`, durée du jeton |
-| `src/rules/` | Les règles métier, et nulle part ailleurs : places restantes, niveau minimum, chevauchement, séance commencée, délai de 24 h, verdict météo |
+| `src/rules/` | Les règles métier, et nulle part ailleurs : places restantes, niveau minimum, chevauchement, séance commencée, délai de 24 h, annulation permise ou non, verdict météo |
 | `src/weather/open-meteo.ts` | Appel à Open-Meteo : adresse construite par le code, délai maximal, nombre d'appels limité, réponse vérifiée |
 | `src/weather/memoire.ts` | Mémoire courte : une prévision gardée 30 minutes par coordonnées |
 | `src/migrate.ts` | Programme de migration : applique les fichiers de `database/migrations` pas encore appliqués, un par transaction, puis règle les deux comptes (droits limités, mots de passe de `.env`) |
@@ -24,7 +24,10 @@ Il a quatre entrées :
 | `src/security/identite.ts` | Vérifie le jeton signé (avec `server-kit`) avant toute requête MCP ; refus 401 et ligne au journal |
 | `src/tools/lister-creneaux.ts` | Outil `lister_creneaux` : créneaux non commencés de la période, places restantes, météo ; annulés visibles du responsable seulement |
 | `src/tools/reserver.ts` | Outil `reserver`, pour un membre ou le responsable (pour lui-même) : vérification à blanc, ou écriture si l'origine est `confirmation`, toutes les règles revérifiées dans une transaction |
-| `src/tools/commun.ts` | Commun aux outils : dépendances, forme des réponses, vérification du profil, erreurs techniques journalisées |
+| `src/tools/commun.ts` | Commun aux outils : dépendances, forme des réponses, vérification du profil, personne qui agit et membre visé par le responsable, description d'une séance, erreurs techniques journalisées |
+| `src/tools/mes-reservations.ts` | Outil `mes_reservations` : réservations actives à venir de la personne, ou d'un membre pour le responsable ; pour chacune, annulable ou non |
+| `src/tools/annuler-reservation.ts` | Outil `annuler_reservation` : une, plusieurs ou toutes les réservations à venir ; vérification à blanc, ou écriture si l'origine est `confirmation`, règles revérifiées dans une transaction |
+| `src/rules/annulation.ts` | Règle d'annulation : séance commencée, 24 h pour un membre, jamais pour le responsable, inscription d'office annulable jusqu'au début |
 | `src/db/pool.ts`, `src/db/requetes.ts` | Connexion avec le compte `creno_tools` et requêtes écrites à l'avance, toutes paramétrées |
 | `src/weather/meteo-seances.ts` | Météo de plusieurs séances : une demande par lieu, en parallèle, puis le verdict de chaque séance |
 | `src/demo/plan-demo.ts` | Plan des créneaux de démonstration : semaine type sur 4 semaines, séance de dernière minute, atelier de 2 places. Fonction pure |
@@ -40,7 +43,7 @@ Il a quatre entrées :
 | `tests/donnees-de-test.ts` | Quatre personnes et onze créneaux autour d'un instant fixe (samedi 12 décembre 2026, 9 h), un par cas de la SPEC |
 | `tests/demo-creneaux.test.ts` | Le script des créneaux sur la vraie base : plan entier, atelier complet, relance sans doublon |
 | `tests/security/connexion-perdue.test.ts` | Une connexion coupée par la base ne fait pas tomber le serveur et n'affiche jamais le mot de passe |
-| `tests/security/serveur-mcp.test.ts` | Le serveur en vrai HTTP face à un modèle malveillant : sans jeton, faux jeton, jeton expiré, identité glissée dans les paramètres, mauvais profil |
+| `tests/security/serveur-mcp.test.ts` | Le serveur en vrai HTTP face à un modèle malveillant : sans jeton, faux jeton, jeton expiré, identité glissée dans les paramètres, mauvais profil, réservations d'un autre membre lues ou annulées |
 | `tests/security/docker.test.ts` | Configuration Docker, lue sans les valeurs de `.env` : seuls 8080, 8025 et 55432 ouverts, sur 127.0.0.1 ; ordre de démarrage ; secrets venus de `.env` ; versions figées ; programmes sans droits d'administrateur |
 
 ## Choix à retenir
@@ -55,9 +58,15 @@ Il a quatre entrées :
 
 **Identité.** Le jeton est vérifié avant que la requête n'atteigne le SDK MCP. On n'utilise pas la protection par jeton du SDK : elle contrôle l'expiration avec l'heure du système, que les tests ne peuvent pas figer. Chaque requête reçoit ensuite un serveur MCP neuf, construit pour l'identité du jeton : les outils la reçoivent de là. Leurs paramètres refusent toute clé inattendue, donc un `membreId` glissé par le modèle fait échouer l'appel.
 
-**Écrire seulement après le clic.** `reserver` n'écrit qu'avec un jeton d'origine `confirmation`, que seule la route du bouton « Confirmer » signera. Depuis le chat ou une page, il vérifie à blanc et rend un résumé écrit par le code.
+**Écrire seulement après le clic.** `reserver` et `annuler_reservation` n'écrivent qu'avec un jeton d'origine `confirmation`, que seule la route du bouton « Confirmer » signera. Depuis le chat ou une page, il vérifie à blanc et rend un résumé écrit par le code.
 
 **Clics simultanés.** L'écriture se fait dans une transaction : on verrouille d'abord le membre, puis le créneau, puis on relit tout avant d'écrire. Deux membres sur la dernière place, ou un membre qui confirme deux séances qui se chevauchent, passent l'un après l'autre : le second voit le premier. Le verrou du créneau est pris dans une requête à part, avant la lecture : relue dans la même requête que l'attente, la base pourrait compter les places sur une photo prise avant la première réservation.
+
+**Annuler : une, plusieurs ou toutes.** La personne choisit des réservations précises (leurs identifiants, donnés par `mes_reservations`) ou « toutes ». Celles qui ne peuvent plus être annulées sont citées dans les avertissements, et seules les autres le sont. Un identifiant qui n'est pas une réservation active du membre concerné fait tout refuser : c'est une erreur du modèle, ou une tentative de toucher à la réservation d'un autre. La requête d'écriture reprend aussi le membre dans sa condition : une réservation d'un autre n'est jamais touchée.
+
+**Le membre visé.** `mes_reservations` et `annuler_reservation` acceptent `membreViseId`, pour le responsable seulement. La personne qui agit vient toujours du jeton. Un membre qui envoie ce paramètre est refusé, et le refus est écrit au journal : le refus se voit et se teste, alors qu'un paramètre ignoré en silence ferait croire au modèle qu'il montre les réservations d'un autre.
+
+**« Réservation prise à moins de 24 h ».** Cette règle de la SPEC ne demande pas de calcul à part : une réservation prise moins de 24 h avant le début reste, ensuite, à moins de 24 h du début. La règle « au plus tard 24 h avant » la couvre déjà.
 
 **Heures pour le modèle.** Les dates rendues au modèle sont en heure de Bruxelles avec leur décalage (`2026-12-13T10:00:00+01:00`) : il n'a aucune conversion à faire, donc aucune à rater.
 

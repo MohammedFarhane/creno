@@ -13,8 +13,10 @@ import { lireEnvServeur } from './config/env.js';
 import { DUREE_JETON_SECONDES, JOURS_DE_PREVISION, MEMOIRE_METEO_MINUTES, OPEN_METEO } from './config/settings.js';
 import { creerPoolOutils } from './db/pool.js';
 import { exigerJeton, identiteDe } from './security/identite.js';
+import { enregistrerAnnulerReservation } from './tools/annuler-reservation.js';
 import type { Dependances } from './tools/commun.js';
 import { enregistrerListerCreneaux } from './tools/lister-creneaux.js';
+import { enregistrerMesReservations } from './tools/mes-reservations.js';
 import { enregistrerReserver } from './tools/reserver.js';
 import { creerMemoireMeteo } from './weather/memoire.js';
 import { chargerPrevisions } from './weather/open-meteo.js';
@@ -30,6 +32,8 @@ export function creerServeurMcp(identite: Identite, dependances: Dependances): M
   const serveur = new McpServer({ name: 'creno-tools-server', version: '0.1.0' });
   enregistrerListerCreneaux(serveur, identite, dependances);
   enregistrerReserver(serveur, identite, dependances);
+  enregistrerMesReservations(serveur, identite, dependances);
+  enregistrerAnnulerReservation(serveur, identite, dependances);
   return serveur;
 }
 

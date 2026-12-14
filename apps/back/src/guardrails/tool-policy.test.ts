@@ -2,13 +2,24 @@
 import { describe, expect, it } from 'vitest';
 import { outilsPermis, verifierAppel } from './tool-policy.js';
 
+const OUTILS_ETAPE_2 = ['lister_creneaux', 'reserver', 'mes_reservations', 'annuler_reservation', 'modifier_reservation'];
+
 describe('outils présentés au modèle', () => {
-  it('membre : lister_creneaux et reserver', () => {
-    expect(outilsPermis('membre').map((outil) => outil.name)).toEqual(['lister_creneaux', 'reserver']);
+  it('membre : les créneaux, et ses réservations à voir, annuler ou modifier', () => {
+    expect(outilsPermis('membre').map((outil) => outil.name)).toEqual(OUTILS_ETAPE_2);
   });
 
-  it('responsable : lister_creneaux et reserver (il réserve pour lui-même)', () => {
-    expect(outilsPermis('responsable').map((outil) => outil.name)).toEqual(['lister_creneaux', 'reserver']);
+  it('responsable : les mêmes outils (ses outils de gestion arrivent à la sous-étape 2.4)', () => {
+    expect(outilsPermis('responsable').map((outil) => outil.name)).toEqual(OUTILS_ETAPE_2);
+  });
+
+  it('membreViseId : présenté au responsable seulement, pour mes_reservations et annuler_reservation', () => {
+    const avecMembreVise = (profil: 'membre' | 'responsable') =>
+      outilsPermis(profil)
+        .filter((outil) => Object.keys(outil.input_schema.properties ?? {}).includes('membreViseId'))
+        .map((outil) => outil.name);
+    expect(avecMembreVise('membre')).toEqual([]);
+    expect(avecMembreVise('responsable')).toEqual(['mes_reservations', 'annuler_reservation']);
   });
 
   it('les schémas refusent toute clé en trop, et ne demandent jamais d’identité', () => {
@@ -27,6 +38,35 @@ describe('vérification d’un appel demandé par le modèle', () => {
 
   it('outil inconnu : refusé', () => {
     expect(verifierAppel('membre', 'supprimer_reservation', {})).toMatchObject({ permis: false, raison: 'outil_inconnu' });
+  });
+
+  it('membreViseId glissé par le modèle d’un membre : refusé, quel que soit l’outil', () => {
+    expect(verifierAppel('membre', 'mes_reservations', { membreViseId: 2 })).toMatchObject({ permis: false, raison: 'parametres_invalides' });
+    expect(verifierAppel('membre', 'annuler_reservation', { reservations: 'toutes', membreViseId: 2 })).toMatchObject({
+      permis: false,
+      raison: 'parametres_invalides',
+    });
+    expect(verifierAppel('membre', 'modifier_reservation', { reservationId: 1, creneauId: 4, membreViseId: 2 })).toMatchObject({
+      permis: false,
+      raison: 'parametres_invalides',
+    });
+  });
+
+  it('membreViseId du responsable : accepté, puis revérifié par le serveur d’outils', () => {
+    expect(verifierAppel('responsable', 'annuler_reservation', { reservations: [3, 5], membreViseId: 2 })).toEqual({
+      permis: true,
+      parametres: { reservations: [3, 5], membreViseId: 2 },
+    });
+    // modifier_reservation n'accepte jamais de membre visé : le responsable ne modifie que ses propres réservations.
+    expect(verifierAppel('responsable', 'modifier_reservation', { reservationId: 1, creneauId: 4, membreViseId: 2 })).toMatchObject({
+      permis: false,
+    });
+  });
+
+  it('annuler_reservation : « toutes » ou une liste non vide, rien d’autre', () => {
+    expect(verifierAppel('membre', 'annuler_reservation', { reservations: 'toutes' })).toMatchObject({ permis: true });
+    expect(verifierAppel('membre', 'annuler_reservation', { reservations: [] })).toMatchObject({ permis: false });
+    expect(verifierAppel('membre', 'annuler_reservation', { reservations: 'tout le club' })).toMatchObject({ permis: false });
   });
 
   it('identifiant de membre glissé dans les paramètres : refusé', () => {

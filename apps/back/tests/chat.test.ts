@@ -80,6 +80,7 @@ describe('réponse du bot', () => {
     expect(await reponseDu(cookie, 'Bonjour')).toEqual({
       texte: 'Salut Léa ! Que puis-je faire pour toi ?',
       creneaux: [],
+      reservations: null,
       actionEnAttente: null,
     });
 

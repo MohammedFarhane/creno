@@ -5,7 +5,7 @@
  */
 import type { CallToolResult } from '@modelcontextprotocol/client';
 import type { Journal } from '@creno/server-kit';
-import { OUTIL_RESERVER, reserverResultatSchema, type ConfirmationDemande, type ConfirmationReponse } from '@creno/shared';
+import type { ConfirmationDemande, ConfirmationReponse } from '@creno/shared';
 import type pg from 'pg';
 import type { Session } from '../auth/sessions.js';
 import { avecContact } from '../agent/contact.js';
@@ -14,6 +14,7 @@ import * as requetes from '../db/requetes.js';
 import { verifierAppel } from '../guardrails/tool-policy.js';
 import { texteDuResultat, type ClientOutils } from '../tools-client/client-outils.js';
 import { empreinteValide } from './empreinte.js';
+import { estUneEcriture, lireEcriture } from './ecritures.js';
 
 /** Ce dont le clic a besoin. */
 export interface DependancesClic {
@@ -120,9 +121,10 @@ async function confirmer(
     return conclure(journal, trace, demande, 'refuse', 'empreinte', TEXTES_CLIC.modifiee);
   }
 
-  // Seul `reserver` passe par le bouton à l'étape 1. Il doit en plus rester permis pour ce profil.
+  // Seuls les outils qui écrivent passent par le bouton. Ils doivent en plus rester permis pour ce profil,
+  // avec des paramètres valides pour lui : un membre ne rejoue jamais un `membreViseId`.
   const verdict = verifierAppel(session.membre.profil, action.outil, action.parametres);
-  if (!verdict.permis || action.outil !== OUTIL_RESERVER.nom) {
+  if (!verdict.permis || !estUneEcriture(action.outil)) {
     await requetes.changerStatutAction(db, action.id, 'en_attente', 'refusee');
     const raison = verdict.permis ? 'outil_sans_confirmation' : verdict.raison;
     await journal.ecrire({ ...trace, type: 'refus_garde_fou', contenu: { garde: 'confirmation', raison, actionId: action.id } });
@@ -160,15 +162,15 @@ async function confirmer(
     contenu: { origine: 'confirmation', actionId: action.id, outil: action.outil, parametres: verdict.parametres, resultat: texteOutil, erreur },
   });
 
-  const lecture = reserverResultatSchema.safeParse(resultat.structuredContent);
-  if (!erreur && lecture.success && lecture.data.statut === 'reservee') {
-    return conclure(journal, trace, demande, 'effectue', 'reservee', [lecture.data.resume, ...lecture.data.avertissements].join('\n'));
+  const lecture = erreur ? null : lireEcriture(action.outil, resultat.structuredContent, verdict.parametres);
+  if (lecture?.statut === 'ecrite') {
+    // Le résumé du serveur, puis ses avertissements : par exemple un e-mail qui n'a pas pu partir.
+    return conclure(journal, trace, demande, 'effectue', lecture.statutOutil, [lecture.resume, ...lecture.avertissements].join('\n'));
   }
   await requetes.changerStatutAction(db, action.id, 'confirmee', 'refusee');
-  if (!erreur && lecture.success && lecture.data.statut === 'refusee') {
-    // Une règle n'est plus respectée (place prise, créneau annulé…) : l'explication vient du serveur d'outils.
-    const raison = lecture.data.raisonRefus ?? 'refusee';
-    return conclure(journal, trace, demande, 'refuse', raison, `${lecture.data.resume} Rien n’a été réservé.`);
+  if (lecture?.statut === 'refusee') {
+    // Une règle n'est plus respectée (place prise, séance passée sous les 24 h…) : l'explication vient du serveur d'outils.
+    return conclure(journal, trace, demande, 'refuse', lecture.raisonRefus ?? 'refusee', lecture.texteRefus);
   }
   await journal.ecrire({ ...trace, type: 'erreur', contenu: { etape: 'confirmation', actionId: action.id, outil: action.outil } });
   return conclure(journal, trace, demande, 'refuse', 'resultat_inattendu', TEXTES_CLIC.echec);

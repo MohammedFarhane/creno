@@ -2,19 +2,20 @@
 
 Front Angular de Créno. Il ne parle qu'au back, par l'API REST ; il n'appelle jamais le modèle ni le serveur d'outils (`SPEC.md`, « Architecture »).
 
-## État actuel : connexion, chat, « Mes réservations » et administration en lecture (sous-étape 2.7a)
+## État actuel : connexion, chat, « Mes réservations » et administration (sous-étape 2.7b)
 
 | Fichier (`src/app/`) | Rôle |
 |---|---|
-| `services/api.ts` | Appels à l'API du back : connexion, session, déconnexion, nouvelle conversation, message, clic, réservations de la page « Mes réservations », créneaux et inscrits de la page d'administration. Chaque réponse est vérifiée avec les schémas partagés de `@creno/shared` ; chaque échec devient une `ErreurApi` avec le message du back |
+| `services/api.ts` | Appels à l'API du back : connexion, session, déconnexion, nouvelle conversation, message, clic, réservations de la page « Mes réservations », créneaux, inscrits, lieux et propositions d'écriture (ajout, modification, annulation) de la page d'administration. Chaque réponse est vérifiée avec les schémas partagés de `@creno/shared` ; chaque échec devient une `ErreurApi` avec le message du back |
 | `services/session.ts` | Qui est connecté (un signal Angular), et les gardes des pages réservées : `exigerConnexion`, et `exigerResponsable` pour l'administration (un membre revient au chat) |
 | `pages/connexion/` | Formulaire e-mail et mot de passe ; affiche le message d'erreur du back tel quel |
-| `pages/administration/` | Page d'administration, réservée au responsable : les créneaux d'une semaine à partir d'aujourd'hui, statut compris, avec « Semaine précédente » et « Semaine suivante », et « Voir les inscrits » sur chaque carte (nom et niveau) |
+| `pages/administration/` | Page d'administration, réservée au responsable : les créneaux d'une semaine à partir d'aujourd'hui, statut compris, avec « Semaine précédente » et « Semaine suivante », et « Voir les inscrits » sur chaque carte (nom et niveau). « Ajouter un créneau », puis « Modifier » et « Annuler ce créneau » sur chaque créneau ouvert : le formulaire, la proposition avec « Confirmer » et « Annuler », et le texte du clic s'affichent à un seul endroit, en haut de la page, qui reçoit le focus |
 | `pages/mon-espace/` | Page « Mes réservations », en lecture seule : le niveau, ou « Responsable », puis une carte par réservation dont la séance n'est pas terminée, sans rien sur l'annulation |
 | `pages/chat/` | Le fil de la conversation, la zone de saisie, « Nouvelle conversation ». Envoie les messages et les clics au back, affiche ses réponses, ses cartes et ses refus |
 | `components/texte-progressif/` | Fait apparaître la réponse du bot lettre par lettre, en 1,5 s au plus |
 | `components/carte-creneau/` | Carte d'un créneau : titre, horaires, type, lieu, niveau requis, places restantes, météo en extérieur ; statut pour le responsable seulement |
 | `components/carte-reservation/` | Carte d'une réservation : titre, horaires, type, lieu, inscription d'office, puis, dans le chat seulement, « Annulable » ou la raison écrite par le serveur d'outils. Pour le responsable qui regarde celles d'un membre, le nom du membre précède les cartes |
+| `components/formulaire-creneau/` | Formulaire d'un créneau, en ajout (chaque champ exigé) ou en modification (vide : seuls les champs remplis changent). Rend les champs remplis à la page, sous les noms des paramètres des outils |
 | `components/boutons-confirmation/` | Proposition à confirmer : résumé et avertissements écrits par le code, heure limite, « Confirmer » et « Annuler ». Un résumé sur plusieurs lignes (annulation multiple, modification) garde ses lignes |
 | `format.ts` | Dates, heures (toujours celles de Bruxelles) et nombres, en français |
 | `jours.ts` | Aujourd'hui à Bruxelles, et le calcul d'un jour plus tard. Seul endroit du front qui lit l'heure |
@@ -62,7 +63,7 @@ Fichiers des tests, hors de l'application : `src/test-setup.ts` (ce que le navig
 - Client HTTP d'Angular, qui utilise l'API `fetch` du navigateur (choix par défaut d'Angular 22).
 - Vérification stricte des gabarits HTML (`strictTemplates`) : une faute de frappe dans un gabarit fait échouer la compilation.
 - `zod` est déclaré dans les dépendances du front, à la même version que le paquet partagé, pour le type des schémas.
-- Tests unitaires avec Vitest, lancés par `ng test`, dans un navigateur simulé (jsdom). Le back est simulé par `HttpTestingController`, l'outil de test d'Angular. 104 tests, et 44 mutations du code (lien, garde, envoi, clic, refus, animation, fuseau, cartes des réservations, page « Mes réservations », page d'administration…) repérées chacune par au moins un test.
+- Tests unitaires avec Vitest, lancés par `ng test`, dans un navigateur simulé (jsdom). Le back est simulé par `HttpTestingController`, l'outil de test d'Angular. 118 tests, et 55 mutations du code (lien, garde, envoi, clic, refus, animation, fuseau, cartes des réservations, page « Mes réservations », page d'administration…) repérées chacune par au moins un test.
 - Dates et nombres mis en forme avec `Intl`, fourni par le navigateur : aucune bibliothèque de dates.
 - Le paquet partagé est importé compilé (`packages/shared/dist`) : compile-le avant le front.
 

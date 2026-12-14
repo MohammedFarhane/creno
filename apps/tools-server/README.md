@@ -4,7 +4,7 @@ Le serveur d'outils de Créno : la **seule porte** vers les créneaux et les ré
 
 Il a quatre entrées :
 
-1. `src/server.ts` : le serveur MCP, en HTTP Streamable. Quatre outils à ce jour (`lister_creneaux`, `reserver`, `mes_reservations`, `annuler_reservation`), douze à la fin ;
+1. `src/server.ts` : le serveur MCP, en HTTP Streamable. Cinq outils à ce jour (`lister_creneaux`, `reserver`, `mes_reservations`, `annuler_reservation`, `modifier_reservation`), douze à la fin ;
 2. `src/scheduler.ts` : le planificateur (étape 4, pas encore écrit) ;
 3. `src/migrate.ts` : applique les migrations de la base, puis s'arrête ;
 4. `src/demo.ts` : ajoute les créneaux de démonstration, puis s'arrête.
@@ -27,6 +27,8 @@ Il a quatre entrées :
 | `src/tools/commun.ts` | Commun aux outils : dépendances, forme des réponses, vérification du profil, personne qui agit et membre visé par le responsable, description d'une séance, erreurs techniques journalisées |
 | `src/tools/mes-reservations.ts` | Outil `mes_reservations` : réservations actives à venir de la personne, ou d'un membre pour le responsable ; pour chacune, annulable ou non |
 | `src/tools/annuler-reservation.ts` | Outil `annuler_reservation` : une, plusieurs ou toutes les réservations à venir ; vérification à blanc, ou écriture si l'origine est `confirmation`, règles revérifiées dans une transaction |
+| `src/tools/modifier-reservation.ts` | Outil `modifier_reservation` : remplace une réservation par une autre séance ; après le clic, nouvelle réservation et annulation de l'ancienne dans une seule transaction |
+| `src/rules/reservation.ts` | Règles de réservation d'un créneau, dans l'ordre de la SPEC, partagées par `reserver` et `modifier_reservation` |
 | `src/rules/annulation.ts` | Règle d'annulation : séance commencée, 24 h pour un membre, jamais pour le responsable, inscription d'office annulable jusqu'au début |
 | `src/db/pool.ts`, `src/db/requetes.ts` | Connexion avec le compte `creno_tools` et requêtes écrites à l'avance, toutes paramétrées |
 | `src/weather/meteo-seances.ts` | Météo de plusieurs séances : une demande par lieu, en parallèle, puis le verdict de chaque séance |
@@ -58,11 +60,13 @@ Il a quatre entrées :
 
 **Identité.** Le jeton est vérifié avant que la requête n'atteigne le SDK MCP. On n'utilise pas la protection par jeton du SDK : elle contrôle l'expiration avec l'heure du système, que les tests ne peuvent pas figer. Chaque requête reçoit ensuite un serveur MCP neuf, construit pour l'identité du jeton : les outils la reçoivent de là. Leurs paramètres refusent toute clé inattendue, donc un `membreId` glissé par le modèle fait échouer l'appel.
 
-**Écrire seulement après le clic.** `reserver` et `annuler_reservation` n'écrivent qu'avec un jeton d'origine `confirmation`, que seule la route du bouton « Confirmer » signera. Depuis le chat ou une page, il vérifie à blanc et rend un résumé écrit par le code.
+**Écrire seulement après le clic.** `reserver`, `annuler_reservation` et `modifier_reservation` n'écrivent qu'avec un jeton d'origine `confirmation`, que seule la route du bouton « Confirmer » signera. Depuis le chat ou une page, il vérifie à blanc et rend un résumé écrit par le code.
 
 **Clics simultanés.** L'écriture se fait dans une transaction : on verrouille d'abord le membre, puis le créneau, puis on relit tout avant d'écrire. Deux membres sur la dernière place, ou un membre qui confirme deux séances qui se chevauchent, passent l'un après l'autre : le second voit le premier. Le verrou du créneau est pris dans une requête à part, avant la lecture : relue dans la même requête que l'attente, la base pourrait compter les places sur une photo prise avant la première réservation.
 
 **Annuler : une, plusieurs ou toutes.** La personne choisit des réservations précises (leurs identifiants, donnés par `mes_reservations`) ou « toutes ». Celles qui ne peuvent plus être annulées sont citées dans les avertissements, et seules les autres le sont. Un identifiant qui n'est pas une réservation active du membre concerné fait tout refuser : c'est une erreur du modèle, ou une tentative de toucher à la réservation d'un autre. La requête d'écriture reprend aussi le membre dans sa condition : une réservation d'un autre n'est jamais touchée.
+
+**Modifier : tout ou rien.** Modifier, c'est réserver la nouvelle séance puis annuler l'ancienne, dans une seule transaction : si l'une des deux écritures échoue, aucune n'est gardée et l'ancienne réservation reste active. La nouvelle séance suit exactement les règles de `reserver` (`rules/reservation.ts`), sauf un point : la séance remplacée ne compte pas comme un chevauchement, puisqu'elle va être annulée. L'ancienne doit pouvoir être annulée (`rules/annulation.ts`). Les verrous sont pris dans le même ordre que `reserver` (la personne, puis le créneau) : deux demandes ne peuvent pas s'attendre l'une l'autre sans fin.
 
 **Le membre visé.** `mes_reservations` et `annuler_reservation` acceptent `membreViseId`, pour le responsable seulement. La personne qui agit vient toujours du jeton. Un membre qui envoie ce paramètre est refusé, et le refus est écrit au journal : le refus se voit et se teste, alors qu'un paramètre ignoré en silence ferait croire au modèle qu'il montre les réservations d'un autre.
 

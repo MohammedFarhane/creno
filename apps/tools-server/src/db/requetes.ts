@@ -30,6 +30,7 @@ export interface CreneauLu {
   readonly niveauRequis: Niveau;
   readonly nombrePlaces: number;
   readonly statut: StatutCreneau;
+  readonly lieuId: number;
   readonly site: string;
   readonly espace: Espace;
   readonly latitude: number;
@@ -47,6 +48,7 @@ interface LigneCreneau {
   niveau_requis: string;
   nombre_places: number;
   statut: string;
+  lieu_id: string;
   site: string;
   espace: string;
   latitude: string;
@@ -56,7 +58,7 @@ interface LigneCreneau {
 
 const SELECTION_CRENEAU = `
   SELECT c.id, c.debut, c.fin, c.type, c.titre, c.niveau_requis, c.nombre_places, c.statut,
-         l.site, l.espace, l.latitude, l.longitude,
+         c.lieu_id, l.site, l.espace, l.latitude, l.longitude,
          (SELECT count(*) FROM reservations r
            WHERE r.creneau_id = c.id AND r.statut = 'active')::int AS reservations_actives
     FROM creneaux c
@@ -73,6 +75,7 @@ function versCreneau(ligne: LigneCreneau): CreneauLu {
     niveauRequis: niveauSchema.parse(ligne.niveau_requis),
     nombrePlaces: ligne.nombre_places,
     statut: statutCreneauSchema.parse(ligne.statut),
+    lieuId: Number(ligne.lieu_id),
     site: ligne.site,
     espace: espaceSchema.parse(ligne.espace),
     latitude: Number(ligne.latitude),
@@ -370,4 +373,53 @@ export async function inscritsDuCreneau(db: Executeur, creneauId: number): Promi
     nom: ligne.nom,
     niveau: ligne.niveau === null ? null : niveauSchema.parse(ligne.niveau),
   }));
+}
+
+/** Un lieu par son identifiant, ou `undefined` s'il n'existe pas. */
+export async function lireLieu(db: Executeur, id: number): Promise<LieuLu | undefined> {
+  const { rows } = await db.query<{ id: string; site: string; espace: string }>('SELECT id, site, espace FROM lieux WHERE id = $1', [id]);
+  const ligne = rows[0];
+  return ligne === undefined ? undefined : { id: Number(ligne.id), site: ligne.site, espace: espaceSchema.parse(ligne.espace) };
+}
+
+/** Les valeurs d'un créneau qu'un ajout ou une modification écrit. */
+export interface ValeursCreneau {
+  readonly debut: Date;
+  readonly fin: Date;
+  readonly type: TypeCreneau;
+  readonly titre: string;
+  readonly lieuId: number;
+  readonly niveauRequis: Niveau;
+  readonly nombrePlaces: number;
+}
+
+/**
+ * Remplace les valeurs d'un créneau encore ouvert. Les réservations ne sont pas touchées.
+ * @returns vrai si le créneau a été modifié ; faux s'il n'est plus ouvert.
+ */
+export async function modifierCreneau(client: pg.PoolClient, id: number, valeurs: ValeursCreneau): Promise<boolean> {
+  const { rowCount } = await client.query(
+    `UPDATE creneaux
+        SET debut = $2, fin = $3, type = $4, titre = $5, lieu_id = $6, niveau_requis = $7, nombre_places = $8
+      WHERE id = $1 AND statut = 'ouvert'`,
+    [id, valeurs.debut, valeurs.fin, valeurs.type, valeurs.titre, valeurs.lieuId, valeurs.niveauRequis, valeurs.nombrePlaces],
+  );
+  return rowCount === 1;
+}
+
+/**
+ * Annule un créneau encore ouvert, puis toutes ses réservations actives : rien n'est supprimé, seuls les statuts changent.
+ * À appeler dans une transaction : les deux changements vont ensemble.
+ * @returns faux si le créneau n'était plus ouvert (rien n'est changé), sinon les membres dont la réservation est annulée.
+ */
+export async function annulerCreneau(client: pg.PoolClient, id: number): Promise<number[] | false> {
+  const creneau = await client.query("UPDATE creneaux SET statut = 'annule' WHERE id = $1 AND statut = 'ouvert'", [id]);
+  if (creneau.rowCount !== 1) {
+    return false;
+  }
+  const { rows } = await client.query<{ membre_id: string }>(
+    "UPDATE reservations SET statut = 'annulee' WHERE creneau_id = $1 AND statut = 'active' RETURNING membre_id",
+    [id],
+  );
+  return rows.map((ligne) => Number(ligne.membre_id));
 }

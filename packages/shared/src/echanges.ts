@@ -528,3 +528,118 @@ export const listeInscritsResultatSchema = z.strictObject({
   inscrits: z.array(inscritSchema),
 });
 export type ListeInscritsResultat = z.infer<typeof listeInscritsResultatSchema>;
+
+// --- Outils du responsable : créneaux (étape 2) ----------------------------------------------
+// SPEC.md, « Le responsable et ses créneaux » et « Outils » (décisions du 14 décembre 2026).
+// Le jour et les heures sont donnés séparément, heure de Bruxelles : le code calcule le décalage horaire, jamais le modèle.
+
+export const OUTIL_AJOUTER_CRENEAU = {
+  nom: 'ajouter_creneau',
+  description:
+    'Réservé au responsable. Prépare l’ajout d’un créneau. Rien n’est écrit : le serveur vérifie les règles et rend ' +
+    'un résumé, puis le responsable confirme lui-même par un bouton. Le lieu vient de lister_lieux. ' +
+    'Le jour au format AAAA-MM-JJ, les heures au format HH:MM, heure de Bruxelles ; la séance tient sur un seul jour.',
+} as const;
+
+export const OUTIL_MODIFIER_CRENEAU = {
+  nom: 'modifier_creneau',
+  description:
+    'Réservé au responsable. Prépare la modification d’un créneau : ne donne que ce qui change. Les réservations ' +
+    'sont gardées et les inscrits prévenus par e-mail. Rien n’est écrit : le serveur vérifie les règles et rend ' +
+    'un résumé, puis le responsable confirme lui-même par un bouton.',
+} as const;
+
+export const OUTIL_ANNULER_CRENEAU = {
+  nom: 'annuler_creneau',
+  description:
+    'Réservé au responsable. Prépare l’annulation d’un créneau : ses réservations seront annulées et les inscrits ' +
+    'prévenus par e-mail. Rien n’est écrit : le serveur vérifie les règles et rend un résumé, puis le responsable ' +
+    'confirme lui-même par un bouton.',
+} as const;
+
+/** Heure de Bruxelles sur 24 heures, au format HH:MM. */
+const heureSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+
+/** Les champs d'un créneau, tels que le responsable les donne. */
+const champsCreneau = {
+  titre: z.string().trim().min(1).describe('Titre de la séance, par exemple « Cours débutant ».'),
+  type: typeCreneauSchema.describe('cours, libre ou sortie. Une sortie a lieu seulement en falaise.'),
+  lieuId: z.int().positive().describe('Numéro du lieu, tel que lister_lieux le donne.'),
+  jour: z.iso.date().describe('Jour de la séance, au format AAAA-MM-JJ.'),
+  heureDebut: heureSchema.describe('Heure de début, au format HH:MM, heure de Bruxelles.'),
+  heureFin: heureSchema.describe('Heure de fin, au format HH:MM, le même jour.'),
+  niveauRequis: niveauSchema.describe('Niveau minimum : debutant, intermediaire ou professionnel.'),
+  nombrePlaces: z.int().positive().describe('Nombre de places, au moins 1.'),
+};
+
+/** Paramètres de `ajouter_creneau` : tous les champs du créneau. */
+export const ajouterCreneauParametresSchema = z.strictObject(champsCreneau);
+export type AjouterCreneauParametres = z.infer<typeof ajouterCreneauParametresSchema>;
+
+/** Paramètres de `modifier_creneau` : le créneau, puis seulement les champs qui changent. */
+export const modifierCreneauParametresSchema = z.strictObject({
+  creneauId: z.int().positive().describe('Identifiant du créneau, tel que lister_creneaux le donne.'),
+  titre: champsCreneau.titre.optional(),
+  type: champsCreneau.type.optional(),
+  lieuId: champsCreneau.lieuId.optional(),
+  jour: champsCreneau.jour.optional(),
+  heureDebut: champsCreneau.heureDebut.optional(),
+  heureFin: champsCreneau.heureFin.optional(),
+  niveauRequis: champsCreneau.niveauRequis.optional(),
+  nombrePlaces: champsCreneau.nombrePlaces.optional(),
+});
+export type ModifierCreneauParametres = z.infer<typeof modifierCreneauParametresSchema>;
+
+/** Paramètres de `annuler_creneau` : le créneau. */
+export const annulerCreneauParametresSchema = z.strictObject({
+  creneauId: z.int().positive().describe('Identifiant du créneau, tel que lister_creneaux le donne.'),
+});
+export type AnnulerCreneauParametres = z.infer<typeof annulerCreneauParametresSchema>;
+
+/**
+ * Raisons d'un refus sur un créneau, toutes décidées par le code :
+ * - `creneau_introuvable`, `creneau_annule`, `seance_commencee` : le créneau à modifier ou à annuler ;
+ * - `lieu_introuvable`, `sortie_hors_falaise`, `horaires_invalides` (fin avant le début), `debut_passe`,
+ *   `places_insuffisantes` (moins de places que de réservations actives) : le créneau tel qu'il serait ;
+ * - `aucun_changement` : une modification qui ne change rien.
+ */
+export const RAISONS_REFUS_CRENEAU = [
+  'creneau_introuvable',
+  'creneau_annule',
+  'seance_commencee',
+  'lieu_introuvable',
+  'sortie_hors_falaise',
+  'horaires_invalides',
+  'debut_passe',
+  'places_insuffisantes',
+  'aucun_changement',
+] as const;
+export const raisonRefusCreneauSchema = z.enum(RAISONS_REFUS_CRENEAU);
+export type RaisonRefusCreneau = z.infer<typeof raisonRefusCreneauSchema>;
+
+/**
+ * Résultat commun aux trois écritures d'un créneau. `a_confirmer` : vérifié à blanc, rien n'est écrit ;
+ * `refuse` : rien n'est écrit. Le résumé est toujours écrit par le code.
+ */
+function resultatCreneauSchema<S extends string>(statutEcrit: S) {
+  return z.strictObject({
+    statut: z.enum(['a_confirmer', statutEcrit, 'refuse']),
+    /** Le créneau concerné ; pour un ajout, vide tant qu'il n'est pas écrit. */
+    creneauId: z.int().positive().nullable(),
+    resume: z.string(),
+    avertissements: z.array(z.string()),
+    raisonRefus: raisonRefusCreneauSchema.nullable(),
+  });
+}
+
+/** Résultat de `ajouter_creneau` : `ajoute` après le clic. */
+export const ajouterCreneauResultatSchema = resultatCreneauSchema('ajoute');
+export type AjouterCreneauResultat = z.infer<typeof ajouterCreneauResultatSchema>;
+
+/** Résultat de `modifier_creneau` : `modifie` après le clic. */
+export const modifierCreneauResultatSchema = resultatCreneauSchema('modifie');
+export type ModifierCreneauResultat = z.infer<typeof modifierCreneauResultatSchema>;
+
+/** Résultat de `annuler_creneau` : `annule` après le clic. */
+export const annulerCreneauResultatSchema = resultatCreneauSchema('annule');
+export type AnnulerCreneauResultat = z.infer<typeof annulerCreneauResultatSchema>;

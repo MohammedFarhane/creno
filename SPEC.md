@@ -1,6 +1,6 @@
 # SPEC — Créno, le chatbot de réservation du VerticalSquad Club
 
-Version : 1.26 · Date : 14 décembre 2026 · Statut : validée · Mode : complet
+Version : 1.27 · Date : 14 décembre 2026 · Statut : validée · Mode : complet
 
 Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
 
@@ -224,12 +224,18 @@ Règles de la table `journal` :
 - Il fixe les paramètres à l'ajout, dont le nombre de places et le niveau requis.
 - Créneau annulé : les réservations passent en « annulée », les inscrits reçoivent un e-mail.
 - Créneau modifié : les réservations sont conservées, les inscrits reçoivent un e-mail qui annonce le changement.
-- `liste_membres` : réservé au responsable, nom et niveau seulement.
-- La liste des inscrits d'une séance est réservée au responsable : nom et niveau de chaque inscrit.
+- `liste_membres` : réservé au responsable. Numéro, nom et niveau de chaque compte de profil membre, figurants compris ; jamais l'e-mail. Le numéro sert seulement aux outils (`membreViseId`) : le bot ne l'écrit pas (décision du 14 décembre 2026).
+- La liste des inscrits d'une séance est réservée au responsable : numéro, nom et niveau de chaque inscrit, c'est-à-dire de chaque réservation active (décision du 14 décembre 2026).
+- Un créneau ajouté commence après maintenant : une séance passée ou déjà commencée est refusée, avec l'explication (décision du 14 décembre 2026).
+- Deux créneaux au même lieu et à la même heure sont permis : aucune règle ne l'interdit (décision du 14 décembre 2026).
+- `modifier_creneau` change le titre, le type, le lieu, les horaires, le niveau requis ou le nombre de places. Un créneau annulé ou déjà commencé ne se modifie pas (décision du 14 décembre 2026).
+- Une modification qui rend un inscrit non conforme (niveau trop bas, chevauchement avec une autre de ses séances) garde sa réservation. Le responsable en est averti avant le clic, avec le nom des inscrits concernés (décision du 14 décembre 2026).
+- Un créneau déjà commencé, ou déjà annulé, ne s'annule pas : refusé (décision du 14 décembre 2026).
+- L'e-mail d'une modification montre seulement ce qui change, avant et après, et dit que la réservation est gardée. Si l'envoi échoue pour des inscrits après les 3 essais, la modification reste faite et le responsable voit leurs noms, par exemple : « Problème technique : l'e-mail d'avis n'a pas pu être envoyé à Léa Martin et Tom Dubois, mais la modification est bien enregistrée. » De même pour une annulation (décision du 14 décembre 2026).
 - `lister_creneaux` montre aussi au responsable les créneaux annulés ou annulés pour météo. Chaque créneau porte alors son statut, pour qu'un créneau annulé se distingue clairement d'un créneau ouvert, dans le chat comme sur la page d'administration. Le membre ne voit que les créneaux ouverts.
 
 ### Le bot
-- Il tutoie, sur un ton chaleureux et sympathique.
+- Il tutoie, sur un ton chaleureux et sympathique. Les textes écrits par le code (résumés, refus, avertissements, e-mails) tutoient aussi (décision du 14 décembre 2026).
 - Il écrit en texte simple, sans Markdown (ni astérisques, ni titres, ni tableaux) : le site affiche son texte tel quel. Les listes à tirets restent permises.
 - À une question hors sujet, y compris sur lui-même ou son fonctionnement, il répond en une phrase ce qu'il peut faire, sans donner la raison du refus (constaté à l'essai du 10 décembre 2026).
 - Il parle de ce qui sert à la personne, jamais de son fonctionnement ni de ses outils : il n'annonce pas ce qui n'arrive pas (« pas d'avertissement ») et ne rappelle pas le profil ni les droits. Il ne recopie pas le résumé de la réservation, déjà affiché au-dessus du bouton « Confirmer » (constaté à l'essai du 10 décembre 2026).
@@ -245,6 +251,7 @@ Règles de la table `journal` :
 - Réservations de la personne (étape 2, `mes_reservations`) : la page du membre reste, et le bot peut aussi les lister dans le chat (décision du 10 décembre 2026). Il les montre clairement, sans gros bloc de texte : une phrase au plus, et chaque réservation dans une carte, comme les créneaux (décision du 14 décembre 2026).
 - Chaque carte de réservation affiche : titre, type, date, horaires, site et espace, « Inscription d'office » le cas échéant, puis « Annulable » ou la raison donnée par le code quand elle ne l'est plus. Quand le responsable regarde celles d'un membre, le nom du membre précède les cartes.
 - Le responsable s'en sert pour ses propres réservations. Il peut aussi voir les réservations à venir d'un membre qu'il désigne, pour en annuler (décision du 14 décembre 2026).
+- Listes de membres ou d'inscrits, pour le responsable : une ligne courte par personne, écrite par le bot, avec le nom et le niveau, sans le numéro (décision du 14 décembre 2026).
 - Les cartes affichées sous la réponse sont les créneaux rendus par `lister_creneaux` pendant ce message, sans doublon, et les réservations rendues par le dernier appel à `mes_reservations` de ce message, tels que le serveur d'outils les a calculés. Le texte du modèle ne les modifie jamais.
 - Chaque créneau présenté affiche : titre, type, date, horaires, site et espace, intérieur ou extérieur, niveau requis, places restantes, météo prévue pour l'extérieur. Pour le responsable, s'y ajoute le statut : ouvert, annulé ou annulé pour météo, affiché de façon visible.
 - La réponse du bot apparaît lettre par lettre, en 1,5 s au plus. L'effet est seulement visuel : la réponse est déjà arrivée en entier. Si le système demande moins d'animations, elle s'affiche d'un coup. Les cartes et les boutons apparaissent une fois le texte écrit (décision du 10 décembre 2026).
@@ -268,7 +275,7 @@ Règles de la table `journal` :
 - Tous les e-mails arrivent dans Mailpit.
 - Ton : tutoiement, comme le bot. Texte simple, sans HTML. Expéditeur : « VerticalSquad Club <ne-pas-repondre@verticalsquad.example> », valeur des réglages ; le domaine `.example` est réservé aux exemples et n'appartient à personne (décisions du 14 décembre 2026).
 - Quand le responsable annule des réservations d'un membre, seul le membre reçoit l'avis : le responsable voit déjà le résultat à l'écran (décision du 14 décembre 2026).
-- L'e-mail part une fois l'écriture validée en base, jamais avant. Si l'envoi échoue, le code réessaie : 3 essais au total, 5 s au plus chacun, 1 s de pause entre deux. Après le dernier échec, l'écriture reste faite, l'échec est journalisé (sorte d'e-mail, destinataire par son identifiant, code d'erreur ; jamais l'adresse ni le texte) et la personne voit sous le résultat, par exemple : « Problème technique : l'e-mail de confirmation n'a pas pu être envoyé, mais votre réservation est bien enregistrée dans vos séances. » Variantes écrites par le code pour la modification, l'annulation et l'avis au membre (décision du 14 décembre 2026).
+- L'e-mail part une fois l'écriture validée en base, jamais avant. Si l'envoi échoue, le code réessaie : 3 essais au total, 5 s au plus chacun, 1 s de pause entre deux. Après le dernier échec, l'écriture reste faite, l'échec est journalisé (sorte d'e-mail, destinataire par son identifiant, code d'erreur ; jamais l'adresse ni le texte) et la personne voit sous le résultat, par exemple : « Problème technique : l'e-mail de confirmation n'a pas pu être envoyé, mais ta réservation est bien enregistrée dans tes séances. » Variantes écrites par le code pour la modification, l'annulation et l'avis au membre (décision du 14 décembre 2026).
 - Les comptes figurants de la démonstration ne reçoivent pas d'e-mail : leur réservation de l'atelier est une donnée de démonstration.
 
 ## 6. Outils et périmètre de chaque outil
@@ -284,8 +291,8 @@ Règles de la table `journal` :
 | `ajouter_creneau` | responsable | écriture, avec bouton | 2 |
 | `modifier_creneau` | responsable | écriture, avec bouton | 2 |
 | `annuler_creneau` | responsable | écriture, avec bouton | 2 |
-| `liste_membres` | responsable | lecture, nom et niveau | 2 |
-| `liste_inscrits` | responsable | lecture, nom et niveau | 2 |
+| `liste_membres` | responsable | lecture : numéro, nom et niveau | 2 |
+| `liste_inscrits` | responsable | lecture : numéro, nom et niveau | 2 |
 | `rechercher_documents` | tous | lecture | 3 |
 
 - Le serveur expose 12 outils. Le schéma d'origine en prévoyait 8 : cet écart est accepté. Un outil de plus reste possible, à condition de l'inscrire d'abord dans ce tableau.
@@ -843,3 +850,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.24 — 14 décembre 2026 — tests du serveur d'outils et du back aussi dans Linux : conteneur `tests` (profil `test`), étape `tests` du `Dockerfile` du serveur d'outils, réseau `tests` à part avec `postgres-test`. Raison : plantage rare du processus des tests sous Windows.
 - 1.25 — 14 décembre 2026 — e-mails de l'étape 2 : tutoiement, expéditeur `ne-pas-repondre@verticalsquad.example`, avis au seul membre quand le responsable annule pour lui ; envoi après l'écriture, 3 essais, puis journal et message à la personne ; `nodemailer` 10.6.7 figé ; conteneur `mailpit-test` (profil `test`, `127.0.0.1:51025` et `58025`) ; pas d'e-mail aux figurants de la démonstration.
 - 1.26 — 14 décembre 2026 — réservations dans le chat en cartes, avec ce qu'elles affichent ; trois écritures passent par le bouton à l'étape 2 ; l'annulation garde la liste précise ; `membreViseId` retiré des paramètres d'un membre dès le back.
+- 1.27 — 14 décembre 2026 — outils du responsable : `liste_membres` et `liste_inscrits` donnent aussi le numéro (jamais l'e-mail), membres seulement, figurants compris ; listes en lignes courtes écrites par le bot ; créneau ajouté seulement dans le futur ; deux créneaux au même lieu permis ; champs de `modifier_creneau` ; inscrit non conforme gardé, avec avertissement ; créneau commencé ou annulé jamais annulé ; e-mail aux inscrits limité à ce qui change, noms des inscrits non prévenus montrés au responsable ; textes écrits par le code au tutoiement.

@@ -2,15 +2,16 @@
 import { describe, expect, it } from 'vitest';
 import { outilsPermis, verifierAppel } from './tool-policy.js';
 
-const OUTILS_ETAPE_2 = ['lister_creneaux', 'reserver', 'mes_reservations', 'annuler_reservation', 'modifier_reservation'];
+const OUTILS_MEMBRE = ['lister_creneaux', 'reserver', 'mes_reservations', 'annuler_reservation', 'modifier_reservation'];
+const OUTILS_RESPONSABLE = [...OUTILS_MEMBRE, 'lister_lieux', 'liste_membres', 'liste_inscrits'];
 
 describe('outils présentés au modèle', () => {
   it('membre : les créneaux, et ses réservations à voir, annuler ou modifier', () => {
-    expect(outilsPermis('membre').map((outil) => outil.name)).toEqual(OUTILS_ETAPE_2);
+    expect(outilsPermis('membre').map((outil) => outil.name)).toEqual(OUTILS_MEMBRE);
   });
 
-  it('responsable : les mêmes outils (ses outils de gestion arrivent à la sous-étape 2.4)', () => {
-    expect(outilsPermis('responsable').map((outil) => outil.name)).toEqual(OUTILS_ETAPE_2);
+  it('responsable : les mêmes outils, plus les lieux, les membres et les inscrits', () => {
+    expect(outilsPermis('responsable').map((outil) => outil.name)).toEqual(OUTILS_RESPONSABLE);
   });
 
   it('membreViseId : présenté au responsable seulement, pour mes_reservations et annuler_reservation', () => {
@@ -25,7 +26,7 @@ describe('outils présentés au modèle', () => {
   it('le modèle d’un membre ne lit jamais le nom membreViseId, même dans une description', () => {
     expect(JSON.stringify(outilsPermis('membre'))).not.toContain('membreViseId');
     const descriptions = outilsPermis('responsable').filter((outil) => outil.description?.includes('membreViseId'));
-    expect(descriptions.map((outil) => outil.name)).toEqual(['mes_reservations', 'annuler_reservation']);
+    expect(descriptions.map((outil) => outil.name)).toEqual(['mes_reservations', 'annuler_reservation', 'liste_membres', 'liste_inscrits']);
   });
 
   it('les schémas refusent toute clé en trop, et ne demandent jamais d’identité', () => {
@@ -40,6 +41,14 @@ describe('outils présentés au modèle', () => {
 describe('vérification d’un appel demandé par le modèle', () => {
   it('appel permis : paramètres validés', () => {
     expect(verifierAppel('membre', 'reserver', { creneauId: 4 })).toEqual({ permis: true, parametres: { creneauId: 4 } });
+  });
+
+  it('outils du responsable demandés pour un membre : interdits, même sans paramètre', () => {
+    expect(verifierAppel('membre', 'liste_membres', {})).toMatchObject({ permis: false, raison: 'outil_interdit' });
+    expect(verifierAppel('membre', 'lister_lieux', {})).toMatchObject({ permis: false, raison: 'outil_interdit' });
+    expect(verifierAppel('membre', 'liste_inscrits', { creneauId: 4 })).toMatchObject({ permis: false, raison: 'outil_interdit' });
+    expect(verifierAppel('responsable', 'liste_inscrits', { creneauId: 4 })).toEqual({ permis: true, parametres: { creneauId: 4 } });
+    expect(verifierAppel('responsable', 'liste_membres', { profil: 'membre' })).toMatchObject({ permis: false });
   });
 
   it('outil inconnu : refusé', () => {

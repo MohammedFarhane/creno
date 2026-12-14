@@ -142,11 +142,28 @@ describe('outils, avec un jeton valable', () => {
     const { tools } = await client.listTools();
     expect(tools.map((outil) => outil.name).sort()).toEqual([
       'annuler_reservation',
+      'liste_inscrits',
+      'liste_membres',
       'lister_creneaux',
+      'lister_lieux',
       'mes_reservations',
       'modifier_reservation',
       'reserver',
     ]);
+  });
+
+  it('outils du responsable appelés avec le jeton d’un membre : tous refusés, aucun nom ni lieu transmis', async () => {
+    const client = await connecter(await jeton('lea'));
+    for (const [name, args] of [
+      ['lister_lieux', {}],
+      ['liste_membres', {}],
+      ['liste_inscrits', { creneauId: donnees.creneaux.complet }],
+    ] as const) {
+      const reponse = await client.callTool({ name, arguments: args });
+      expect(reponse.isError).toBe(true);
+      expect(reponse.structuredContent).toBeUndefined();
+      expect(JSON.stringify(reponse.content)).not.toMatch(/Zoé|Namur/);
+    }
   });
 
   it('lister_creneaux répond au format partagé', async () => {

@@ -85,7 +85,7 @@ describe('vérification à blanc, puis écriture après le clic', () => {
       membreVise: null,
       reservationIds: [lea.salleDemain],
       resume:
-        'Annuler votre réservation : « Grimpe libre du dimanche » (séance libre), dimanche 13 décembre 2026, de 10:00 à 12:00, Liège, salle.',
+        'Annuler ta réservation : « Grimpe libre du dimanche » (séance libre), dimanche 13 décembre 2026, de 10:00 à 12:00, Liège, salle.',
       avertissements: [],
       raisonRefus: null,
     });
@@ -128,7 +128,7 @@ describe('une, plusieurs ou toutes, au choix de la personne', () => {
     const aBlanc = await annuler('lea', { reservations: [lea.falaise, lea.salleDemain] });
     expect(aBlanc.reservationIds).toEqual([lea.salleDemain, lea.falaise]);
     expect(aBlanc.resume).toBe(
-      'Annuler vos 2 réservations :\n' +
+      'Annuler tes 2 réservations :\n' +
         '- « Grimpe libre du dimanche » (séance libre), dimanche 13 décembre 2026, de 10:00 à 12:00, Liège, salle\n' +
         '- « Sortie à Freÿr » (sortie), lundi 14 décembre 2026, de 10:00 à 13:00, Rochers de Freÿr, falaise',
     );
@@ -153,7 +153,7 @@ describe('une, plusieurs ou toutes, au choix de la personne', () => {
     expect(await annuler('tom', { reservations: 'toutes' })).toMatchObject({
       statut: 'refusee',
       raisonRefus: 'aucune_reservation',
-      resume: 'Vous n’avez aucune réservation à venir.',
+      resume: 'Tu n’as aucune réservation à venir.',
     });
   });
 });
@@ -162,7 +162,7 @@ describe('règle des 24 h pour un membre', () => {
   it('une réservation choisie dans moins de 24 h est signalée, et seules les autres sont annulées', async () => {
     const aBlanc = await annuler('lea', { reservations: [lea.murCeSoir, lea.salleDemain] });
     expect(aBlanc.reservationIds).toEqual([lea.salleDemain]);
-    expect(aBlanc.resume).toContain('Annuler votre réservation : « Grimpe libre du dimanche »');
+    expect(aBlanc.resume).toContain('Annuler ta réservation : « Grimpe libre du dimanche »');
     expect(aBlanc.avertissements).toHaveLength(1);
     const apres = await annuler('lea', { reservations: [lea.murCeSoir, lea.salleDemain] }, 'confirmation');
     expect(apres.reservationIds).toEqual([lea.salleDemain]);

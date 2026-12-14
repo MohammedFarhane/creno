@@ -28,12 +28,12 @@ export interface Avis {
  */
 export const TEXTES_ECHEC_EMAIL = {
   reservation:
-    'Problème technique : l’e-mail de confirmation n’a pas pu être envoyé, mais votre réservation est bien enregistrée dans vos séances.',
+    'Problème technique : l’e-mail de confirmation n’a pas pu être envoyé, mais ta réservation est bien enregistrée dans tes séances.',
   modification:
-    'Problème technique : l’e-mail de confirmation n’a pas pu être envoyé, mais votre modification est bien enregistrée dans vos séances.',
+    'Problème technique : l’e-mail de confirmation n’a pas pu être envoyé, mais ta modification est bien enregistrée dans tes séances.',
   annulation: (nombre: number): string =>
     `Problème technique : l’e-mail de confirmation n’a pas pu être envoyé, mais ${
-      nombre === 1 ? 'votre annulation est bien enregistrée' : 'vos annulations sont bien enregistrées'
+      nombre === 1 ? 'ton annulation est bien enregistrée' : 'tes annulations sont bien enregistrées'
     }.`,
   avisAnnulation: (nom: string, nombre: number): string =>
     `Problème technique : l’e-mail d’avis à ${nom} n’a pas pu être envoyé, mais ${

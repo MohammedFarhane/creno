@@ -2,7 +2,7 @@
 
 Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne touche jamais aux créneaux ni aux réservations : il passe par le serveur d'outils.
 
-**État actuel (sous-étape 2.5)** : connexion, sessions et nouvelle conversation ; chat et agent (Claude, boucle d'outils, garde-fous, historique, limites) ; bouton « Confirmer » (actions en attente, empreinte, clic) ; réservations vues, annulées et modifiées depuis le chat ; script des comptes de démonstration.
+**État actuel (sous-étape 2.4a)** : connexion, sessions et nouvelle conversation ; chat et agent (Claude, boucle d'outils, garde-fous, historique, limites) ; bouton « Confirmer » (actions en attente, empreinte, clic) ; réservations vues, annulées et modifiées depuis le chat ; lieux, membres et inscrits pour le responsable ; script des comptes de démonstration.
 
 ## Contenu actuel
 
@@ -25,7 +25,7 @@ Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne
 | `src/agent/prompts/system.md` | Le texte des consignes, en français. La compilation le copie dans `dist`. Le bot y est prié d'écrire en texte simple, sans Markdown : le front affiche son texte tel quel |
 | `src/agent/historique.ts` | Reconstruit la conversation à partir du journal : les 20 derniers messages, avec leurs appels d'outils |
 | `src/guardrails/input.ts` | Message reçu : 1 000 caractères au plus, aucune clé en trop |
-| `src/guardrails/tool-policy.ts` | Liste blanche des outils selon le profil, avec les paramètres permis à chaque profil, et vérification de chaque appel demandé par le modèle |
+| `src/guardrails/tool-policy.ts` | Liste blanche des outils selon le profil, avec les paramètres permis à chaque profil, et vérification de chaque appel demandé par le modèle. Les outils du responsable n'ont de paramètres que pour lui |
 | `src/guardrails/isolation.ts` | Balises autour du message et des résultats d'outils ; leur contenu ne peut pas fermer la balise |
 | `src/guardrails/budget.ts` | Coût de chaque appel, plafonds (0,10 $ par conversation, 2 $ par jour pour les membres), 20 messages par jour, textes des limites |
 | `src/tools-client/client-outils.ts` | Client MCP vers le serveur d'outils : une connexion, un jeton signé neuf à chaque appel |
@@ -123,7 +123,7 @@ Mot de passe commun : la valeur de `DEMO_PASSWORD` dans ton `.env`.
 
 ## Tests
 
-183 tests, sans appel au vrai modèle : un faux modèle joue Claude, y compris un Claude malveillant. Le serveur d'outils est le vrai, lancé dans les tests. Docker Desktop doit être lancé : ils utilisent la même base de test que le serveur d'outils (`127.0.0.1:55432`), et le même Mailpit de test pour les e-mails envoyés après un clic.
+186 tests, sans appel au vrai modèle : un faux modèle joue Claude, y compris un Claude malveillant. Le serveur d'outils est le vrai, lancé dans les tests. Docker Desktop doit être lancé : ils utilisent la même base de test que le serveur d'outils (`127.0.0.1:55432`), et le même Mailpit de test pour les e-mails envoyés après un clic.
 
 Pour vérifier que les tests servent vraiment, des protections ont été retirées une par une. À chaque fois, au moins un test a échoué :
 
@@ -133,7 +133,8 @@ Pour vérifier que les tests servent vraiment, des protections ont été retiré
 - bouton « Confirmer » (22) : action d'un autre membre ou d'une ancienne conversation acceptée, délai ignoré ou 10 minutes pile acceptées, empreinte non vérifiée ou calculée sans la clé secrète, clés non triées, changement de statut non atomique, action non prise avant l'appel, origine « chat » au clic, liste blanche non revérifiée, outil sans bouton accepté, action non remise en attente après une panne, refus non noté, « Annuler » sans changer le statut, première vérification gardée au lieu de la dernière, action créée malgré une réponse impossible, refus qui efface la proposition, ancienne action non fermée, texte du clic absent de l'historique, réponses du bot non réunies, délai de 100 minutes ;
 - résultat du clic dans l'historique (6) : remis du côté du bot, sans balise, balise non neutralisée, tours du même côté jamais réunis, réunion oubliée après des résultats d'outils, consigne du clic retirée ;
 - un message à la fois (5) : garde retirée, membre libéré seulement en cas de succès, membre jamais libéré, garde par conversation au lieu du membre, garde pour tout le monde ;
-- réservations dans le chat (5) : paramètres du modèle gardés au lieu de la liste précise, `membreViseId` laissé au membre, bouton limité à `reserver`, texte de refus répété, vérification refusée qui remplace la proposition.
+- réservations dans le chat (5) : paramètres du modèle gardés au lieu de la liste précise, `membreViseId` laissé au membre, bouton limité à `reserver`, texte de refus répété, vérification refusée qui remplace la proposition ;
+- lectures du responsable (1) : `liste_membres` présenté au modèle d'un membre.
 
 Limites connues :
 

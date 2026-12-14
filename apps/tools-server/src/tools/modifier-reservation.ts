@@ -80,7 +80,7 @@ export function deciderModification(situation: Situation, membre: MembreLu, inst
   if (ancienne === undefined) {
     return {
       ok: false,
-      refus: { raison: 'reservation_introuvable', explication: 'Cette réservation ne fait pas partie de vos réservations actives.' },
+      refus: { raison: 'reservation_introuvable', explication: 'Cette réservation ne fait pas partie de tes réservations actives.' },
     };
   }
   const raison = raisonNonAnnulable(ancienne, instant, membre.profil === 'responsable', DELAI_ANNULATION_HEURES);
@@ -149,7 +149,7 @@ async function verifierABlanc(
     statut: 'a_confirmer',
     reservationId: parametres.reservationId,
     creneauId: parametres.creneauId,
-    resume: `Remplacer votre réservation ${decrireSeance(decision.ancienne)}\npar ${decrireSeance(decision.creneau)}.`,
+    resume: `Remplacer ta réservation ${decrireSeance(decision.ancienne)}\npar ${decrireSeance(decision.creneau)}.`,
     avertissements: avertissementsReservation(decision.creneau, instant, meteo, membre.profil === 'responsable'),
     raisonRefus: null,
     nouvelleReservationId: null,

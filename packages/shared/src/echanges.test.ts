@@ -10,8 +10,12 @@ import {
   connexionDemandeSchema,
   creneauAfficheSchema,
   erreurReponseSchema,
+  inscritSchema,
+  listeInscritsParametresSchema,
+  membreListeSchema,
   mesReservationsParametresSchema,
   modifierReservationParametresSchema,
+  sansParametreSchema,
 } from './echanges.js';
 import { MESSAGE_MAX_CARACTERES } from './settings.js';
 
@@ -174,5 +178,24 @@ describe('paramètres de modifier_reservation', () => {
   it('refuse un membre glissé dans les paramètres : le responsable ne modifie que pour lui-même', () => {
     expect(modifierReservationParametresSchema.safeParse({ reservationId: 3, creneauId: 8, membreViseId: 4 }).success).toBe(false);
     expect(modifierReservationParametresSchema.safeParse({ reservationId: 3, creneauId: 8, membreId: 4 }).success).toBe(false);
+  });
+});
+
+describe('lectures du responsable', () => {
+  it('un membre listé n’a jamais d’e-mail : une clé de plus fait refuser le résultat', () => {
+    expect(membreListeSchema.safeParse({ id: 3, nom: 'Léa Martin', niveau: 'intermediaire' }).success).toBe(true);
+    expect(membreListeSchema.safeParse({ id: 3, nom: 'Léa Martin', niveau: 'intermediaire', email: 'lea@example.org' }).success).toBe(false);
+    expect(inscritSchema.safeParse({ id: 3, nom: 'Léa Martin', niveau: null, email: 'lea@example.org' }).success).toBe(false);
+  });
+
+  it('sans paramètre : tout paramètre glissé est refusé', () => {
+    expect(sansParametreSchema.safeParse({}).success).toBe(true);
+    expect(sansParametreSchema.safeParse({ profil: 'responsable' }).success).toBe(false);
+  });
+
+  it('liste_inscrits : un créneau, et rien d’autre', () => {
+    expect(listeInscritsParametresSchema.safeParse({ creneauId: 8 }).success).toBe(true);
+    expect(listeInscritsParametresSchema.safeParse({ creneauId: 8, membreViseId: 3 }).success).toBe(false);
+    expect(listeInscritsParametresSchema.safeParse({}).success).toBe(false);
   });
 });

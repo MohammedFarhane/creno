@@ -90,7 +90,7 @@ describe('annuler depuis le chat', () => {
     const r2 = await ajouterReservationDeTest(chat.donnees.membres.tom, await chat.creerCreneau());
 
     const action = await proposerEcriture(tom, 'annuler_reservation', { reservations: 'toutes' });
-    expect(action.resume).toMatch(/^Annuler vos 2 réservations :\n- /);
+    expect(action.resume).toMatch(/^Annuler tes 2 réservations :\n- /);
     expect(await parametresDe(action.id)).toEqual({ reservations: [r1, r2] });
 
     const r3 = await ajouterReservationDeTest(chat.donnees.membres.tom, await chat.creerCreneau());
@@ -121,7 +121,7 @@ describe('annuler depuis le chat', () => {
 
     expect(await cliquer(chat, lea, action.id)).toEqual({
       resultat: 'refuse',
-      texte: 'Cette demande vise une réservation qui ne fait pas partie de vos réservations actives. Rien n’est annulé.',
+      texte: 'Cette demande vise une réservation qui ne fait pas partie de tes réservations actives. Rien n’est annulé.',
     });
     expect(await statutDe(chat, action.id)).toBe('refusee');
   });

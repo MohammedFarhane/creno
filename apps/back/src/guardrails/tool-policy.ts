@@ -8,15 +8,20 @@ import type Anthropic from '@anthropic-ai/sdk';
 import * as z from 'zod';
 import {
   annulerReservationParametresSchema,
+  listeInscritsParametresSchema,
   listerCreneauxParametresSchema,
   mesReservationsParametresSchema,
   modifierReservationParametresSchema,
   OUTIL_ANNULER_RESERVATION,
+  OUTIL_LISTE_INSCRITS,
+  OUTIL_LISTE_MEMBRES,
   OUTIL_LISTER_CRENEAUX,
+  OUTIL_LISTER_LIEUX,
   OUTIL_MES_RESERVATIONS,
   OUTIL_MODIFIER_RESERVATION,
   OUTIL_RESERVER,
   reserverParametresSchema,
+  sansParametreSchema,
   type Profil,
 } from '@creno/shared';
 
@@ -39,7 +44,10 @@ interface OutilConnu {
  */
 const sansMembreVise = { membreViseId: true } as const;
 
-/** Liste blanche des outils de l'étape 2 à ce jour. Toute autre demande du modèle est refusée. */
+/**
+ * Liste blanche des outils de l'étape 2 à ce jour. Toute autre demande du modèle est refusée.
+ * Les outils du responsable n'ont de paramètres que pour lui : le modèle d'un membre ne les voit pas.
+ */
 const OUTILS: readonly OutilConnu[] = [
   { ...OUTIL_LISTER_CRENEAUX, parametres: { membre: listerCreneauxParametresSchema, responsable: listerCreneauxParametresSchema } },
   { ...OUTIL_RESERVER, parametres: { membre: reserverParametresSchema, responsable: reserverParametresSchema } },
@@ -55,6 +63,9 @@ const OUTILS: readonly OutilConnu[] = [
     ...OUTIL_MODIFIER_RESERVATION,
     parametres: { membre: modifierReservationParametresSchema, responsable: modifierReservationParametresSchema },
   },
+  { ...OUTIL_LISTER_LIEUX, parametres: { responsable: sansParametreSchema } },
+  { ...OUTIL_LISTE_MEMBRES, parametres: { responsable: sansParametreSchema } },
+  { ...OUTIL_LISTE_INSCRITS, parametres: { responsable: listeInscritsParametresSchema } },
 ];
 
 /**

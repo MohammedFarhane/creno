@@ -170,7 +170,7 @@ describe('serveur d’e-mails en panne (décision du 14 décembre 2026)', () => 
     expect(resultat.statut).toBe('reservee');
     expect(resultat.avertissements).toEqual([TEXTES_ECHEC_EMAIL.reservation]);
     expect(resultat.avertissements[0]).toBe(
-      'Problème technique : l’e-mail de confirmation n’a pas pu être envoyé, mais votre réservation est bien enregistrée dans vos séances.',
+      'Problème technique : l’e-mail de confirmation n’a pas pu être envoyé, mais ta réservation est bien enregistrée dans tes séances.',
     );
     const ecrites = await reservationsActives();
     expect(ecrites.some((ligne) => ligne.creneau_id === String(donnees.creneaux.salleDemain))).toBe(true);
@@ -231,7 +231,7 @@ describe('serveur d’e-mails en panne (décision du 14 décembre 2026)', () => 
     const id = await ajouterReservationDeTest(donnees.membres.lea, donnees.creneaux.salleDemain);
     const resultat = await annulerPour('lea', { reservations: [id] }, posteEnPanne());
     expect(resultat.avertissements).toEqual([
-      'Problème technique : l’e-mail de confirmation n’a pas pu être envoyé, mais votre annulation est bien enregistrée.',
+      'Problème technique : l’e-mail de confirmation n’a pas pu être envoyé, mais ton annulation est bien enregistrée.',
     ]);
   });
 });

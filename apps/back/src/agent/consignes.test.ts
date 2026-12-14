@@ -60,6 +60,11 @@ describe('consignes du bot', () => {
     expect(lea).toContain('Ne fais donc jamais la liste des réservations dans ton texte.');
   });
 
+  it('listes de personnes : une ligne courte par personne, jamais le numéro du membre', () => {
+    expect(lea).toContain('une ligne courte par personne');
+    expect(lea).toContain("N'écris jamais le numéro d'un membre");
+  });
+
   it('au responsable, aucun contact : il est lui-même le contact de repli', () => {
     const claire = consignesSysteme({ nom: 'Claire Dumont', profil: 'responsable', niveau: null }, SAMEDI_9H);
     expect(claire).not.toContain(TELEPHONE_RESPONSABLE);

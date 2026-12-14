@@ -1,8 +1,8 @@
 /**
  * Préparation lancée une fois avant tous les tests du serveur d'outils :
- * démarre le conteneur de la base de test (s'il ne tourne pas déjà), puis remet la base à zéro.
+ * démarre les conteneurs de la base de test et du Mailpit de test (s'ils ne tournent pas déjà), puis remet la base à zéro.
  * Sur le poste, Docker Desktop doit être lancé. Dans le conteneur « tests », il n'y a pas de commande docker :
- * Docker Compose a déjà attendu que la base de test soit prête (depends_on).
+ * Docker Compose a déjà attendu que la base et Mailpit soient prêts (depends_on).
  */
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -16,14 +16,14 @@ export default async function preparationGlobale(): Promise<void> {
     return;
   }
   try {
-    execFileSync('docker', ['compose', '--profile', 'test', 'up', '--detach', '--wait', 'postgres-test'], {
+    execFileSync('docker', ['compose', '--profile', 'test', 'up', '--detach', '--wait', 'postgres-test', 'mailpit-test'], {
       cwd: RACINE_DU_DEPOT,
       stdio: 'pipe',
     });
   } catch (erreur) {
     const detail = erreur instanceof Error ? erreur.message : String(erreur);
     throw new Error(
-      `Impossible de démarrer la base de test. Docker Desktop est-il lancé ? Détail : ${detail}`,
+      `Impossible de démarrer la base de test et Mailpit. Docker Desktop est-il lancé ? Détail : ${detail}`,
     );
   }
   await remettreAZero();

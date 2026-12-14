@@ -2,7 +2,7 @@
   "name": "@creno/server-kit",
   "version": "0.1.0",
   "private": true,
-  "description": "Outillage commun au back et au serveur d'outils, sans règle métier : horloge, jeton signé, journal.",
+  "description": "Outillage commun au back et au serveur d'outils, sans règle métier : horloge, jeton signé, journal, envoi d'e-mails.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -20,6 +20,7 @@
   "dependencies": {
     "@creno/shared": "0.1.0",
     "jose": "6.3.1",
+    "nodemailer": "10.6.7",
     "zod": "4.6.7"
   }
 }

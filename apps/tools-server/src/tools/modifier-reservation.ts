@@ -1,7 +1,8 @@
 /**
  * Outil `modifier_reservation` : remplacer une réservation à venir de la personne du jeton par une autre séance.
  * Profils : membre ; responsable, pour lui-même. Après le clic, la nouvelle réservation et l'annulation de l'ancienne
- * sont écrites ensemble. SPEC.md, « Annuler et modifier » (décision du 14 décembre 2026 pour le responsable).
+ * sont écrites ensemble, puis l'e-mail de confirmation part. SPEC.md, « Annuler et modifier » (décision du
+ * 14 décembre 2026 pour le responsable).
  */
 import type { McpServer, CallToolResult } from '@modelcontextprotocol/server';
 import { maintenant, type Identite } from '@creno/server-kit';
@@ -17,6 +18,8 @@ import { DELAI_ANNULATION_HEURES } from '../config/settings.js';
 import { dansUneTransaction, type Executeur } from '../db/pool.js';
 import * as requetes from '../db/requetes.js';
 import type { CreneauLu, MembreLu, ReservationLue, SeanceReservee } from '../db/requetes.js';
+import { repondreApresEcriture, TEXTES_ECHEC_EMAIL, type Avis } from '../mail/envoyer.js';
+import { modeleModification } from '../mail/modeles.js';
 import { raisonNonAnnulable, type RaisonNonAnnulable } from '../rules/annulation.js';
 import { CRENEAU_INTROUVABLE, deciderReservation } from '../rules/reservation.js';
 import {
@@ -125,7 +128,7 @@ export async function modifierReservation(
     return personnes.refus;
   }
   return identite.origine === 'confirmation'
-    ? modifierPourDeBon(parametres, personnes.acteur, dependances)
+    ? modifierPourDeBon(parametres, personnes.acteur, identite, dependances)
     : verifierABlanc(parametres, personnes.acteur, identite, dependances);
 }
 
@@ -158,50 +161,62 @@ async function verifierABlanc(
  * Écriture après le clic, dans une seule transaction : la personne puis le nouveau créneau sont verrouillés
  * (même ordre que `reserver`), tout est relu et revérifié, puis la nouvelle réservation est ajoutée et l'ancienne
  * annulée. Si l'une des deux écritures échoue, la transaction est défaite : l'ancienne réservation reste active.
+ * L'e-mail part une fois la transaction validée, jamais avant.
  */
 async function modifierPourDeBon(
   parametres: ModifierReservationParametres,
   membre: MembreLu,
+  identite: Identite,
   dependances: Dependances,
 ): Promise<CallToolResult> {
-  return dansUneTransaction(dependances.db, async (client) => {
-    await requetes.verrouillerMembre(client, membre.id);
-    await requetes.verrouillerCreneau(client, parametres.creneauId);
-    const instant = maintenant();
-    const decision = deciderModification(await lireSituation(client, parametres, membre), membre, instant);
-    if (!decision.ok) {
-      return refusee(parametres, decision.refus);
-    }
+  const ecriture = await dansUneTransaction(
+    dependances.db,
+    async (client): Promise<{ donnees: ModifierReservationResultat; avis: Avis | null }> => {
+      await requetes.verrouillerMembre(client, membre.id);
+      await requetes.verrouillerCreneau(client, parametres.creneauId);
+      const instant = maintenant();
+      const decision = deciderModification(await lireSituation(client, parametres, membre), membre, instant);
+      if (!decision.ok) {
+        return { donnees: donneesRefus(parametres, decision.refus), avis: null };
+      }
 
-    const nouvelleReservationId = await requetes.ajouterReservation(client, {
-      membreId: membre.id,
-      creneauId: decision.creneau.id,
-      origine: 'membre',
-      reserveeA: instant,
-    });
-    const annulees = await requetes.annulerReservations(client, membre.id, [decision.ancienne.id]);
-    if (annulees.length !== 1) {
-      // Impossible sous le verrou de la personne ; si cela arrivait, la transaction est défaite.
-      throw new Error('L’ancienne réservation n’a pas pu être annulée : modification abandonnée.');
-    }
-    const donnees: ModifierReservationResultat = {
-      statut: 'modifiee',
-      reservationId: parametres.reservationId,
-      creneauId: parametres.creneauId,
-      resume:
-        `Réservation modifiée : ${decrireSeance(decision.creneau)}.\n` +
-        `Ancienne réservation annulée : ${decrireSeance(decision.ancienne)}.`,
-      avertissements: avertissementsReservation(decision.creneau, instant, null, membre.profil === 'responsable'),
-      raisonRefus: null,
-      nouvelleReservationId,
-    };
-    return resultat(donnees);
-  });
+      const nouvelleReservationId = await requetes.ajouterReservation(client, {
+        membreId: membre.id,
+        creneauId: decision.creneau.id,
+        origine: 'membre',
+        reserveeA: instant,
+      });
+      const annulees = await requetes.annulerReservations(client, membre.id, [decision.ancienne.id]);
+      if (annulees.length !== 1) {
+        // Impossible sous le verrou de la personne ; si cela arrivait, la transaction est défaite.
+        throw new Error('L’ancienne réservation n’a pas pu être annulée : modification abandonnée.');
+      }
+      const donnees: ModifierReservationResultat = {
+        statut: 'modifiee',
+        reservationId: parametres.reservationId,
+        creneauId: parametres.creneauId,
+        resume:
+          `Réservation modifiée : ${decrireSeance(decision.creneau)}.\n` +
+          `Ancienne réservation annulée : ${decrireSeance(decision.ancienne)}.`,
+        avertissements: avertissementsReservation(decision.creneau, instant, null, membre.profil === 'responsable'),
+        raisonRefus: null,
+        nouvelleReservationId,
+      };
+      const avis: Avis = {
+        membreId: membre.id,
+        sorte: 'modification',
+        modele: modeleModification(membre.nom, decision.ancienne, decision.creneau),
+        siEchec: TEXTES_ECHEC_EMAIL.modification,
+      };
+      return { donnees, avis };
+    },
+  );
+  return repondreApresEcriture(ecriture, identite, dependances);
 }
 
 /** Refus d'une règle métier : rien n'est écrit, l'ancienne réservation reste active. */
-function refusee(parametres: ModifierReservationParametres, refus: RefusModification): CallToolResult {
-  const donnees: ModifierReservationResultat = {
+function donneesRefus(parametres: ModifierReservationParametres, refus: RefusModification): ModifierReservationResultat {
+  return {
     statut: 'refusee',
     reservationId: parametres.reservationId,
     creneauId: parametres.creneauId,
@@ -210,7 +225,11 @@ function refusee(parametres: ModifierReservationParametres, refus: RefusModifica
     raisonRefus: refus.raison,
     nouvelleReservationId: null,
   };
-  return resultat(donnees);
+}
+
+/** Le même refus, comme réponse d'outil. */
+function refusee(parametres: ModifierReservationParametres, refus: RefusModification): CallToolResult {
+  return resultat(donneesRefus(parametres, refus));
 }
 
 /** Inscrit l'outil sur le serveur MCP de la requête, pour la personne du jeton. */

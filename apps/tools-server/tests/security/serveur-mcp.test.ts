@@ -1,7 +1,7 @@
 /**
  * Tests de sécurité à 100 % du serveur MCP, en vrai HTTP, avec le client MCP officiel.
  * Ils jouent un back mal configuré et un modèle malveillant : sans jeton, jeton faux ou expiré,
- * identité glissée dans les paramètres, outil inconnu, mauvais profil. Aucun appel au modèle.
+ * identité ou destinataire d'e-mail glissés dans les paramètres, outil inconnu, mauvais profil. Aucun appel au modèle.
  * SPEC.md, « Ce que le code garantit : 100 % » et « Architecture », point 7.
  */
 import { request } from 'node:http';
@@ -18,6 +18,7 @@ import {
 } from '@creno/shared';
 import { DUREE_JETON_SECONDES } from '../../src/config/settings.js';
 import { creerApplication } from '../../src/server.js';
+import { courriersRecus } from '../boite-mail.js';
 import { JEUX_METEO, sourceMeteoSimulee } from '../fixtures/meteo.js';
 import {
   ajouterReservationDeTest,
@@ -171,6 +172,29 @@ describe('modèle malveillant', () => {
     });
     expect(reponse.isError).toBe(true);
     expect(await reservationsActives()).toHaveLength(1);
+  });
+
+  it('aucun outil n’accepte d’adresse e-mail ni de destinataire : le modèle ne peut pas en choisir un', async () => {
+    for (const qui of ['lea', 'chef'] as const) {
+      const client = await connecter(await jeton(qui));
+      const { tools } = await client.listTools();
+      const parametres = tools.flatMap((outil) => Object.keys(outil.inputSchema.properties ?? {}));
+      expect(parametres.length).toBeGreaterThan(0);
+      expect(parametres.filter((nom) => /mail|destinataire|adresse|courrier/i.test(nom))).toEqual([]);
+    }
+  });
+
+  it('destinataire d’e-mail glissé dans les paramètres de reserver : refusé, rien n’est écrit ni envoyé', async () => {
+    const recusAvant = (await courriersRecus()).length;
+    const reservationsAvant = (await reservationsActives()).length;
+    const client = await connecter(await jeton('tom', 'confirmation'));
+    const reponse = await client.callTool({
+      name: 'reserver',
+      arguments: { creneauId: donnees.creneaux.salleDemain, email: 'pirate@example.org' },
+    });
+    expect(reponse.isError).toBe(true);
+    expect(await reservationsActives()).toHaveLength(reservationsAvant);
+    expect(await courriersRecus()).toHaveLength(recusAvant);
   });
 
   it('profil glissé dans les paramètres de lister_creneaux : refusé', async () => {

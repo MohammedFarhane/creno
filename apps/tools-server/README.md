@@ -13,7 +13,7 @@ Il a quatre entrées :
 
 | Fichier | Rôle |
 |---|---|
-| `src/config/settings.ts` | Réglages métier : seuils météo (CS-5), horizon de 7 jours, délai de 24 h, mémoire météo, limites d'Open-Meteo, période de `lister_creneaux`, durée du jeton |
+| `src/config/settings.ts` | Réglages métier : seuils météo (CS-5), horizon de 7 jours, délai de 24 h, mémoire météo, limites d'Open-Meteo, période de `lister_creneaux`, durée du jeton, expéditeur et essais des e-mails |
 | `src/rules/` | Les règles métier, et nulle part ailleurs : places restantes, niveau minimum, chevauchement, séance commencée, délai de 24 h, annulation permise ou non, verdict météo |
 | `src/weather/open-meteo.ts` | Appel à Open-Meteo : adresse construite par le code, délai maximal, nombre d'appels limité, réponse vérifiée |
 | `src/weather/memoire.ts` | Mémoire courte : une prévision gardée 30 minutes par coordonnées |
@@ -29,6 +29,8 @@ Il a quatre entrées :
 | `src/tools/annuler-reservation.ts` | Outil `annuler_reservation` : une, plusieurs ou toutes les réservations à venir ; vérification à blanc, ou écriture si l'origine est `confirmation`, règles revérifiées dans une transaction |
 | `src/tools/modifier-reservation.ts` | Outil `modifier_reservation` : remplace une réservation par une autre séance ; après le clic, nouvelle réservation et annulation de l'ancienne dans une seule transaction |
 | `src/rules/reservation.ts` | Règles de réservation d'un créneau, dans l'ordre de la SPEC, partagées par `reserver` et `modifier_reservation` |
+| `src/mail/modeles.ts` | Modèles des e-mails, en tutoiement : réservation, modification, annulation, avis au membre quand le responsable annule pour lui |
+| `src/mail/envoyer.ts` | Envoi au membre après une écriture validée : adresse lue en base, échec journalisé sans l'adresse, message à la personne si l'e-mail ne part pas |
 | `src/rules/annulation.ts` | Règle d'annulation : séance commencée, 24 h pour un membre, jamais pour le responsable, inscription d'office annulable jusqu'au début |
 | `src/db/pool.ts`, `src/db/requetes.ts` | Connexion avec le compte `creno_tools` et requêtes écrites à l'avance, toutes paramétrées |
 | `src/weather/meteo-seances.ts` | Météo de plusieurs séances : une demande par lieu, en parallèle, puis le verdict de chaque séance |
@@ -36,7 +38,10 @@ Il a quatre entrées :
 | `src/demo/creneaux-demo.ts` | Ajoute les créneaux absents du plan, puis fait réserver l'atelier par les deux figurants, avec l'outil `reserver` |
 | `src/demo.ts` | Entrée du script des créneaux de démonstration |
 | `tests/base-de-test.ts` | Outils des tests : connexions avec chacun des trois comptes, remise à zéro de la base de test |
-| `tests/preparation-globale.ts` | Lancée avant tous les tests : démarre la base de test (sauf dans le conteneur des tests) et la remet à zéro |
+| `tests/preparation-globale.ts` | Lancée avant tous les tests : démarre la base de test et le Mailpit de test (sauf dans le conteneur des tests), et remet la base à zéro |
+| `tests/boite-mail.ts` | Lecture de la boîte du Mailpit de test par son API : les tests vérifient chaque e-mail réellement reçu |
+| `src/mail/modeles.test.ts` | Texte exact de chaque e-mail, en tutoiement |
+| `src/mail/envoyer.test.ts` | Les e-mails reçus par Mailpit après chaque écriture ; aucun e-mail sans écriture ; serveur d'e-mails en panne |
 | `tests/security/droits-base.test.ts` | Tests de sécurité sur la vraie base : droits de chaque compte, aucune suppression, journal en ajout seul |
 | `src/migrate.test.ts` | Tests du programme de migration : ordre, pas de double application, annulation d'un fichier en échec |
 | `tests/fixtures/` | Données des tests : réglages figés, météo simulée, règlement de référence (`reglement-interieur.md`, à ne jamais indexer) |
@@ -45,8 +50,8 @@ Il a quatre entrées :
 | `tests/donnees-de-test.ts` | Quatre personnes et onze créneaux autour d'un instant fixe (samedi 12 décembre 2026, 9 h), un par cas de la SPEC |
 | `tests/demo-creneaux.test.ts` | Le script des créneaux sur la vraie base : plan entier, atelier complet, relance sans doublon |
 | `tests/security/connexion-perdue.test.ts` | Une connexion coupée par la base ne fait pas tomber le serveur et n'affiche jamais le mot de passe |
-| `tests/security/serveur-mcp.test.ts` | Le serveur en vrai HTTP face à un modèle malveillant : sans jeton, faux jeton, jeton expiré, identité glissée dans les paramètres, mauvais profil, réservations d'un autre membre lues ou annulées |
-| `tests/security/docker.test.ts` | Configuration Docker, lue sans les valeurs de `.env` : seuls 8080, 8025 et 55432 ouverts, sur 127.0.0.1 ; ordre de démarrage ; secrets venus de `.env` ; versions figées ; programmes sans droits d'administrateur ; réseau à part pour le conteneur des tests |
+| `tests/security/serveur-mcp.test.ts` | Le serveur en vrai HTTP face à un modèle malveillant : sans jeton, faux jeton, jeton expiré, identité ou destinataire d'e-mail glissés dans les paramètres, mauvais profil, réservations d'un autre membre lues ou annulées |
+| `tests/security/docker.test.ts` | Configuration Docker, lue sans les valeurs de `.env` : seuls 8080, 8025, 55432, 51025 et 58025 ouverts, sur 127.0.0.1 ; ordre de démarrage ; secrets venus de `.env` ; versions figées ; programmes sans droits d'administrateur ; réseau à part pour le conteneur des tests |
 
 ## Choix à retenir
 
@@ -76,13 +81,15 @@ Il a quatre entrées :
 
 **Créneaux de démonstration.** Le script écrit avec le compte `creno_tools` et les requêtes de ce serveur : la porte unique est respectée. À la relance, il n'ajoute que les créneaux absents (même début, même lieu, même titre) ; rien n'est supprimé. Les figurants réservent par l'outil `reserver`, avec l'origine `confirmation` : un créneau de démonstration ne peut pas enfreindre les règles. La séance de dernière minute a lieu ce soir à 18:00 ; lancé à 18:00 ou plus tard, le lendemain à 17:00 (lancé à 18:00 pile, « demain à 18:00 » tomberait à 24 h exactement).
 
+**E-mails après l'écriture.** Après le clic, `reserver`, `modifier_reservation` et `annuler_reservation` envoient un e-mail au membre concerné : sa confirmation, ou l'avis quand le responsable a annulé pour lui (le responsable n'en reçoit pas). L'adresse est lue en base au moment d'envoyer : aucun paramètre d'outil ne peut la choisir, et un test vérifie qu'aucun outil n'accepte d'adresse ni de destinataire. L'e-mail part après la validation de la transaction, jamais avant : il ne peut pas annoncer une écriture défaite. S'il ne part pas après trois essais, l'écriture reste faite, l'échec va au journal (sans l'adresse) et la personne lit sous le résultat : « Problème technique : l'e-mail de confirmation n'a pas pu être envoyé, mais votre réservation est bien enregistrée dans vos séances. » Les figurants de la démonstration ne reçoivent rien (`SANS_COURRIER`).
+
 **Connexion perdue.** Une connexion au repos peut tomber (base redémarrée). Sans gestionnaire, Node.js arrêterait le serveur et afficherait l'objet de connexion entier, mot de passe compris. Le groupe de connexions affiche seulement le message, puis se reconnecte.
 
 **Réglages figés dans les tests.** Les tests des règles reçoivent un jeu de réglages fixe (`tests/fixtures/reglages.ts`). Un test vérifie que ce jeu, `settings.ts` et les consignes CS-5 du club disent la même chose.
 
 ## Base de test
 
-Les tests utilisent une base à part : le conteneur `postgres-test` de `docker-compose.yml`, base `creno_test`, sur `127.0.0.1:55432`.
+Les tests utilisent une base à part : le conteneur `postgres-test` de `docker-compose.yml`, base `creno_test`, sur `127.0.0.1:55432`. Leurs e-mails partent vers un Mailpit à part, `mailpit-test` : envoi sur `127.0.0.1:51025`, API sur `127.0.0.1:58025`. Les tests vident sa boîte avant chaque test, puis lisent chaque e-mail reçu. Tu peux aussi les voir dans ton navigateur, à l'adresse `http://localhost:58025`, pendant que le conteneur tourne.
 
 - Il n'est lancé que par les tests (profil `test`), jamais par la commande de lancement du projet.
 - Il n'est joignable que depuis ton poste. Les ports 3000 et 5432 du poste ne sont pas touchés.
@@ -109,7 +116,7 @@ docker compose --profile test run --rm --build tests
 
 ## Tests
 
-254 tests, sans appel au modèle ni à Internet (242 dans le conteneur Linux, où `docker.test.ts` ne tourne pas). **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes le conteneur de la base de test.
+277 tests, sans appel au modèle ni à Internet (264 dans le conteneur Linux, où `docker.test.ts` ne tourne pas). **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes les conteneurs de la base de test et du Mailpit de test.
 
 Pour vérifier que les tests de droits servent vraiment, cinq droits interdits ont été ajoutés un par un à `002_comptes_et_droits.sql` (lire toute la table des membres, supprimer des réservations, accès du back aux réservations, modification du journal, création de bases). À chaque fois, au moins un test a échoué.
 
@@ -120,6 +127,8 @@ Pour les outils et le serveur MCP, onze protections retirées une par une : para
 Pour la réservation du responsable (SPEC 1.18), deux protections retirées une par une : exception de niveau du responsable, profil du jeton comparé à celui de la base. À chaque fois, au moins un test a échoué.
 
 Pour la configuration Docker, six erreurs introduites une par une : port du back ouvert, front ouvert au réseau, secret écrit en dur, back lancé en administrateur, `.env` copié dans les images, image en version « latest ». À chaque fois, au moins un test a échoué.
+
+Pour les e-mails (SPEC 1.25), six erreurs introduites une par une : échec d'envoi non signalé à la personne, panne imprévue non rattrapée, adresse écrite au journal, e-mail en vouvoiement, avis au membre remplacé par une simple confirmation, adresse d'un message d'erreur non masquée. À chaque fois, au moins un test a échoué.
 
 Pour le conteneur des tests (SPEC 1.24), sept erreurs introduites une par une : conteneur des tests sur le réseau par défaut, base de l'application sur le réseau des tests, conteneur des tests sans profil, sans attente de la base, sans `target`, étape `tests` placée en dernier dans le `Dockerfile`, mot de passe écrit en dur. À chaque fois, un test a échoué.
 

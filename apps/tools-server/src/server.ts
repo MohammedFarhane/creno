@@ -8,9 +8,9 @@ import { createMcpExpressApp } from '@modelcontextprotocol/express';
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import type { Express } from 'express';
-import { creerJournal, type Identite } from '@creno/server-kit';
+import { creerJournal, creerPoste, type Identite } from '@creno/server-kit';
 import { lireEnvServeur } from './config/env.js';
-import { DUREE_JETON_SECONDES, JOURS_DE_PREVISION, MEMOIRE_METEO_MINUTES, OPEN_METEO } from './config/settings.js';
+import { DUREE_JETON_SECONDES, EMAIL, JOURS_DE_PREVISION, MEMOIRE_METEO_MINUTES, OPEN_METEO } from './config/settings.js';
 import { creerPoolOutils } from './db/pool.js';
 import { exigerJeton, identiteDe } from './security/identite.js';
 import { enregistrerAnnulerReservation } from './tools/annuler-reservation.js';
@@ -62,7 +62,7 @@ export function creerApplication(options: { dependances: Dependances; secret: st
   return application;
 }
 
-/** Démarrage dans le conteneur : base, journal, météo réelle avec mémoire, puis écoute. */
+/** Démarrage dans le conteneur : base, journal, météo réelle avec mémoire, envoi des e-mails vers Mailpit, puis écoute. */
 function main(): void {
   const env = lireEnvServeur();
   const db = creerPoolOutils({
@@ -78,6 +78,7 @@ function main(): void {
       (coordonnees) => chargerPrevisions(coordonnees, { ...OPEN_METEO, joursDePrevision: JOURS_DE_PREVISION }),
       MEMOIRE_METEO_MINUTES,
     ),
+    poste: creerPoste({ hote: env.SMTP_HOST, port: env.SMTP_PORT, ...EMAIL }),
   };
   const application = creerApplication({ dependances, secret: env.TOKEN_SECRET, hote: env.TOOLS_BIND_HOST });
   const serveurHttp = application.listen(env.TOOLS_PORT, env.TOOLS_BIND_HOST, () => {

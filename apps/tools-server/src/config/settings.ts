@@ -69,3 +69,19 @@ export const DUREE_JETON_SECONDES = 60;
 
 /** Créneaux de démonstration : nombre de semaines préparées à partir du jour du lancement (SPEC.md, « Créneaux de démonstration »). */
 export const SEMAINES_DE_DEMONSTRATION = 4;
+
+/**
+ * Envoi des e-mails (SPEC.md, « Par e-mail » et « Gestion des erreurs » ; décision du 14 décembre 2026).
+ * Au pire : 3 essais de 5 s et 2 pauses de 1 s, soit environ 17 s, bien sous les 60 s que le back accorde
+ * à un appel au serveur d'outils.
+ */
+export const EMAIL = {
+  /** Expéditeur affiché. Le domaine « .example » est réservé aux exemples : il n'appartient à personne. */
+  expediteur: 'VerticalSquad Club <ne-pas-repondre@verticalsquad.example>',
+  /** Délai maximal d'un essai, en millisecondes. */
+  delaiMaxMs: 5_000,
+  /** Nombre d'essais au total, premier compris. Ensuite : ligne au journal et message à la personne. */
+  essaisMax: 3,
+  /** Pause entre deux essais, en millisecondes. */
+  pauseMs: 1_000,
+} as const;

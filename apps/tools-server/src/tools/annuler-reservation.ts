@@ -1,6 +1,7 @@
 /**
  * Outil `annuler_reservation` : annuler une, plusieurs ou toutes les réservations à venir de la personne du jeton,
- * ou, pour le responsable, d'un membre. Origine `confirmation` (bouton « Confirmer ») : revérifie tout, puis écrit.
+ * ou, pour le responsable, d'un membre. Origine `confirmation` (bouton « Confirmer ») : revérifie tout, écrit, puis envoie
+ * l'e-mail : confirmation à la personne, ou avis au membre quand le responsable a annulé pour lui.
  * Toute autre origine : vérification à blanc. SPEC.md, « Annuler et modifier » (décisions du 10 et du 14 décembre 2026).
  */
 import type { McpServer, CallToolResult } from '@modelcontextprotocol/server';
@@ -19,6 +20,8 @@ import { DELAI_ANNULATION_HEURES } from '../config/settings.js';
 import { dansUneTransaction } from '../db/pool.js';
 import * as requetes from '../db/requetes.js';
 import type { MembreLu, ReservationLue } from '../db/requetes.js';
+import { repondreApresEcriture, TEXTES_ECHEC_EMAIL, type Avis } from '../mail/envoyer.js';
+import { modeleAnnulation, modeleAvisAnnulation } from '../mail/modeles.js';
 import { raisonNonAnnulable, type RaisonNonAnnulable } from '../rules/annulation.js';
 import { estCommencee } from '../rules/delais.js';
 import {
@@ -123,7 +126,7 @@ export async function annulerReservation(
     parLeResponsable: acteur.profil === 'responsable',
   };
   return identite.origine === 'confirmation'
-    ? annulerPourDeBon(parametres.reservations, contexte, dependances)
+    ? annulerPourDeBon(parametres.reservations, contexte, identite, dependances)
     : verifierABlanc(parametres.reservations, contexte, dependances);
 }
 
@@ -159,32 +162,64 @@ async function verifierABlanc(choix: Choix, contexte: Contexte, dependances: Dep
  * Écriture après le clic : dans une transaction, avec le membre concerné verrouillé, les réservations sont relues
  * et les règles revérifiées avant d'écrire. Une séance a pu passer sous les 24 h, ou une réservation être déjà
  * annulée, entre la proposition et le clic. Le même verrou que `reserver` : une réservation et une annulation
- * du même membre passent l'une après l'autre.
+ * du même membre passent l'une après l'autre. L'e-mail part une fois la transaction validée, jamais avant ;
+ * il va toujours au membre dont les réservations sont annulées, jamais au responsable.
  */
-async function annulerPourDeBon(choix: Choix, contexte: Contexte, dependances: Dependances): Promise<CallToolResult> {
-  return dansUneTransaction(dependances.db, async (client) => {
-    await requetes.verrouillerMembre(client, contexte.cible.id);
-    const instant = maintenant();
-    const actives = await requetes.reservationsActivesDuMembre(client, contexte.cible.id);
-    const decision = deciderAnnulation(choix, actives, instant, contexte.parLeResponsable);
-    if (!decision.ok) {
-      return refusee(decision, contexte);
-    }
-    const ids = await requetes.annulerReservations(
-      client,
-      contexte.cible.id,
-      decision.annulables.map((reservation) => reservation.id),
-    );
-    const donnees: AnnulerReservationResultat = {
-      statut: 'annulees',
-      membreVise: contexte.membreVise,
-      reservationIds: ids,
-      resume: resumer('annulees', decision.annulables, contexte.membreVise),
-      avertissements: decision.bloquees.map(avertissement),
-      raisonRefus: null,
+async function annulerPourDeBon(
+  choix: Choix,
+  contexte: Contexte,
+  identite: Identite,
+  dependances: Dependances,
+): Promise<CallToolResult> {
+  const ecriture = await dansUneTransaction(
+    dependances.db,
+    async (client): Promise<{ donnees: AnnulerReservationResultat; avis: Avis | null }> => {
+      await requetes.verrouillerMembre(client, contexte.cible.id);
+      const instant = maintenant();
+      const actives = await requetes.reservationsActivesDuMembre(client, contexte.cible.id);
+      const decision = deciderAnnulation(choix, actives, instant, contexte.parLeResponsable);
+      if (!decision.ok) {
+        return { donnees: donneesRefus(decision, contexte), avis: null };
+      }
+      const ids = await requetes.annulerReservations(
+        client,
+        contexte.cible.id,
+        decision.annulables.map((reservation) => reservation.id),
+      );
+      const donnees: AnnulerReservationResultat = {
+        statut: 'annulees',
+        membreVise: contexte.membreVise,
+        reservationIds: ids,
+        resume: resumer('annulees', decision.annulables, contexte.membreVise),
+        avertissements: decision.bloquees.map(avertissement),
+        raisonRefus: null,
+      };
+      return { donnees, avis: avisAnnulation(decision.annulables, contexte) };
+    },
+  );
+  return repondreApresEcriture(ecriture, identite, dependances);
+}
+
+/**
+ * L'e-mail d'une annulation réussie : une confirmation quand la personne annule les siennes, un avis au membre
+ * quand le responsable annule pour lui (décision du 14 décembre 2026). Le destinataire est toujours le membre concerné.
+ */
+function avisAnnulation(annulees: readonly ReservationLue[], contexte: Contexte): Avis {
+  const nombre = annulees.length;
+  if (contexte.membreVise === null) {
+    return {
+      membreId: contexte.cible.id,
+      sorte: 'annulation',
+      modele: modeleAnnulation(contexte.cible.nom, annulees),
+      siEchec: TEXTES_ECHEC_EMAIL.annulation(nombre),
     };
-    return resultat(donnees);
-  });
+  }
+  return {
+    membreId: contexte.cible.id,
+    sorte: 'avis_annulation',
+    modele: modeleAvisAnnulation(contexte.cible.nom, annulees),
+    siEchec: TEXTES_ECHEC_EMAIL.avisAnnulation(contexte.cible.nom, nombre),
+  };
 }
 
 /**
@@ -216,6 +251,11 @@ function avertissement({ reservation, raison }: Bloquee): string {
 
 /** Refus d'une règle métier, avec son explication écrite par le code. Rien n'est écrit. */
 function refusee(decision: Extract<DecisionAnnulation, { ok: false }>, contexte: Contexte): CallToolResult {
+  return resultat(donneesRefus(decision, contexte));
+}
+
+/** Les données du même refus. */
+function donneesRefus(decision: Extract<DecisionAnnulation, { ok: false }>, contexte: Contexte): AnnulerReservationResultat {
   const explications: Record<RaisonRefusAnnulation, string> = {
     reservation_introuvable:
       contexte.membreVise === null
@@ -238,7 +278,7 @@ function refusee(decision: Extract<DecisionAnnulation, { ok: false }>, contexte:
     avertissements: decision.bloquees.map(avertissement),
     raisonRefus: decision.raison,
   };
-  return resultat(donnees);
+  return donnees;
 }
 
 /** Inscrit l'outil sur le serveur MCP de la requête, pour la personne du jeton. */

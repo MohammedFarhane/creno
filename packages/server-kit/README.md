@@ -13,9 +13,8 @@ Ce paquet n'est jamais importé par le front : il dépend de Node.js.
 | `src/horloge.ts` | Le seul endroit où le code serveur lit l'heure (`maintenant()`). Les tests la figent (`figerHorloge`) et l'avancent (`avancerHorloge`) |
 | `src/jeton.ts` | Jeton signé que le back joint à chaque appel du serveur d'outils : identité, profil, origine (`chat`, `page` ou `confirmation`), durée courte |
 | `src/journal.ts` | Ajout d'une ligne dans la table `journal`, par une requête paramétrée, après masquage des secrets |
-| `src/index.ts` | Point d'entrée : réexporte les cinq fichiers |
-
-L'envoi d'e-mail s'ajoutera à l'étape 2.
+| `src/courrier.ts` | Envoi d'un e-mail déjà écrit, par SMTP (bibliothèque `nodemailer`), en plusieurs essais avec un délai maximal. Aucun texte métier |
+| `src/index.ts` | Point d'entrée : réexporte les six fichiers |
 
 ## Choix à retenir
 
@@ -32,6 +31,8 @@ L'envoi d'e-mail s'ajoutera à l'étape 2.
 
 La durée (60 secondes selon la SPEC) n'est pas écrite ici : chaque serveur la passe depuis son `settings.ts`.
 
+**E-mails.** `courrier.ts` ne sait qu'envoyer ce qu'on lui donne : le destinataire, le sujet et le texte sont fixés par le serveur d'outils. Un envoi qui échoue est retenté (nombre d'essais, délai et pause viennent du `settings.ts` du serveur d'outils). En cas d'échec, seul le code de l'erreur est rendu (`ECONNECTION`, `ETIMEDOUT`…), jamais son message : il peut contenir l'adresse du destinataire. Limite : un essai coupé par le délai a pu être accepté par le serveur juste avant, et l'essai suivant produire un doublon.
+
 **Journal.** Le journal ne sait qu'ajouter des lignes, comme le permettent les droits de la base. Les secrets sont masqués de trois façons avant l'écriture :
 
 1. par le nom du champ (`motDePasse`, `jeton`, `apiKey`, `authorization`…) ;
@@ -40,7 +41,7 @@ La durée (60 secondes selon la SPEC) n'est pas écrite ici : chaque serveur la 
 
 ## Tests
 
-43 tests. Ceux du jeton jouent le rôle d'un attaquant : chaque jeton falsifié doit être refusé.
+49 tests. Ceux du jeton jouent le rôle d'un attaquant : chaque jeton falsifié doit être refusé. Ceux de l'envoi d'e-mail vérifient le nombre d'essais, la pause et le code d'erreur gardé sans le message ; l'envoi réussi vers Mailpit est vérifié par les tests du serveur d'outils.
 
 Pour vérifier que ces tests servent vraiment, chaque protection a été retirée une fois du code ; à chaque fois, au moins un test a échoué. La vérification contre la vraie table `journal` se trouve dans les tests du serveur d'outils (`tests/security/droits-base.test.ts`).
 

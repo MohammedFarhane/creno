@@ -5,6 +5,7 @@
 # Ports ouverts sur le poste, et seulement sur 127.0.0.1 (pas depuis les autres machines du réseau) :
 #   8080 : le front (pages et relais /api vers le back) ;
 #   8025 : l'interface de Mailpit, qui reçoit tous les e-mails.
+# Pour les tests seulement (profil « test ») : 55432 (base de test), 51025 et 58025 (Mailpit de test).
 # Le back, le serveur d'outils et PostgreSQL restent sur le réseau interne de Docker.
 # Les conteneurs du profil « test » ont leur propre réseau, où la base de l'application n'est pas.
 name: creno
@@ -57,6 +58,9 @@ services:
       TOKEN_SECRET: ${TOKEN_SECRET:?TOKEN_SECRET manquant dans .env}
       TOOLS_BIND_HOST: 0.0.0.0
       TOOLS_PORT: "3100"
+      # Les e-mails partent vers Mailpit, sur le réseau interne (port SMTP 1025, jamais ouvert sur le poste).
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3100/sante').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 5s
@@ -65,6 +69,8 @@ services:
     depends_on:
       migrations:
         condition: service_completed_successfully
+      mailpit:
+        condition: service_started
     restart: unless-stopped
 
   # Back : connexion, sessions, chat avec Claude, bouton « Confirmer ». Joignable par le front seulement.
@@ -165,9 +171,26 @@ services:
       timeout: 3s
       retries: 30
 
+  # Mailpit de test : reçoit les e-mails envoyés pendant les tests (profil « test »), jamais ceux de l'application.
+  # Joignable uniquement depuis le poste (127.0.0.1) : 51025 pour l'envoi (SMTP), 58025 pour son API,
+  # que les tests lisent pour vérifier chaque e-mail. Il garde les e-mails en mémoire.
+  mailpit-test:
+    image: axllent/mailpit:v1.34.1
+    profiles: ["test"]
+    ports:
+      - "127.0.0.1:51025:1025"
+      - "127.0.0.1:58025:8025"
+    networks:
+      - tests
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   # Tests du serveur d'outils et du back dans Linux (profil « test »), face à la base de test.
   # Commande : docker compose --profile test run --rm --build tests
-  # Seul sur le réseau des tests avec postgres-test : il ne peut pas joindre la base de l'application,
+  # Seul sur le réseau des tests avec postgres-test et mailpit-test : il ne peut pas joindre la base de l'application,
   # même s'il connaît le mot de passe administrateur, nécessaire pour remettre la base de test à zéro.
   tests:
     image: creno-tests
@@ -186,11 +209,13 @@ services:
     depends_on:
       postgres-test:
         condition: service_healthy
+      mailpit-test:
+        condition: service_healthy
     restart: "no"
 
 volumes:
   donnees-postgres:
 
 networks:
-  # Réseau des tests : postgres-test et le conteneur des tests, rien d'autre.
+  # Réseau des tests : postgres-test, mailpit-test et le conteneur des tests, rien d'autre.
   tests:

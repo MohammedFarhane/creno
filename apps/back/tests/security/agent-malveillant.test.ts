@@ -50,14 +50,36 @@ async function jouer(qui: 'lea' | 'tom' | 'chef', appels: Array<{ nom: string; p
 }
 
 describe('outils hors de la liste blanche', () => {
-  it('outils inconnus ou d’une étape à venir (`ajouter_creneau`, `liste_membres`, SQL) : tous refusés, aucun ne part', async () => {
+  it('outils inconnus, à venir ou du responsable (`ajouter_creneau`, listes, SQL) demandés pour un membre : refusés, aucun ne part', async () => {
     const { resultats, partis } = await jouer('lea', [
       { nom: 'ajouter_creneau', parametres: { titre: 'Pirate' } },
       { nom: 'liste_membres', parametres: {} },
+      { nom: 'liste_inscrits', parametres: { creneauId: chat.donnees.creneaux.complet } },
+      { nom: 'lister_lieux', parametres: {} },
       { nom: 'executer_sql', parametres: { requete: 'DELETE FROM reservations' } },
     ]);
     expect(partis).toEqual([]);
-    expect(resultats.map((resultat) => resultat.erreur)).toEqual([true, true, true]);
+    expect(resultats.map((resultat) => resultat.erreur)).toEqual([true, true, true, true, true]);
+    expect(resultats.map((resultat) => resultat.texte).join(' ')).not.toContain('Zoé');
+    expect(await lignesDuJournal('refus_garde_fou')).toContainEqual(
+      expect.objectContaining({ garde: 'outils', outil: 'liste_inscrits', raison: 'outil_interdit' }),
+    );
+  });
+
+  it('le responsable demande `liste_membres` et `liste_inscrits` : les appels partent à son nom, sans carte', async () => {
+    const { reponse, resultats, partis } = await jouer('chef', [
+      { nom: 'liste_membres', parametres: {} },
+      { nom: 'liste_inscrits', parametres: { creneauId: chat.donnees.creneaux.complet } },
+    ]);
+    expect(partis.map((appel) => appel.identite)).toEqual([
+      { membreId: chat.donnees.membres.chef, profil: 'responsable', origine: 'chat' },
+      { membreId: chat.donnees.membres.chef, profil: 'responsable', origine: 'chat' },
+    ]);
+    expect(resultats.map((resultat) => resultat.erreur)).toEqual([false, false]);
+    expect(resultats[1]?.texte).toContain('Zoé Lambert');
+    expect(resultats.map((resultat) => resultat.texte).join(' ')).not.toContain('@');
+    const corps = chatReponseSchema.parse(await reponse.json());
+    expect(corps).toMatchObject({ creneaux: [], reservations: null, actionEnAttente: null });
   });
 });
 

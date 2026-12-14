@@ -773,23 +773,24 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 | 4 | Plusieurs comptes responsables | Aujourd'hui un seul compte ; le profil existe déjà dans la table des membres |
 | 5 | Tableau des coûts sur la page d'administration | Lecture de la table `journal`, par jour et par conversation |
 | 6 | Déblocage du chat par le responsable | Bouton sur la page d'administration, pour un membre qui a atteint ses 20 messages du jour |
+| 7 | Créneaux qui se répètent, par exemple tous les lundis de 9 h à 15 h | Option de `ajouter_creneau` : chaque semaine jusqu'à une date de fin, un créneau indépendant par date, un seul clic pour le tout. Aujourd'hui, un créneau est ajouté pour un seul jour (décision du 14 décembre 2026) |
 
 ### Nécessaires avant une mise en service réelle
 
 | # | Fonctionnalité | Pourquoi |
 |---|---|---|
-| 7 | Droit à l'effacement des données d'un membre | La base ne supprime rien aujourd'hui |
-| 8 | HTTPS et mise en ligne | Le projet tourne seulement en local |
-| 9 | Limites météo validées par un encadrant | Les valeurs actuelles sont des estimations |
+| 8 | Droit à l'effacement des données d'un membre | La base ne supprime rien aujourd'hui |
+| 9 | HTTPS et mise en ligne | Le projet tourne seulement en local |
+| 10 | Limites météo validées par un encadrant | Les valeurs actuelles sont des estimations |
 
 ### Idées écartées pour rester simple
 
 | # | Idée | Où en est le projet |
 |---|---|---|
-| 10 | Gestion des lieux par le responsable | Les lieux sont ajoutés à l'avance |
-| 11 | Liste d'attente quand une séance est complète | Le bot propose seulement d'autres créneaux |
-| 12 | Compte pour les encadrants | L'encadrant n'a pas de compte |
-| 13 | Second contrôle météo plus proche de la séance | Un seul e-mail, 24 h avant |
+| 11 | Gestion des lieux par le responsable | Les lieux sont ajoutés à l'avance |
+| 12 | Liste d'attente quand une séance est complète | Le bot propose seulement d'autres créneaux |
+| 13 | Compte pour les encadrants | L'encadrant n'a pas de compte |
+| 14 | Second contrôle météo plus proche de la séance | Un seul e-mail, 24 h avant |
 
 ## Couverture de la grille de compétences
 
@@ -854,4 +855,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.25 — 14 décembre 2026 — e-mails de l'étape 2 : tutoiement, expéditeur `ne-pas-repondre@verticalsquad.example`, avis au seul membre quand le responsable annule pour lui ; envoi après l'écriture, 3 essais, puis journal et message à la personne ; `nodemailer` 10.6.7 figé ; conteneur `mailpit-test` (profil `test`, `127.0.0.1:51025` et `58025`) ; pas d'e-mail aux figurants de la démonstration.
 - 1.26 — 14 décembre 2026 — réservations dans le chat en cartes, avec ce qu'elles affichent ; trois écritures passent par le bouton à l'étape 2 ; l'annulation garde la liste précise ; `membreViseId` retiré des paramètres d'un membre dès le back.
 - 1.27 — 14 décembre 2026 — outils du responsable : `liste_membres` et `liste_inscrits` donnent aussi le numéro (jamais l'e-mail), membres seulement, figurants compris ; listes en lignes courtes écrites par le bot ; créneau ajouté seulement dans le futur ; deux créneaux au même lieu permis ; champs de `modifier_creneau` ; inscrit non conforme gardé, avec avertissement ; créneau commencé ou annulé jamais annulé ; e-mail aux inscrits limité à ce qui change, noms des inscrits non prévenus montrés au responsable ; textes écrits par le code au tutoiement.
-- 1.28 — 14 décembre 2026 — écritures des créneaux : trois statuts ; jour et heures de Bruxelles donnés séparément, décalage calculé par le code, créneau sur un seul jour ; `modifier_creneau` reçoit ce qui change, règles vérifiées sur le créneau final ; e-mail à chaque inscrit sauf les figurants, envois en parallèle.
+- 1.28 — 14 décembre 2026 — écritures des créneaux : trois statuts ; jour et heures de Bruxelles donnés séparément, décalage calculé par le code, créneau sur un seul jour ; `modifier_creneau` reçoit ce qui change, règles vérifiées sur le créneau final ; e-mail à chaque inscrit sauf les figurants, envois en parallèle ; créneaux qui se répètent reportés dans « Fonctionnalités à développer plus tard ».

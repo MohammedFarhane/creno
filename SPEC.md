@@ -1,6 +1,6 @@
 # SPEC — Créno, le chatbot de réservation du VerticalSquad Club
 
-Version : 1.27 · Date : 14 décembre 2026 · Statut : validée · Mode : complet
+Version : 1.28 · Date : 14 décembre 2026 · Statut : validée · Mode : complet
 
 Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
 
@@ -303,6 +303,9 @@ Règles de la table `journal` :
 - `mes_reservations` ne liste jamais une séance déjà commencée. Pour chaque réservation, le code dit si la personne qui demande peut encore l'annuler, et pourquoi elle ne le peut plus.
 - `annuler_reservation` reçoit les identifiants des réservations choisies, ou « toutes ». Il rend un des trois statuts : à confirmer, annulées, refusée. Un identifiant qui n'est pas une réservation active du membre concerné fait tout refuser : rien n'est annulé. Le résultat donne la liste précise des réservations qui seront annulées ; le back la garde comme paramètres de l'action, pour que le clic annule exactement ce qui est affiché, même après « toutes » (décision du 14 décembre 2026).
 - `modifier_reservation` rend un des trois statuts : à confirmer, modifiée, refusée. Au clic, la nouvelle réservation et l'annulation de l'ancienne sont écrites dans une même transaction : l'une ne va jamais sans l'autre. La nouvelle séance suit les règles de `reserver`, mais la séance remplacée ne compte pas comme un chevauchement. Une inscription d'office se modifie jusqu'au début de la séance, comme elle s'annule. Le responsable n'est pas averti des 24 h, qui ne s'appliquent pas à lui.
+- `ajouter_creneau`, `modifier_creneau` et `annuler_creneau` (responsable) rendent un des trois statuts : à confirmer, écrit (ajouté, modifié ou annulé), refusé avec la raison. Le lieu vient de `lister_lieux`. Le jour se donne au format AAAA-MM-JJ et les heures au format HH:MM, heure de Bruxelles : le code calcule le décalage horaire, jamais le modèle. Un créneau commence et finit donc le même jour (précision technique du 14 décembre 2026).
+- `modifier_creneau` reçoit seulement ce qui change. Les règles (sortie en falaise, fin après le début, début à venir, places au moins égales aux réservations actives) sont vérifiées sur le créneau tel qu'il sera. Une demande qui ne change rien est refusée.
+- Après l'annulation ou la modification d'un créneau, chaque inscrit reçoit l'e-mail, responsable compris s'il est inscrit, sauf les figurants de la démonstration. Les envois partent en même temps : avec un serveur d'e-mails en panne, le clic attend une vingtaine de secondes au plus, quel que soit le nombre d'inscrits.
 - L'identité vient de la session de connexion, jamais d'un paramètre fourni par le modèle.
 - Aucun outil ne supprime, n'envoie d'e-mail à la demande du modèle, ni n'ajoute de membre.
 
@@ -667,7 +670,7 @@ creno/
 │       │   ├── security/      # Vérification du jeton, du profil et de l'origine
 │       │   ├── rules/         # Places, niveau, 24 h, chevauchement, sortie en falaise
 │       │   ├── weather/       # Open-Meteo, verdict, mémoire courte
-│       │   ├── mail/          # Modèles des e-mails, et leur envoi au membre après une écriture
+│       │   ├── mail/          # Modèles des e-mails, et leur envoi au membre ou aux inscrits après une écriture
 │       │   ├── rag/
 │       │   │   ├── ingest/    # Extraction du PDF, nettoyage, découpage
 │       │   │   ├── embeddings.ts  # Ollama ou Voyage AI, selon les réglages
@@ -851,3 +854,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.25 — 14 décembre 2026 — e-mails de l'étape 2 : tutoiement, expéditeur `ne-pas-repondre@verticalsquad.example`, avis au seul membre quand le responsable annule pour lui ; envoi après l'écriture, 3 essais, puis journal et message à la personne ; `nodemailer` 10.6.7 figé ; conteneur `mailpit-test` (profil `test`, `127.0.0.1:51025` et `58025`) ; pas d'e-mail aux figurants de la démonstration.
 - 1.26 — 14 décembre 2026 — réservations dans le chat en cartes, avec ce qu'elles affichent ; trois écritures passent par le bouton à l'étape 2 ; l'annulation garde la liste précise ; `membreViseId` retiré des paramètres d'un membre dès le back.
 - 1.27 — 14 décembre 2026 — outils du responsable : `liste_membres` et `liste_inscrits` donnent aussi le numéro (jamais l'e-mail), membres seulement, figurants compris ; listes en lignes courtes écrites par le bot ; créneau ajouté seulement dans le futur ; deux créneaux au même lieu permis ; champs de `modifier_creneau` ; inscrit non conforme gardé, avec avertissement ; créneau commencé ou annulé jamais annulé ; e-mail aux inscrits limité à ce qui change, noms des inscrits non prévenus montrés au responsable ; textes écrits par le code au tutoiement.
+- 1.28 — 14 décembre 2026 — écritures des créneaux : trois statuts ; jour et heures de Bruxelles donnés séparément, décalage calculé par le code, créneau sur un seul jour ; `modifier_creneau` reçoit ce qui change, règles vérifiées sur le créneau final ; e-mail à chaque inscrit sauf les figurants, envois en parallèle.

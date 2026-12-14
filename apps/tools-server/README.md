@@ -4,7 +4,7 @@ Le serveur d'outils de Créno : la **seule porte** vers les créneaux et les ré
 
 Il a quatre entrées :
 
-1. `src/server.ts` : le serveur MCP, en HTTP Streamable. Cinq outils à ce jour (`lister_creneaux`, `reserver`, `mes_reservations`, `annuler_reservation`, `modifier_reservation`), douze à la fin ;
+1. `src/server.ts` : le serveur MCP, en HTTP Streamable. Huit outils à ce jour (`lister_creneaux`, `reserver`, `mes_reservations`, `annuler_reservation`, `modifier_reservation`, et pour le responsable `lister_lieux`, `liste_membres`, `liste_inscrits`), douze à la fin ;
 2. `src/scheduler.ts` : le planificateur (étape 4, pas encore écrit) ;
 3. `src/migrate.ts` : applique les migrations de la base, puis s'arrête ;
 4. `src/demo.ts` : ajoute les créneaux de démonstration, puis s'arrête.
@@ -24,10 +24,13 @@ Il a quatre entrées :
 | `src/security/identite.ts` | Vérifie le jeton signé (avec `server-kit`) avant toute requête MCP ; refus 401 et ligne au journal |
 | `src/tools/lister-creneaux.ts` | Outil `lister_creneaux` : créneaux non commencés de la période, places restantes, météo ; annulés visibles du responsable seulement |
 | `src/tools/reserver.ts` | Outil `reserver`, pour un membre ou le responsable (pour lui-même) : vérification à blanc, ou écriture si l'origine est `confirmation`, toutes les règles revérifiées dans une transaction |
-| `src/tools/commun.ts` | Commun aux outils : dépendances, forme des réponses, vérification du profil, personne qui agit et membre visé par le responsable, description d'une séance, erreurs techniques journalisées |
+| `src/tools/commun.ts` | Commun aux outils : dépendances, forme des réponses, vérification du profil (et du responsable, d'après le jeton puis la base), personne qui agit et membre visé par le responsable, description d'une séance, erreurs techniques journalisées |
 | `src/tools/mes-reservations.ts` | Outil `mes_reservations` : réservations actives à venir de la personne, ou d'un membre pour le responsable ; pour chacune, annulable ou non |
 | `src/tools/annuler-reservation.ts` | Outil `annuler_reservation` : une, plusieurs ou toutes les réservations à venir ; vérification à blanc, ou écriture si l'origine est `confirmation`, règles revérifiées dans une transaction |
 | `src/tools/modifier-reservation.ts` | Outil `modifier_reservation` : remplace une réservation par une autre séance ; après le clic, nouvelle réservation et annulation de l'ancienne dans une seule transaction |
+| `src/tools/lister-lieux.ts` | Outil `lister_lieux`, réservé au responsable : les 7 lieux, avec leur numéro, pour placer un créneau |
+| `src/tools/liste-membres.ts` | Outil `liste_membres`, réservé au responsable : numéro, nom et niveau des membres, jamais l'e-mail |
+| `src/tools/liste-inscrits.ts` | Outil `liste_inscrits`, réservé au responsable : numéro, nom et niveau des inscrits d'un créneau (réservations actives) |
 | `src/rules/reservation.ts` | Règles de réservation d'un créneau, dans l'ordre de la SPEC, partagées par `reserver` et `modifier_reservation` |
 | `src/mail/modeles.ts` | Modèles des e-mails, en tutoiement : réservation, modification, annulation, avis au membre quand le responsable annule pour lui |
 | `src/mail/envoyer.ts` | Envoi au membre après une écriture validée : adresse lue en base, échec journalisé sans l'adresse, message à la personne si l'e-mail ne part pas |
@@ -46,6 +49,7 @@ Il a quatre entrées :
 | `src/migrate.test.ts` | Tests du programme de migration : ordre, pas de double application, annulation d'un fichier en échec |
 | `tests/fixtures/` | Données des tests : réglages figés, météo simulée, règlement de référence (`reglement-interieur.md`, à ne jamais indexer) |
 | `tests/security/horloge-unique.test.ts` | Vérifie qu'aucun fichier serveur ne lit l'heure ailleurs que dans l'horloge de `server-kit` |
+| `tests/tutoiement.test.ts` | Vérifie que les textes des outils, des règles et des e-mails tutoient, comme le bot : aucun « vous », « votre » ni « vos » hors commentaires |
 | `tests/manuel/open-meteo-reel.test.ts` | Appel réel à Open-Meteo, lancé à part (il demande Internet) |
 | `tests/donnees-de-test.ts` | Quatre personnes et onze créneaux autour d'un instant fixe (samedi 12 décembre 2026, 9 h), un par cas de la SPEC |
 | `tests/demo-creneaux.test.ts` | Le script des créneaux sur la vraie base : plan entier, atelier complet, relance sans doublon |
@@ -116,7 +120,7 @@ docker compose --profile test run --rm --build tests
 
 ## Tests
 
-277 tests, sans appel au modèle ni à Internet (264 dans le conteneur Linux, où `docker.test.ts` ne tourne pas). **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes les conteneurs de la base de test et du Mailpit de test.
+290 tests, sans appel au modèle ni à Internet (277 dans le conteneur Linux, où `docker.test.ts` ne tourne pas). **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes les conteneurs de la base de test et du Mailpit de test.
 
 Pour vérifier que les tests de droits servent vraiment, cinq droits interdits ont été ajoutés un par un à `002_comptes_et_droits.sql` (lire toute la table des membres, supprimer des réservations, accès du back aux réservations, modification du journal, création de bases). À chaque fois, au moins un test a échoué.
 
@@ -129,6 +133,8 @@ Pour la réservation du responsable (SPEC 1.18), deux protections retirées une 
 Pour la configuration Docker, six erreurs introduites une par une : port du back ouvert, front ouvert au réseau, secret écrit en dur, back lancé en administrateur, `.env` copié dans les images, image en version « latest ». À chaque fois, au moins un test a échoué.
 
 Pour les e-mails (SPEC 1.25), six erreurs introduites une par une : échec d'envoi non signalé à la personne, panne imprévue non rattrapée, adresse écrite au journal, e-mail en vouvoiement, avis au membre remplacé par une simple confirmation, adresse d'un message d'erreur non masquée. À chaque fois, au moins un test a échoué.
+
+Pour les lectures du responsable (SPEC 1.27), cinq erreurs introduites une par une : profil membre permis, profil de la base non relu, responsable compté parmi les membres, réservations annulées comptées parmi les inscrits (la cinquième, côté back : `liste_membres` présenté au modèle d'un membre). Et pour le tutoiement, un « vous » remis dans un refus. À chaque fois, au moins un test a échoué.
 
 Pour le conteneur des tests (SPEC 1.24), sept erreurs introduites une par une : conteneur des tests sur le réseau par défaut, base de l'application sur le réseau des tests, conteneur des tests sans profil, sans attente de la base, sans `target`, étape `tests` placée en dernier dans le `Dockerfile`, mot de passe écrit en dur. À chaque fois, un test a échoué.
 

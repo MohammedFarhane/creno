@@ -10,7 +10,7 @@ Il ne contient **aucune règle métier** : comparer des niveaux, calculer des pl
 |---|---|
 | `src/settings.ts` | Réglages dont le front a besoin : longueur maximale d'un message (1 000 caractères), fuseau horaire (`Europe/Brussels`) |
 | `src/domaine.ts` | Valeurs fermées du domaine et leurs libellés : niveaux, profils, espaces, types de créneau, statuts, origines de réservation, verdicts et critères météo |
-| `src/echanges.ts` | Schémas Zod des échanges entre le front et le back (forme commune des erreurs, connexion, message du chat, réponse du chat, créneau et réservations affichés en cartes, action en attente, clic sur « Confirmer » ou « Annuler »), puis entre le back et le serveur d'outils (nom, description, paramètres et résultats de `lister_creneaux`, `reserver`, `mes_reservations`, `annuler_reservation` et `modifier_reservation`) |
+| `src/echanges.ts` | Schémas Zod des échanges entre le front et le back (forme commune des erreurs, connexion, message du chat, réponse du chat, créneau et réservations affichés en cartes, action en attente, clic sur « Confirmer » ou « Annuler »), puis entre le back et le serveur d'outils (nom, description, paramètres et résultats de `lister_creneaux`, `reserver`, `mes_reservations`, `annuler_reservation`, `modifier_reservation`, et pour le responsable `lister_lieux`, `liste_membres` et `liste_inscrits`) |
 | `src/index.ts` | Point d'entrée : réexporte les trois fichiers |
 
 Choix à retenir :

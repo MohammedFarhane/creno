@@ -59,11 +59,11 @@ export class Administration {
     void this.charger();
   }
 
-  /** Passe à la semaine suivante (+1) ou précédente (-1), jamais avant celle d'aujourd'hui. */
+  /**
+   * Passe à la semaine suivante (+1) ou précédente (-1). Les boutons s'en chargent : ils sont désactivés pendant
+   * la lecture, et « Semaine précédente » l'est sur la semaine d'aujourd'hui.
+   */
   protected async changerSemaine(sens: 1 | -1): Promise<void> {
-    if (this.chargement() || this.semaine() + sens < 0) {
-      return;
-    }
     this.semaine.update((semaine) => semaine + sens);
     this.ouverts.set(null);
     await this.charger();

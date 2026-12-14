@@ -82,8 +82,9 @@ describe('Page d’administration', () => {
   }
 
   afterEach(() => {
-    back.verify();
+    // L'horloge d'abord : si la vérification échoue, le test suivant ne doit pas hériter de l'heure fixée.
     vi.useRealTimers();
+    back.verify();
   });
 
   describe('créneaux de la semaine', () => {

@@ -1,0 +1,25 @@
+<!-- Carte d'une réservation. Les libellés viennent de @creno/shared, les valeurs du serveur d'outils. -->
+<article class="carte" [class.bloquee]="!reservation().annulable">
+  <h3>{{ reservation().titre }}</h3>
+  <p class="quand">{{ quand() }}</p>
+  <dl>
+    <div>
+      <dt>Type</dt>
+      <dd>{{ libelles.type[reservation().type] }}</dd>
+    </div>
+    <div>
+      <dt>Lieu</dt>
+      <dd>{{ reservation().site }}, {{ libelles.espace[reservation().espace] }}</dd>
+    </div>
+    @if (reservation().origine === 'office') {
+      <div>
+        <dt>Inscription</dt>
+        <dd>{{ libelles.origine.office }}</dd>
+      </div>
+    }
+    <div class="annulation">
+      <dt>Annulation</dt>
+      <dd>{{ annulation() }}</dd>
+    </div>
+  </dl>
+</article>

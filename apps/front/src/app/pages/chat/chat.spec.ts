@@ -8,7 +8,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import type { ChatReponse, SessionInfo } from '@creno/shared';
-import { CLAIRE, LEA, PROPOSITION, SALLE_NAMUR, SORTIE_BEEZ } from '../../../donnees-de-test';
+import { CLAIRE, LEA, PROPOSITION, RESERVATION_BLOQUEE, RESERVATION_SALLE, SALLE_NAMUR, SORTIE_BEEZ } from '../../../donnees-de-test';
 import { preferer } from '../../../test-setup';
 import { TEXTE_SERVICE_INJOIGNABLE } from '../../services/api';
 import { Session } from '../../services/session';
@@ -90,7 +90,7 @@ describe('Page du chat', () => {
     expect(bouton('Envoyer')!.disabled).toBe(true);
     expect(page.querySelector('textarea')!.value).toBe('');
 
-    requete.flush({ texte: 'Il reste une sortie samedi.', creneaux: [SORTIE_BEEZ], actionEnAttente: null });
+    requete.flush({ texte: 'Il reste une sortie samedi.', creneaux: [SORTIE_BEEZ], reservations: null, actionEnAttente: null });
     await attendre();
     expect(bulles()[0]).toBe('Toi : Quels créneaux samedi ?');
     expect(bulles()[1]).toContain('Il reste une sortie samedi.');
@@ -102,7 +102,7 @@ describe('Page du chat', () => {
     await ouvrir();
     await taper('Premier');
     await taper('Second');
-    back.expectOne('/api/chat').flush({ texte: 'Réponse.', creneaux: [], actionEnAttente: null });
+    back.expectOne('/api/chat').flush({ texte: 'Réponse.', creneaux: [], reservations: null, actionEnAttente: null });
     await attendre();
   });
 
@@ -116,7 +116,7 @@ describe('Page du chat', () => {
     back.expectNone('/api/chat');
     zone.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     await fixture.whenStable();
-    back.expectOne('/api/chat').flush({ texte: 'Salut !', creneaux: [], actionEnAttente: null });
+    back.expectOne('/api/chat').flush({ texte: 'Salut !', creneaux: [], reservations: null, actionEnAttente: null });
     await attendre();
   });
 
@@ -133,7 +133,7 @@ describe('Page du chat', () => {
   it('aucun HTML n’est interprété, ni dans la réponse du bot ni dans le message envoyé', async () => {
     await ouvrir();
     const piege = '<img src="x" onerror="alert(1)">';
-    await echanger(piege, { texte: `Voici ${piege}`, creneaux: [], actionEnAttente: null });
+    await echanger(piege, { texte: `Voici ${piege}`, creneaux: [], reservations: null, actionEnAttente: null });
     expect(page.querySelector('img')).toBeNull();
     expect(bulles()[0]).toBe(`Toi : ${piege}`);
     expect(bulles()[1]).toContain(`Voici ${piege}`);
@@ -144,7 +144,7 @@ describe('Page du chat', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     try {
       await ouvrir();
-      await echanger('Réserve la sortie', { texte: 'Voici la réservation préparée.', creneaux: [SORTIE_BEEZ], actionEnAttente: PROPOSITION });
+      await echanger('Réserve la sortie', { texte: 'Voici la réservation préparée.', creneaux: [SORTIE_BEEZ], reservations: null, actionEnAttente: PROPOSITION });
       expect(page.querySelectorAll('app-carte-creneau, app-boutons-confirmation')).toHaveLength(0);
       vi.advanceTimersByTime(1500);
       await fixture.whenStable();
@@ -157,7 +157,7 @@ describe('Page du chat', () => {
 
   it('clic sur « Confirmer » : l’action part au back, son résultat s’affiche, la proposition se ferme', async () => {
     await ouvrir();
-    await echanger('Réserve la sortie', { texte: 'Voici la réservation préparée.', creneaux: [], actionEnAttente: PROPOSITION });
+    await echanger('Réserve la sortie', { texte: 'Voici la réservation préparée.', creneaux: [], reservations: null, actionEnAttente: PROPOSITION });
     bouton('Confirmer')!.click();
     await fixture.whenStable();
     const requete = back.expectOne('/api/confirmation');
@@ -172,9 +172,9 @@ describe('Page du chat', () => {
 
   it('une nouvelle proposition remplace la précédente : seule la dernière garde ses boutons', async () => {
     await ouvrir();
-    await echanger('Réserve la sortie', { texte: 'Première.', creneaux: [], actionEnAttente: PROPOSITION });
+    await echanger('Réserve la sortie', { texte: 'Première.', creneaux: [], reservations: null, actionEnAttente: PROPOSITION });
     const seconde = { ...PROPOSITION, id: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f' };
-    await echanger('Plutôt l’autre', { texte: 'Seconde.', creneaux: [], actionEnAttente: seconde });
+    await echanger('Plutôt l’autre', { texte: 'Seconde.', creneaux: [], reservations: null, actionEnAttente: seconde });
     const propositions = page.querySelectorAll('app-boutons-confirmation');
     expect(propositions[0]!.querySelectorAll('button')).toHaveLength(0);
     expect(propositions[1]!.querySelectorAll('button')).toHaveLength(2);
@@ -182,7 +182,7 @@ describe('Page du chat', () => {
 
   it('le serveur d’outils ne répond pas au clic (503) : le refus s’affiche, les boutons restent pour réessayer', async () => {
     await ouvrir();
-    await echanger('Réserve la sortie', { texte: 'Voici.', creneaux: [], actionEnAttente: PROPOSITION });
+    await echanger('Réserve la sortie', { texte: 'Voici.', creneaux: [], reservations: null, actionEnAttente: PROPOSITION });
     bouton('Confirmer')!.click();
     back
       .expectOne('/api/confirmation')
@@ -194,7 +194,7 @@ describe('Page du chat', () => {
 
   it('action inconnue au clic (404) : le refus s’affiche et la proposition se ferme', async () => {
     await ouvrir();
-    await echanger('Réserve la sortie', { texte: 'Voici.', creneaux: [], actionEnAttente: PROPOSITION });
+    await echanger('Réserve la sortie', { texte: 'Voici.', creneaux: [], reservations: null, actionEnAttente: PROPOSITION });
     bouton('Annuler')!.click();
     back
       .expectOne('/api/confirmation')
@@ -240,7 +240,7 @@ describe('Page du chat', () => {
 
   it('« Nouvelle conversation » : le back oublie tout et le fil se vide', async () => {
     await ouvrir();
-    await echanger('Bonjour', { texte: 'Salut !', creneaux: [], actionEnAttente: PROPOSITION });
+    await echanger('Bonjour', { texte: 'Salut !', creneaux: [], reservations: null, actionEnAttente: PROPOSITION });
     bouton('Nouvelle conversation')!.click();
     const requete = back.expectOne('/api/conversation');
     expect(requete.request.method).toBe('POST');
@@ -251,14 +251,51 @@ describe('Page du chat', () => {
 
   it('pour le responsable, les cartes montrent le statut', async () => {
     await ouvrir(CLAIRE);
-    await echanger('Créneaux annulés ?', { texte: 'En voici un.', creneaux: [SALLE_NAMUR], actionEnAttente: null });
+    await echanger('Créneaux annulés ?', { texte: 'En voici un.', creneaux: [SALLE_NAMUR], reservations: null, actionEnAttente: null });
     expect(page.querySelector('app-carte-creneau .statut')!.textContent).toBe('Annulé');
   });
 
   it('pour un membre, les cartes ne montrent pas le statut', async () => {
     await ouvrir(LEA);
-    await echanger('Créneaux jeudi ?', { texte: 'En voici un.', creneaux: [SALLE_NAMUR], actionEnAttente: null });
+    await echanger('Créneaux jeudi ?', { texte: 'En voici un.', creneaux: [SALLE_NAMUR], reservations: null, actionEnAttente: null });
     expect(page.querySelector('app-carte-creneau')).not.toBeNull();
     expect(page.querySelector('app-carte-creneau .statut')).toBeNull();
+  });
+
+  it('les réservations rendues par le back s’affichent en cartes, une par réservation', async () => {
+    await ouvrir(LEA);
+    await echanger('Mes séances ?', {
+      texte: 'Tu as deux séances à venir.',
+      creneaux: [],
+      reservations: { membreVise: null, reservations: [RESERVATION_SALLE, RESERVATION_BLOQUEE] },
+      actionEnAttente: null,
+    });
+    const cartes = page.querySelectorAll('app-carte-reservation');
+    expect(Array.from(cartes).map((carte) => carte.querySelector('h3')!.textContent)).toEqual(['Grimpe libre du samedi', 'Cours technique']);
+    expect(page.querySelector('.pour')).toBeNull();
+  });
+
+  it('réservations d’un membre, pour le responsable : son nom précède les cartes', async () => {
+    await ouvrir(CLAIRE);
+    await echanger('Les séances de Zoé ?', {
+      texte: 'Zoé a une séance à venir.',
+      creneaux: [],
+      reservations: { membreVise: { id: 3, nom: 'Zoé Lambert' }, reservations: [RESERVATION_SALLE] },
+      actionEnAttente: null,
+    });
+    expect(page.querySelector('.pour')!.textContent).toBe('Réservations de Zoé Lambert');
+    expect(page.querySelectorAll('app-carte-reservation')).toHaveLength(1);
+  });
+
+  it('aucune réservation à venir : pas de carte ni de nom, le texte du bot suffit', async () => {
+    await ouvrir(CLAIRE);
+    await echanger('Les séances de Zoé ?', {
+      texte: 'Zoé n’a aucune séance à venir.',
+      creneaux: [],
+      reservations: { membreVise: { id: 3, nom: 'Zoé Lambert' }, reservations: [] },
+      actionEnAttente: null,
+    });
+    expect(page.querySelector('app-carte-reservation')).toBeNull();
+    expect(page.querySelector('.pour')).toBeNull();
   });
 });

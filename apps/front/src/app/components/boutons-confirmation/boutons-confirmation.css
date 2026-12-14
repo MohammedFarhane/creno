@@ -6,9 +6,11 @@
   background: var(--fond-carte);
 }
 
+/* pre-line : un résumé sur plusieurs lignes (annulation de plusieurs réservations, modification) garde ses lignes. */
 .resume {
   margin: 0;
   font-weight: 600;
+  white-space: pre-line;
 }
 
 .avertissements {

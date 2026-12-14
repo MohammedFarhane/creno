@@ -103,7 +103,7 @@ describe('Api', () => {
   });
 
   it('envoyerMessage : envoie le seul texte du message, rend la réponse du bot vérifiée', async () => {
-    const reponse = { texte: 'Salut !', creneaux: [], actionEnAttente: null };
+    const reponse = { texte: 'Salut !', creneaux: [], reservations: null, actionEnAttente: null };
     const promesse = api.envoyerMessage('Bonjour');
     const requete = back.expectOne('/api/chat');
     expect([requete.request.method, requete.request.body]).toEqual(['POST', { message: 'Bonjour' }]);
@@ -113,7 +113,7 @@ describe('Api', () => {
 
   it('envoyerMessage : une carte qui ne suit pas le format partagé fait refuser toute la réponse', async () => {
     const promesse = api.envoyerMessage('Bonjour');
-    back.expectOne('/api/chat').flush({ texte: 'Salut !', creneaux: [{ titre: 'Sans le reste' }], actionEnAttente: null });
+    back.expectOne('/api/chat').flush({ texte: 'Salut !', creneaux: [{ titre: 'Sans le reste' }], reservations: null, actionEnAttente: null });
     expect((await echecDe(promesse)).code).toBe('reponse_invalide');
   });
 

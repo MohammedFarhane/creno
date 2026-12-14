@@ -41,6 +41,12 @@
   white-space: normal;
 }
 
+/* Le responsable regarde les réservations d'un membre : son nom précède les cartes. */
+.pour {
+  margin: 0;
+  font-weight: 600;
+}
+
 .bot app-boutons-confirmation {
   display: block;
   margin-block-start: 0.75rem;

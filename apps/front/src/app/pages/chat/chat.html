@@ -26,6 +26,18 @@
                 }
               </div>
             }
+            @if (entree.reponse.reservations; as liste) {
+              @if (liste.reservations.length > 0) {
+                <div class="cartes">
+                  @if (liste.membreVise; as membre) {
+                    <p class="pour">Réservations de {{ membre.nom }}</p>
+                  }
+                  @for (reservation of liste.reservations; track reservation.id) {
+                    <app-carte-reservation [reservation]="reservation" />
+                  }
+                </div>
+              }
+            }
             @if (entree.reponse.actionEnAttente; as action) {
               <app-boutons-confirmation
                 [action]="action"

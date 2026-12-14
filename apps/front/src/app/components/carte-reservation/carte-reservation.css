@@ -1,0 +1,41 @@
+/* Carte d'une réservation : même allure que la carte d'un créneau ; la raison d'un refus d'annulation ressort. */
+.carte {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--bordure);
+  border-radius: 0.5rem;
+  background: var(--fond-carte);
+}
+
+h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.quand {
+  margin: 0 0 0.5rem;
+  color: var(--texte-doux);
+}
+
+dl {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+}
+
+dl > div {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: 0.5rem;
+}
+
+dt {
+  color: var(--texte-doux);
+}
+
+dd {
+  margin: 0;
+}
+
+.bloquee .annulation dd {
+  color: var(--erreur);
+}

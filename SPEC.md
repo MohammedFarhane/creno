@@ -1,6 +1,6 @@
 # SPEC — Créno, le chatbot de réservation du VerticalSquad Club
 
-Version : 1.30 · Date : 14 décembre 2026 · Statut : validée · Mode : complet
+Version : 1.32 · Date : 14 décembre 2026 · Statut : validée · Mode : complet
 
 Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
 
@@ -21,7 +21,7 @@ Légende : ❓ à préciser · ⚠️ point d'attention
 - **Membre** (connecté, reconnu par son nom) : consulte les créneaux, réserve, modifie et annule ses propres réservations, uniquement par le chat.
 - **Page du membre** : ses réservations actives et son niveau en lecture seule ; changement de son mot de passe.
 - **Responsable** (un seul compte pour le moment) :
-  - ajoute, modifie et annule les créneaux, par le chat ou par la page d'administration ;
+  - ajoute, modifie et annule les créneaux, par le chat uniquement (décision du 14 décembre 2026) ; la page d'administration les montre, en lecture seule ;
   - réserve, modifie et annule ses propres réservations, par le chat ;
   - annule une, plusieurs ou toutes les réservations à venir d'un membre, par le chat ;
   - ajoute les membres et fixe leur niveau, par la page d'administration uniquement.
@@ -271,7 +271,7 @@ Règles de la table `journal` :
   - les créneaux de 7 jours, à partir d'aujourd'hui, avec les boutons « Semaine précédente » et « Semaine suivante ». La page ne remonte jamais avant aujourd'hui : une séance commencée n'est jamais listée ;
   - une carte par créneau, comme dans le chat, statut compris : les créneaux annulés y figurent aussi ;
   - un bouton « Voir les inscrits » sur chaque carte : le nom et le niveau de chaque inscrit, sans le numéro ;
-  - ajouter, modifier et annuler un créneau (sous-étape 2.7b). Le formulaire donne les paramètres ; le back appelle l'outil à blanc avec l'origine « page », puis l'action attend le clic sur « Confirmer », comme dans le chat : même table, même empreinte, même délai de 10 minutes, même route `POST /api/confirmation`. Le chat et la page partagent la seule action en attente de la conversation : une proposition faite sur la page remplace celle du chat, et l'ouverture du chat rend caduque celle de la page.
+  - aucune écriture sur les créneaux depuis cette page : elle est en lecture seule. Le responsable ajoute, modifie et annule les créneaux par le chat, avec le bouton « Confirmer » (décision du 14 décembre 2026). Les écritures depuis la page sont reportées dans « Fonctionnalités à développer plus tard ».
 - Les créneaux viennent de `lister_creneaux`, les inscrits de `liste_inscrits`, appelés par le back avec l'origine « page ». Le back ne refait aucune règle : il transmet la demande et le refus éventuel.
 - Réponses de `GET /api/administration/creneaux?du=AAAA-MM-JJ&au=AAAA-MM-JJ` et de `GET /api/administration/creneaux/:id/inscrits` : 200 ; 400 pour une demande mal formée ; 401 sans session ; 403 pour un membre, sans appel au serveur d'outils ; 422 quand le serveur d'outils refuse la demande (par exemple une période trop longue, ou un créneau inconnu), avec son texte, écrit par le code ; 503 quand il ne répond pas, ou que sa réponse ne peut pas être lue.
 
@@ -499,7 +499,7 @@ Hébergement : aucun, tout est local.
 | Étape | Contenu | Période |
 |---|---|---|
 | 1 | Socle Docker ; essai du code partagé entre le front et le back ; connexion avec les comptes ajoutés à l'avance ; chat ; consulter les créneaux avec la météo ; réserver avec le bouton ; journal et suivi des coûts ; premiers tests | 10 au 12 décembre |
-| 2 | Modifier et annuler une réservation ; e-mails de confirmation ; page du membre ; créneaux du responsable, par le chat et par la page d'administration ; listes réservées au responsable | 13 au 15 décembre |
+| 2 | Modifier et annuler une réservation ; e-mails de confirmation ; page du membre ; créneaux du responsable par le chat, et page d'administration en lecture seule ; listes réservées au responsable | 13 au 15 décembre |
 | 3 | Documents du club : extraction du PDF, nettoyage, découpage, recherche, citation des sources | 16 au 18 décembre |
 | 4 | E-mail 24 h avant, qui tient la promesse « tu seras prévenu » | 19 décembre |
 | 5 | Ajout de membres, lien d'activation, changement de mot de passe | 20 décembre |
@@ -790,23 +790,24 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 | 5 | Tableau des coûts sur la page d'administration | Lecture de la table `journal`, par jour et par conversation |
 | 6 | Déblocage du chat par le responsable | Bouton sur la page d'administration, pour un membre qui a atteint ses 20 messages du jour |
 | 7 | Créneaux qui se répètent, par exemple tous les lundis de 9 h à 15 h | Option de `ajouter_creneau` : chaque semaine jusqu'à une date de fin, un créneau indépendant par date, un seul clic pour le tout. Aujourd'hui, un créneau est ajouté pour un seul jour (décision du 14 décembre 2026) |
+| 8 | Ajouter, modifier et annuler un créneau depuis la page d'administration | Formulaire sur la page ; le back fait vérifier l'écriture à blanc par l'outil, avec l'origine « page », puis l'action attend le clic sur « Confirmer », comme dans le chat. Aujourd'hui, ces écritures passent par le chat uniquement (décision du 14 décembre 2026) |
 
 ### Nécessaires avant une mise en service réelle
 
 | # | Fonctionnalité | Pourquoi |
 |---|---|---|
-| 8 | Droit à l'effacement des données d'un membre | La base ne supprime rien aujourd'hui |
-| 9 | HTTPS et mise en ligne | Le projet tourne seulement en local |
-| 10 | Limites météo validées par un encadrant | Les valeurs actuelles sont des estimations |
+| 9 | Droit à l'effacement des données d'un membre | La base ne supprime rien aujourd'hui |
+| 10 | HTTPS et mise en ligne | Le projet tourne seulement en local |
+| 11 | Limites météo validées par un encadrant | Les valeurs actuelles sont des estimations |
 
 ### Idées écartées pour rester simple
 
 | # | Idée | Où en est le projet |
 |---|---|---|
-| 11 | Gestion des lieux par le responsable | Les lieux sont ajoutés à l'avance |
-| 12 | Liste d'attente quand une séance est complète | Le bot propose seulement d'autres créneaux |
-| 13 | Compte pour les encadrants | L'encadrant n'a pas de compte |
-| 14 | Second contrôle météo plus proche de la séance | Un seul e-mail, 24 h avant |
+| 12 | Gestion des lieux par le responsable | Les lieux sont ajoutés à l'avance |
+| 13 | Liste d'attente quand une séance est complète | Le bot propose seulement d'autres créneaux |
+| 14 | Compte pour les encadrants | L'encadrant n'a pas de compte |
+| 15 | Second contrôle météo plus proche de la séance | Un seul e-mail, 24 h avant |
 
 ## Couverture de la grille de compétences
 
@@ -874,3 +875,5 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.28 — 14 décembre 2026 — écritures des créneaux : trois statuts ; jour et heures de Bruxelles donnés séparément, décalage calculé par le code, créneau sur un seul jour ; `modifier_creneau` reçoit ce qui change, règles vérifiées sur le créneau final ; e-mail à chaque inscrit, figurants compris (seul le script de démonstration ne leur envoie rien), envois en parallèle ; créneaux qui se répètent reportés dans « Fonctionnalités à développer plus tard ».
 - 1.29 — 14 décembre 2026 — page « Mes réservations » (`/mon-espace`) en lecture seule : niveau, ou « Responsable », et réservations en cartes sans rien sur l'annulation ; réponses de `GET /api/mon-espace` ; `mes_reservations` garde une séance en cours jusqu'à sa fin, non annulable, dans le chat comme sur la page ; liste des écritures qui passent par le bouton mise à jour.
 - 1.30 — 14 décembre 2026 — page d'administration (`/administration`) : lien réservé au responsable, créneaux par semaine à partir d'aujourd'hui, statut compris, bouton « Voir les inscrits » ; écritures de la page confirmées par le même bouton que le chat, avec une seule action en attente partagée ; réponses des deux routes de lecture.
+- 1.31 — 14 décembre 2026 — écritures des créneaux depuis la page d'administration (formulaire, routes et réponses). Construites, puis retirées par la version 1.32.
+- 1.32 — 14 décembre 2026 — page d'administration en lecture seule : le responsable ajoute, modifie et annule les créneaux par le chat uniquement ; les écritures depuis la page sont reportées dans « Fonctionnalités à développer plus tard » (ligne 8, lignes suivantes renumérotées).

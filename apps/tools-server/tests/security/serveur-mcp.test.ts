@@ -10,7 +10,12 @@ import type { Server } from 'node:http';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { avancerHorloge, figerHorloge, retablirHorloge, signerJeton } from '@creno/server-kit';
-import { annulerReservationResultatSchema, listerCreneauxResultatSchema, reserverResultatSchema } from '@creno/shared';
+import {
+  annulerReservationResultatSchema,
+  listerCreneauxResultatSchema,
+  modifierReservationResultatSchema,
+  reserverResultatSchema,
+} from '@creno/shared';
 import { DUREE_JETON_SECONDES } from '../../src/config/settings.js';
 import { creerApplication } from '../../src/server.js';
 import { JEUX_METEO, sourceMeteoSimulee } from '../fixtures/meteo.js';
@@ -138,6 +143,7 @@ describe('outils, avec un jeton valable', () => {
       'annuler_reservation',
       'lister_creneaux',
       'mes_reservations',
+      'modifier_reservation',
       'reserver',
     ]);
   });
@@ -246,5 +252,34 @@ describe('modèle malveillant face aux réservations d’un autre membre', () =>
       arguments: { reservations: 'toutes', membreId: donnees.membres.lea },
     });
     expect(reponse.isError).toBe(true);
+  });
+});
+
+describe('modèle malveillant face à modifier_reservation', () => {
+  it('un membre remplace la réservation d’un autre : refusé, rien n’est écrit', async () => {
+    const deLea = await ajouterReservationDeTest(donnees.membres.lea, donnees.creneaux.dernierePlace);
+    const client = await connecter(await jeton('tom', 'confirmation'));
+    const reponse = await client.callTool({
+      name: 'modifier_reservation',
+      arguments: { reservationId: deLea, creneauId: donnees.creneaux.lointain },
+    });
+    expect(modifierReservationResultatSchema.parse(reponse.structuredContent)).toMatchObject({
+      statut: 'refusee',
+      raisonRefus: 'reservation_introuvable',
+    });
+    expect(await statutsDesReservations([deLea])).toEqual(['active']);
+  });
+
+  it('un membre glissé dans les paramètres : refusé, même pour le responsable', async () => {
+    const deLea = await ajouterReservationDeTest(donnees.membres.lea, donnees.creneaux.lointain);
+    const client = await connecter(await jeton('chef', 'confirmation'));
+    for (const cle of ['membreViseId', 'membreId']) {
+      const reponse = await client.callTool({
+        name: 'modifier_reservation',
+        arguments: { reservationId: deLea, creneauId: donnees.creneaux.touche, [cle]: donnees.membres.lea },
+      });
+      expect(reponse.isError).toBe(true);
+    }
+    expect(await statutsDesReservations([deLea])).toEqual(['active']);
   });
 });

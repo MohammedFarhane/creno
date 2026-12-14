@@ -11,6 +11,7 @@ import {
   creneauAfficheSchema,
   erreurReponseSchema,
   mesReservationsParametresSchema,
+  modifierReservationParametresSchema,
 } from './echanges.js';
 import { MESSAGE_MAX_CARACTERES } from './settings.js';
 
@@ -160,5 +161,18 @@ describe('paramètres des réservations (mes_reservations, annuler_reservation)'
   it('refuse une identité glissée sous un autre nom', () => {
     expect(mesReservationsParametresSchema.safeParse({ membreId: 4 }).success).toBe(false);
     expect(annulerReservationParametresSchema.safeParse({ reservations: [3], membreId: 4 }).success).toBe(false);
+  });
+});
+
+describe('paramètres de modifier_reservation', () => {
+  it('demande la réservation à remplacer et le nouveau créneau', () => {
+    expect(modifierReservationParametresSchema.safeParse({ reservationId: 3, creneauId: 8 }).success).toBe(true);
+    expect(modifierReservationParametresSchema.safeParse({ reservationId: 3 }).success).toBe(false);
+    expect(modifierReservationParametresSchema.safeParse({ creneauId: 8 }).success).toBe(false);
+  });
+
+  it('refuse un membre glissé dans les paramètres : le responsable ne modifie que pour lui-même', () => {
+    expect(modifierReservationParametresSchema.safeParse({ reservationId: 3, creneauId: 8, membreViseId: 4 }).success).toBe(false);
+    expect(modifierReservationParametresSchema.safeParse({ reservationId: 3, creneauId: 8, membreId: 4 }).success).toBe(false);
   });
 });

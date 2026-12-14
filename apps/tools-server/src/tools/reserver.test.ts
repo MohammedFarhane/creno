@@ -179,6 +179,12 @@ describe('profil et identité', () => {
     });
   });
 
+  it('le responsable n’est pas averti des 24 h : la règle ne s’applique pas à lui', async () => {
+    const resultat = await reserverPour('chef', 'murCeSoir');
+    expect(resultat.statut).toBe('a_confirmer');
+    expect(resultat.avertissements).toEqual([]);
+  });
+
   it('le responsable suit toutes les autres règles : séance complète ou annulée refusée, rien d’écrit', async () => {
     expect((await reserverPour('chef', 'complet', 'confirmation')).raisonRefus).toBe('complet');
     expect((await reserverPour('chef', 'annule', 'confirmation')).raisonRefus).toBe('creneau_annule');

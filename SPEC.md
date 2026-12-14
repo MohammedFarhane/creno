@@ -1,6 +1,6 @@
 # SPEC — Créno, le chatbot de réservation du VerticalSquad Club
 
-Version : 1.22 · Date : 14 décembre 2026 · Statut : validée · Mode : complet
+Version : 1.23 · Date : 14 décembre 2026 · Statut : validée · Mode : complet
 
 Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
 
@@ -290,6 +290,7 @@ Règles de la table `journal` :
 - `mes_reservations` et `annuler_reservation` acceptent un membre visé en paramètre, pour le responsable seulement (décisions du 10 et du 14 décembre 2026). La personne qui agit vient toujours du jeton. Le code vérifie le profil responsable et l'existence du membre. Un membre qui passe ce paramètre est refusé.
 - `mes_reservations` ne liste jamais une séance déjà commencée. Pour chaque réservation, le code dit si la personne qui demande peut encore l'annuler, et pourquoi elle ne le peut plus.
 - `annuler_reservation` reçoit les identifiants des réservations choisies, ou « toutes ». Il rend un des trois statuts : à confirmer, annulées, refusée. Un identifiant qui n'est pas une réservation active du membre concerné fait tout refuser : rien n'est annulé. Le résultat donne la liste précise des réservations qui seront annulées ; le back la garde comme paramètres de l'action, pour que le clic annule exactement ce qui est affiché, même après « toutes » (décision du 14 décembre 2026).
+- `modifier_reservation` rend un des trois statuts : à confirmer, modifiée, refusée. Au clic, la nouvelle réservation et l'annulation de l'ancienne sont écrites dans une même transaction : l'une ne va jamais sans l'autre. La nouvelle séance suit les règles de `reserver`, mais la séance remplacée ne compte pas comme un chevauchement. Une inscription d'office se modifie jusqu'au début de la séance, comme elle s'annule. Le responsable n'est pas averti des 24 h, qui ne s'appliquent pas à lui.
 - L'identité vient de la session de connexion, jamais d'un paramètre fourni par le modèle.
 - Aucun outil ne supprime, n'envoie d'e-mail à la demande du modèle, ni n'ajoute de membre.
 
@@ -827,3 +828,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.20 — 10 décembre 2026 — socle Docker : ports ouverts sur `127.0.0.1` seulement, démonstration par le profil `demo`, relais nginx de 120 s, `.dockerignore` et `nginx.conf` ajoutés à la structure, test de la configuration ; « cette semaine » va jusqu'au dimanche.
 - 1.21 — 14 décembre 2026 — questions ouvertes de l'étape 2 tranchées : le responsable modifie et annule ses propres réservations ; la règle des 24 h ne s'applique jamais au responsable ; pour annuler, le bot montre les réservations et la personne en choisit une, plusieurs ou toutes, confirmées par un seul clic ; le responsable annule de la même façon les réservations à venir d'un membre, et le membre reçoit un e-mail ; `mes_reservations` ouvert au responsable, pour lui-même ou pour un membre désigné.
 - 1.22 — 14 décembre 2026 — `mes_reservations` et `annuler_reservation` précisés : séances commencées jamais listées, annulable ou non dit par le code, trois statuts, refus entier si une réservation n'appartient pas au membre concerné, liste précise gardée par le back pour le clic.
+- 1.23 — 14 décembre 2026 — `modifier_reservation` précisé : trois statuts, une seule transaction, séance remplacée hors chevauchement, inscription d'office modifiable jusqu'au début ; plus d'avertissement des 24 h pour le responsable.

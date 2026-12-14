@@ -224,14 +224,14 @@ function avisAnnulation(annulees: readonly ReservationLue[], contexte: Contexte)
 
 /**
  * Résumé écrit par le code. Une réservation : sur une ligne. Plusieurs : une ligne par séance.
- * « Annuler votre réservation : … », « Annuler les 2 réservations de Léa Martin : … », « Annulé : … ».
+ * « Annuler ta réservation : … », « Annuler les 2 réservations de Léa Martin : … », « Annulé : … ».
  */
 function resumer(statut: 'a_confirmer' | 'annulees', reservations: readonly ReservationLue[], membreVise: MembreVise | null): string {
   const nombre = reservations.length;
   let debut: string;
   if (statut === 'a_confirmer') {
     if (membreVise === null) {
-      debut = nombre === 1 ? 'Annuler votre réservation' : `Annuler vos ${nombre} réservations`;
+      debut = nombre === 1 ? 'Annuler ta réservation' : `Annuler tes ${nombre} réservations`;
     } else {
       debut = nombre === 1 ? `Annuler la réservation de ${membreVise.nom}` : `Annuler les ${nombre} réservations de ${membreVise.nom}`;
     }
@@ -259,11 +259,11 @@ function donneesRefus(decision: Extract<DecisionAnnulation, { ok: false }>, cont
   const explications: Record<RaisonRefusAnnulation, string> = {
     reservation_introuvable:
       contexte.membreVise === null
-        ? 'Cette demande vise une réservation qui ne fait pas partie de vos réservations actives. Rien n’est annulé.'
+        ? 'Cette demande vise une réservation qui ne fait pas partie de tes réservations actives. Rien n’est annulé.'
         : `Cette demande vise une réservation qui n’est pas une réservation active de ${contexte.membreVise.nom}. Rien n’est annulé.`,
     aucune_reservation:
       contexte.membreVise === null
-        ? 'Vous n’avez aucune réservation à venir.'
+        ? 'Tu n’as aucune réservation à venir.'
         : `${contexte.membreVise.nom} n’a aucune réservation à venir.`,
     plus_annulable:
       decision.bloquees.length === 1

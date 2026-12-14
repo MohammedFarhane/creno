@@ -91,8 +91,8 @@ describe('créneaux de démonstration', () => {
     expect(rapport.ajoutes).toBe(0);
     expect(rapport.dejaPresents).toBe(planDeDemonstration(maintenant(), SEMAINES).length);
     expect(rapport.figurants).toEqual([
-      'Marc Petit : non réservé (Vous avez déjà réservé cette séance.)',
-      'Sophie Renard : non réservé (Vous avez déjà réservé cette séance.)',
+      'Marc Petit : non réservé (Tu as déjà réservé cette séance.)',
+      'Sophie Renard : non réservé (Tu as déjà réservé cette séance.)',
     ]);
     expect(await reservationsActives()).toHaveLength(2);
   });

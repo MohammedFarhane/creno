@@ -75,7 +75,7 @@ describe('vérification à blanc, puis écriture après le clic', () => {
       reservationId: salleDemain,
       creneauId: donnees.creneaux.dernierePlace,
       resume:
-        'Remplacer votre réservation « Grimpe libre du dimanche » (séance libre), dimanche 13 décembre 2026, de 10:00 à 12:00, Liège, salle\n' +
+        'Remplacer ta réservation « Grimpe libre du dimanche » (séance libre), dimanche 13 décembre 2026, de 10:00 à 12:00, Liège, salle\n' +
         'par « Dernière place » (cours), vendredi 18 décembre 2026, de 18:00 à 20:00, Namur, salle.',
       avertissements: [],
       raisonRefus: null,

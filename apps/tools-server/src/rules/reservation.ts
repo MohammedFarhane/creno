@@ -44,11 +44,11 @@ export function deciderReservation(
     const niveau = membre.niveau === null ? 'non défini' : LIBELLES_NIVEAU[membre.niveau];
     return {
       raison: 'niveau_insuffisant',
-      explication: `Cette séance demande le niveau ${LIBELLES_NIVEAU[creneau.niveauRequis]} au minimum ; votre niveau est ${niveau}.`,
+      explication: `Cette séance demande le niveau ${LIBELLES_NIVEAU[creneau.niveauRequis]} au minimum ; ton niveau est ${niveau}.`,
     };
   }
   if (reservees.some((seance) => seance.creneauId === creneau.id)) {
-    return { raison: 'deja_reserve', explication: 'Vous avez déjà réservé cette séance.' };
+    return { raison: 'deja_reserve', explication: 'Tu as déjà réservé cette séance.' };
   }
   if (placesRestantes(creneau.nombrePlaces, creneau.reservationsActives) === 0) {
     return { raison: 'complet', explication: 'Cette séance est complète.' };
@@ -57,7 +57,7 @@ export function deciderReservation(
   if (conflit !== undefined) {
     return {
       raison: 'chevauchement',
-      explication: `Vous avez déjà une séance à ce moment-là : « ${conflit.titre} », ${decrireHoraire(conflit.debut, conflit.fin)}.`,
+      explication: `Tu as déjà une séance à ce moment-là : « ${conflit.titre} », ${decrireHoraire(conflit.debut, conflit.fin)}.`,
     };
   }
   return null;

@@ -80,7 +80,7 @@ export async function proteger(
       outil,
       message: erreur instanceof Error ? erreur.message : String(erreur),
     });
-    return refus('Erreur technique du serveur d’outils. Réessayez dans un moment.');
+    return refus('Erreur technique du serveur d’outils. Réessaie dans un moment.');
   }
 }
 
@@ -168,7 +168,7 @@ export async function lirePersonnes(
   }
   const cible = await requetes.lireMembre(dependances.db, membreViseId);
   if (cible === undefined || cible.profil !== 'membre') {
-    return { ok: false, refus: refus('Ce membre n’existe pas. Pour vos propres réservations, n’indiquez pas de membre.') };
+    return { ok: false, refus: refus('Ce membre n’existe pas. Pour tes propres réservations, n’indique pas de membre.') };
   }
   return { ok: true, acteur, cible, pourUnMembre: true };
 }
@@ -256,7 +256,7 @@ export function avertissementsReservation(
     liste.push(`Météo à risque${critere} : la séance pourrait être remplacée par une séance en salle.`);
   }
   if (meteo?.verdict === 'trop_lointaine') {
-    liste.push('Trop tôt pour une prévision : la séance peut changer selon la météo, et vous serez prévenu.');
+    liste.push('Trop tôt pour une prévision : la séance peut changer selon la météo, et tu seras prévenu.');
   }
   if (meteo?.verdict === 'inconnue') {
     liste.push('La météo n’est pas connue pour le moment.');

@@ -22,7 +22,7 @@ import { mesReservations } from './mes-reservations.js';
 let donnees: DonneesDeTest;
 const fermetures: (() => Promise<void>)[] = [];
 
-/** Réservations de Léa : trois à venir (dont une ce soir), une commencée, une annulée. */
+/** Réservations de Léa : une en cours (8 h-10 h), trois à venir (dont une ce soir), une annulée. */
 const reservationsDeLea: Record<'murCeSoir' | 'salleDemain' | 'falaise' | 'commence' | 'annulee', number> = {
   murCeSoir: 0,
   salleDemain: 0,
@@ -65,20 +65,37 @@ async function lister(qui: NomMembre, membreViseId?: number): Promise<MesReserva
   return mesReservationsResultatSchema.parse(reponse.structuredContent);
 }
 
-describe('un membre voit ses réservations à venir', () => {
-  it('dans l’ordre chronologique, sans la séance commencée ni la réservation annulée', async () => {
+/** La réservation demandée dans un résultat. */
+function trouver(resultat: MesReservationsResultat, id: number) {
+  return resultat.reservations.find((reservation) => reservation.id === id);
+}
+
+describe('un membre voit ses réservations pas encore terminées', () => {
+  it('dans l’ordre chronologique, séance en cours comprise, sans la réservation annulée', async () => {
     const resultat = await lister('lea');
     expect(resultat.membreVise).toBeNull();
     expect(resultat.reservations.map((r) => r.id)).toEqual([
+      reservationsDeLea.commence,
       reservationsDeLea.murCeSoir,
       reservationsDeLea.salleDemain,
       reservationsDeLea.falaise,
     ]);
   });
 
+  it('la séance en cours reste jusqu’à sa fin, et ne s’annule plus ; à 10 h pile, elle disparaît', async () => {
+    expect(trouver(await lister('lea'), reservationsDeLea.commence)).toMatchObject({
+      annulable: false,
+      remarque: 'Attention : la séance a déjà commencé, elle ne peut plus être annulée.',
+    });
+    figerHorloge('2026-12-12T09:59:00+01:00');
+    expect(trouver(await lister('lea'), reservationsDeLea.commence)).toBeDefined();
+    figerHorloge('2026-12-12T10:00:00+01:00');
+    expect(trouver(await lister('lea'), reservationsDeLea.commence)).toBeUndefined();
+  });
+
   it('chaque réservation est décrite par le code, heures de Bruxelles', async () => {
     const resultat = await lister('lea');
-    expect(resultat.reservations[1]).toEqual({
+    expect(trouver(resultat, reservationsDeLea.salleDemain)).toEqual({
       id: reservationsDeLea.salleDemain,
       creneauId: donnees.creneaux.salleDemain,
       titre: 'Grimpe libre du dimanche',
@@ -94,7 +111,7 @@ describe('un membre voit ses réservations à venir', () => {
   });
 
   it('la séance de ce soir est signalée : elle ne peut plus être annulée', async () => {
-    const ceSoir = (await lister('lea')).reservations[0];
+    const ceSoir = trouver(await lister('lea'), reservationsDeLea.murCeSoir);
     expect(ceSoir).toMatchObject({
       annulable: false,
       remarque: 'Attention : elle commence dans moins de 24 h et ne peut plus être annulée.',
@@ -125,15 +142,15 @@ describe('le responsable', () => {
     expect(resultat.reservations[0]).toMatchObject({ creneauId: donnees.creneaux.murCeSoir, annulable: true, remarque: null });
   });
 
-  it('voit celles d’un membre qu’il désigne, toutes annulables pour lui', async () => {
+  it('voit celles d’un membre qu’il désigne, toutes annulables pour lui sauf la séance en cours', async () => {
     const resultat = await lister('chef', donnees.membres.lea);
     expect(resultat.membreVise).toEqual({ id: donnees.membres.lea, nom: 'Léa Martin' });
-    expect(resultat.reservations.map((r) => r.id)).toEqual([
-      reservationsDeLea.murCeSoir,
-      reservationsDeLea.salleDemain,
-      reservationsDeLea.falaise,
+    expect(resultat.reservations.map((r) => [r.id, r.annulable])).toEqual([
+      [reservationsDeLea.commence, false],
+      [reservationsDeLea.murCeSoir, true],
+      [reservationsDeLea.salleDemain, true],
+      [reservationsDeLea.falaise, true],
     ]);
-    expect(resultat.reservations.every((r) => r.annulable)).toBe(true);
   });
 
   it('un membre visé introuvable, ou qui est le responsable lui-même : refus', async () => {

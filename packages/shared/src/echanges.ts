@@ -366,3 +366,58 @@ export const annulerReservationResultatSchema = z.strictObject({
   raisonRefus: raisonRefusAnnulationSchema.nullable(),
 });
 export type AnnulerReservationResultat = z.infer<typeof annulerReservationResultatSchema>;
+
+// --- Modifier une réservation (étape 2) ------------------------------------------------------
+// SPEC.md, « Annuler et modifier » : réserver la nouvelle séance, puis annuler l'ancienne.
+
+export const OUTIL_MODIFIER_RESERVATION = {
+  nom: 'modifier_reservation',
+  description:
+    'Prépare le remplacement d’une réservation à venir de la personne connectée par une autre séance : ' +
+    'la nouvelle est réservée et l’ancienne annulée, ensemble. Rien n’est écrit : le serveur vérifie les règles ' +
+    'et rend un résumé, puis la personne confirme elle-même par un bouton. Si c’est refusé, explique la raison ' +
+    'donnée : l’ancienne réservation est gardée.',
+} as const;
+
+/** Paramètres de `modifier_reservation` : la réservation à remplacer et la nouvelle séance. La personne est celle du jeton. */
+export const modifierReservationParametresSchema = z.strictObject({
+  reservationId: z.int().positive().describe('Identifiant de la réservation à remplacer, tel que mes_reservations le donne.'),
+  creneauId: z.int().positive().describe('Identifiant du nouveau créneau, tel que lister_creneaux le donne.'),
+});
+export type ModifierReservationParametres = z.infer<typeof modifierReservationParametresSchema>;
+
+/**
+ * Raisons d'un refus de modification, toutes décidées par le code : celles de la réservation (pour la nouvelle séance),
+ * plus trois propres à la modification :
+ * - `reservation_introuvable` : la réservation à remplacer n'est pas une réservation active de la personne ;
+ * - `plus_modifiable` : elle ne peut plus être annulée (séance commencée, ou moins de 24 h pour un membre) ;
+ * - `meme_seance` : la nouvelle séance est celle déjà réservée.
+ */
+export const RAISONS_REFUS_MODIFICATION = [
+  ...RAISONS_REFUS_RESERVATION,
+  'reservation_introuvable',
+  'plus_modifiable',
+  'meme_seance',
+] as const;
+export const raisonRefusModificationSchema = z.enum(RAISONS_REFUS_MODIFICATION);
+export type RaisonRefusModification = z.infer<typeof raisonRefusModificationSchema>;
+
+/**
+ * Issue de `modifier_reservation` :
+ * - `a_confirmer` : vérification à blanc, rien n'est écrit ;
+ * - `modifiee` : la nouvelle réservation et l'annulation de l'ancienne sont écrites ensemble, après le clic ;
+ * - `refusee` : rien n'est écrit, l'ancienne réservation reste active.
+ */
+export const STATUTS_RESULTAT_MODIFIER = ['a_confirmer', 'modifiee', 'refusee'] as const;
+
+/** Résultat de `modifier_reservation`. Le résumé est toujours écrit par le code. */
+export const modifierReservationResultatSchema = z.strictObject({
+  statut: z.enum(STATUTS_RESULTAT_MODIFIER),
+  reservationId: z.int().positive(),
+  creneauId: z.int().positive(),
+  resume: z.string(),
+  avertissements: z.array(z.string()),
+  raisonRefus: raisonRefusModificationSchema.nullable(),
+  nouvelleReservationId: z.int().positive().nullable(),
+});
+export type ModifierReservationResultat = z.infer<typeof modifierReservationResultatSchema>;

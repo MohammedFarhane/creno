@@ -173,6 +173,21 @@ export async function lirePersonnes(
   return { ok: true, acteur, cible, pourUnMembre: true };
 }
 
+/**
+ * Vérifie que la personne du jeton est le responsable : d'après le jeton, puis d'après la base, car un jeton
+ * ancien ne garde pas un profil qui a changé. Pour les outils réservés au responsable (SPEC.md, « Outils »).
+ * Chaque refus est écrit au journal.
+ * @returns un refus à renvoyer tel quel, ou null si la personne est bien le responsable.
+ */
+export async function verifierResponsable(outil: string, identite: Identite, dependances: Dependances): Promise<CallToolResult | null> {
+  const interdit = await verifierProfil(outil, identite, ['responsable'], dependances);
+  if (interdit !== null) {
+    return interdit;
+  }
+  const personnes = await lirePersonnes(outil, identite, undefined, dependances);
+  return personnes.ok ? null : personnes.refus;
+}
+
 /** Ce qu'il faut pour décrire une séance en une ligne. */
 export interface SeanceADecrire {
   readonly titre: string;

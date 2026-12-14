@@ -440,3 +440,91 @@ export const modifierReservationResultatSchema = z.strictObject({
   nouvelleReservationId: z.int().positive().nullable(),
 });
 export type ModifierReservationResultat = z.infer<typeof modifierReservationResultatSchema>;
+
+// --- Outils du responsable : lectures (étape 2) ----------------------------------------------
+// SPEC.md, « Le responsable et ses créneaux » (décisions du 14 décembre 2026). Chaque outil refuse un autre profil.
+// Le numéro d'un membre sert seulement aux outils (`membreViseId`) : jamais l'e-mail, et le bot n'écrit pas le numéro.
+
+export const OUTIL_LISTER_LIEUX = {
+  nom: 'lister_lieux',
+  description:
+    'Réservé au responsable. Liste les lieux du club, avec leur numéro, leur site, leur espace et s’ils sont en ' +
+    'extérieur. Un créneau se place toujours dans un de ces lieux : le responsable n’en ajoute pas.',
+} as const;
+
+export const OUTIL_LISTE_MEMBRES = {
+  nom: 'liste_membres',
+  description:
+    'Réservé au responsable. Liste les membres du club, par ordre alphabétique : numéro, nom et niveau. ' +
+    'Le numéro sert à désigner un membre dans les autres outils (membreViseId) : ne l’écris pas dans ta réponse.',
+} as const;
+
+export const OUTIL_LISTE_INSCRITS = {
+  nom: 'liste_inscrits',
+  description:
+    'Réservé au responsable. Liste les inscrits d’un créneau, par ordre alphabétique : numéro, nom et niveau. ' +
+    'Le numéro sert à désigner un membre dans les autres outils (membreViseId) : ne l’écris pas dans ta réponse.',
+} as const;
+
+/** Paramètres de `lister_lieux` et de `liste_membres` : aucun. Un paramètre en trop fait refuser l'appel. */
+export const sansParametreSchema = z.strictObject({});
+export type SansParametre = z.infer<typeof sansParametreSchema>;
+
+/** Un lieu du club (SPEC.md, « Lieux de démonstration »). `exterieur` est déduit de l'espace par le code. */
+export const lieuAfficheSchema = z.strictObject({
+  id: z.int().positive(),
+  site: z.string(),
+  espace: espaceSchema,
+  exterieur: z.boolean(),
+});
+export type LieuAffiche = z.infer<typeof lieuAfficheSchema>;
+
+/** Résultat de `lister_lieux` : les lieux, par site puis par espace. */
+export const listerLieuxResultatSchema = z.strictObject({
+  lieux: z.array(lieuAfficheSchema),
+});
+export type ListerLieuxResultat = z.infer<typeof listerLieuxResultatSchema>;
+
+/** Un membre tel que le responsable le voit dans une liste : numéro, nom et niveau, jamais l'e-mail. */
+export const membreListeSchema = z.strictObject({
+  id: z.int().positive(),
+  nom: z.string(),
+  niveau: niveauSchema,
+});
+export type MembreListe = z.infer<typeof membreListeSchema>;
+
+/** Résultat de `liste_membres` : les comptes de profil membre, figurants compris, par ordre alphabétique. */
+export const listeMembresResultatSchema = z.strictObject({
+  membres: z.array(membreListeSchema),
+});
+export type ListeMembresResultat = z.infer<typeof listeMembresResultatSchema>;
+
+/** Paramètres de `liste_inscrits` : le créneau. */
+export const listeInscritsParametresSchema = z.strictObject({
+  creneauId: z.int().positive().describe('Identifiant du créneau, tel que lister_creneaux le donne.'),
+});
+export type ListeInscritsParametres = z.infer<typeof listeInscritsParametresSchema>;
+
+/**
+ * Un inscrit : la personne d'une réservation active. Niveau vide pour le responsable inscrit à sa propre séance :
+ * il n'a pas de niveau.
+ */
+export const inscritSchema = z.strictObject({
+  id: z.int().positive(),
+  nom: z.string(),
+  niveau: niveauSchema.nullable(),
+});
+export type Inscrit = z.infer<typeof inscritSchema>;
+
+/** Résultat de `liste_inscrits` : le créneau, pour le nommer dans la réponse, et ses inscrits par ordre alphabétique. */
+export const listeInscritsResultatSchema = z.strictObject({
+  creneau: z.strictObject({
+    id: z.int().positive(),
+    titre: z.string(),
+    debut: dateHeureSchema,
+    fin: dateHeureSchema,
+    statut: statutCreneauSchema,
+  }),
+  inscrits: z.array(inscritSchema),
+});
+export type ListeInscritsResultat = z.infer<typeof listeInscritsResultatSchema>;

@@ -15,7 +15,10 @@ import { creerPoolOutils } from './db/pool.js';
 import { exigerJeton, identiteDe } from './security/identite.js';
 import { enregistrerAnnulerReservation } from './tools/annuler-reservation.js';
 import type { Dependances } from './tools/commun.js';
+import { enregistrerListeInscrits } from './tools/liste-inscrits.js';
+import { enregistrerListeMembres } from './tools/liste-membres.js';
 import { enregistrerListerCreneaux } from './tools/lister-creneaux.js';
+import { enregistrerListerLieux } from './tools/lister-lieux.js';
 import { enregistrerMesReservations } from './tools/mes-reservations.js';
 import { enregistrerModifierReservation } from './tools/modifier-reservation.js';
 import { enregistrerReserver } from './tools/reserver.js';
@@ -36,6 +39,10 @@ export function creerServeurMcp(identite: Identite, dependances: Dependances): M
   enregistrerMesReservations(serveur, identite, dependances);
   enregistrerAnnulerReservation(serveur, identite, dependances);
   enregistrerModifierReservation(serveur, identite, dependances);
+  // Outils du responsable : inscrits pour tout le monde, chacun refuse lui-même un autre profil.
+  enregistrerListerLieux(serveur, identite, dependances);
+  enregistrerListeMembres(serveur, identite, dependances);
+  enregistrerListeInscrits(serveur, identite, dependances);
   return serveur;
 }
 

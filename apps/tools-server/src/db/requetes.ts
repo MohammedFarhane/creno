@@ -322,3 +322,52 @@ export async function idMembreParEmail(db: Executeur, email: string): Promise<nu
   const ligne = rows[0];
   return ligne === undefined ? undefined : Number(ligne.id);
 }
+
+/** Un lieu du club. */
+export interface LieuLu {
+  readonly id: number;
+  readonly site: string;
+  readonly espace: Espace;
+}
+
+/** Tous les lieux, par site puis par espace. Le responsable choisit dans cette liste : il n'ajoute pas de lieu. */
+export async function listerLieux(db: Executeur): Promise<LieuLu[]> {
+  const { rows } = await db.query<{ id: string; site: string; espace: string }>(
+    'SELECT id, site, espace FROM lieux ORDER BY site, espace, id',
+  );
+  return rows.map((ligne) => ({ id: Number(ligne.id), site: ligne.site, espace: espaceSchema.parse(ligne.espace) }));
+}
+
+/** Un membre dans une liste : numéro, nom et niveau. Ni l'e-mail ni le profil ne sortent d'ici. */
+export interface MembreListeLu {
+  readonly id: number;
+  readonly nom: string;
+  readonly niveau: Niveau | null;
+}
+
+/**
+ * Les comptes de profil membre, par ordre alphabétique : le responsable n'en fait pas partie.
+ * Un membre a toujours un niveau (contrainte de la table) : il est donc lu sans valeur vide.
+ */
+export async function listerMembres(db: Executeur): Promise<(MembreListeLu & { readonly niveau: Niveau })[]> {
+  const { rows } = await db.query<{ id: string; nom: string; niveau: string }>(
+    "SELECT id, nom, niveau FROM membres WHERE profil = 'membre' ORDER BY nom, id",
+  );
+  return rows.map((ligne) => ({ id: Number(ligne.id), nom: ligne.nom, niveau: niveauSchema.parse(ligne.niveau) }));
+}
+
+/** Les personnes qui ont une réservation active sur ce créneau, par ordre alphabétique. */
+export async function inscritsDuCreneau(db: Executeur, creneauId: number): Promise<MembreListeLu[]> {
+  const { rows } = await db.query<{ id: string; nom: string; niveau: string | null }>(
+    `SELECT m.id, m.nom, m.niveau
+       FROM reservations r JOIN membres m ON m.id = r.membre_id
+      WHERE r.creneau_id = $1 AND r.statut = 'active'
+      ORDER BY m.nom, m.id`,
+    [creneauId],
+  );
+  return rows.map((ligne) => ({
+    id: Number(ligne.id),
+    nom: ligne.nom,
+    niveau: ligne.niveau === null ? null : niveauSchema.parse(ligne.niveau),
+  }));
+}

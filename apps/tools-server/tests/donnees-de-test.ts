@@ -123,3 +123,39 @@ export async function reservationsActives(): Promise<{ membre_id: string; crenea
     await admin.end();
   }
 }
+
+/**
+ * Ajoute une réservation active, avec le compte administrateur, sans passer par les règles :
+ * de quoi placer une réservation dans moins de 24 h, sur une séance commencée, ou d'office.
+ * @returns son identifiant.
+ */
+export async function ajouterReservationDeTest(
+  membreId: number,
+  creneauId: number,
+  origine: 'membre' | 'office' = 'membre',
+): Promise<number> {
+  const admin = ouvrirPool('admin');
+  try {
+    const { rows } = await admin.query<{ id: string }>(
+      "INSERT INTO reservations (membre_id, creneau_id, origine, reservee_a) VALUES ($1, $2, $3, '2026-12-01T10:00:00+01:00') RETURNING id",
+      [membreId, creneauId, origine],
+    );
+    return Number(rows[0]?.id);
+  } finally {
+    await admin.end();
+  }
+}
+
+/** Statut de chaque réservation demandée, lu avec le compte administrateur. Une ligne absente donnerait `undefined`. */
+export async function statutsDesReservations(ids: readonly number[]): Promise<(string | undefined)[]> {
+  const admin = ouvrirPool('admin');
+  try {
+    const { rows } = await admin.query<{ id: string; statut: string }>(
+      'SELECT id, statut FROM reservations WHERE id = ANY($1::bigint[])',
+      [ids],
+    );
+    return ids.map((id) => rows.find((ligne) => ligne.id === String(id))?.statut);
+  } finally {
+    await admin.end();
+  }
+}

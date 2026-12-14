@@ -1,11 +1,15 @@
 /**
  * Outillage commun aux outils MCP : ce dont ils dépendent, la forme de leurs réponses,
- * la vérification du profil et la protection contre les erreurs techniques.
+ * la vérification du profil et de la personne concernée, et la protection contre les erreurs techniques.
  */
 import type { CallToolResult } from '@modelcontextprotocol/server';
-import type { Identite, Journal } from '@creno/server-kit';
-import type { Profil } from '@creno/shared';
+import { decrireHoraire, type Identite, type Journal } from '@creno/server-kit';
+import { LIBELLES_ESPACE, LIBELLES_TYPE_CRENEAU, type Espace, type Profil, type TypeCreneau } from '@creno/shared';
 import type pg from 'pg';
+import { DELAI_ANNULATION_HEURES } from '../config/settings.js';
+import * as requetes from '../db/requetes.js';
+import type { MembreLu } from '../db/requetes.js';
+import type { RaisonNonAnnulable } from '../rules/annulation.js';
 import type { SourceMeteo } from '../weather/memoire.js';
 
 /** Ce dont les outils ont besoin. Les tests en fournissent d'autres : base de test, météo simulée. */
@@ -82,3 +86,73 @@ export async function journaliser(
     .ecrire({ type, conversationId: null, membreId: identite.membreId, contenu })
     .catch((echec: unknown) => console.error('Journal indisponible :', echec));
 }
+
+/**
+ * La personne qui agit, toujours celle du jeton, et le membre dont les réservations sont concernées :
+ * elle-même, ou le membre visé par le responsable.
+ */
+export type Personnes =
+  | { readonly ok: true; readonly acteur: MembreLu; readonly cible: MembreLu; readonly pourUnMembre: boolean }
+  | { readonly ok: false; readonly refus: CallToolResult };
+
+/**
+ * Lit la personne du jeton et, s'il est donné, le membre visé (SPEC.md, « Outils », décisions du 10 et du 14 décembre 2026).
+ *
+ * Refus :
+ * - personne du jeton inconnue, ou dont le profil en base n'est plus celui du jeton (garde-fou, au journal) ;
+ * - membre visé donné par un membre : ce paramètre est réservé au responsable (garde-fou, au journal) ;
+ * - membre visé introuvable, ou qui n'a pas le profil membre. Pour ses propres réservations,
+ *   le responsable omet le paramètre.
+ */
+export async function lirePersonnes(
+  outil: string,
+  identite: Identite,
+  membreViseId: number | undefined,
+  dependances: Dependances,
+): Promise<Personnes> {
+  const acteur = await requetes.lireMembre(dependances.db, identite.membreId);
+  // Le profil lu en base doit être celui du jeton : un jeton ancien ne donne pas un profil qui a changé.
+  if (acteur === undefined || acteur.profil !== identite.profil) {
+    await journaliser(dependances, identite, 'refus_garde_fou', { garde: 'membre_inconnu', outil });
+    return { ok: false, refus: refus('Membre inconnu.') };
+  }
+  if (membreViseId === undefined) {
+    return { ok: true, acteur, cible: acteur, pourUnMembre: false };
+  }
+  if (acteur.profil !== 'responsable') {
+    await journaliser(dependances, identite, 'refus_garde_fou', { garde: 'membre_vise', outil, membreViseId });
+    return { ok: false, refus: refus('Seul le responsable peut agir pour un autre membre.') };
+  }
+  const cible = await requetes.lireMembre(dependances.db, membreViseId);
+  if (cible === undefined || cible.profil !== 'membre') {
+    return { ok: false, refus: refus('Ce membre n’existe pas. Pour vos propres réservations, n’indiquez pas de membre.') };
+  }
+  return { ok: true, acteur, cible, pourUnMembre: true };
+}
+
+/** Ce qu'il faut pour décrire une séance en une ligne. */
+export interface SeanceADecrire {
+  readonly titre: string;
+  readonly type: TypeCreneau;
+  readonly debut: Date;
+  readonly fin: Date;
+  readonly site: string;
+  readonly espace: Espace;
+}
+
+/**
+ * Une séance décrite par le code, pour les résumés que la personne confirme :
+ * « Grimpe libre du dimanche » (séance libre), dimanche 13 décembre 2026, de 10:00 à 12:00, Liège, salle.
+ */
+export function decrireSeance(seance: SeanceADecrire): string {
+  return (
+    `« ${seance.titre} » (${LIBELLES_TYPE_CRENEAU[seance.type].toLowerCase()}), ` +
+    `${decrireHoraire(seance.debut, seance.fin)}, ${seance.site}, ${LIBELLES_ESPACE[seance.espace].toLowerCase()}`
+  );
+}
+
+/** Pourquoi une réservation ne peut plus être annulée, en clair (SPEC.md, « Annuler et modifier »). */
+export const TEXTES_NON_ANNULABLE: Record<RaisonNonAnnulable, string> = {
+  seance_commencee: 'la séance a déjà commencé, elle ne peut plus être annulée',
+  delai_depasse: `elle commence dans moins de ${DELAI_ANNULATION_HEURES} h et ne peut plus être annulée`,
+};

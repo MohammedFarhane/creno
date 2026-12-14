@@ -1,5 +1,5 @@
 /**
- * Outil `reserver` : réserver une séance pour le membre du jeton. Profil : membre seulement.
+ * Outil `reserver` : réserver une séance pour la personne du jeton. Profils : membre ; responsable, pour lui-même.
  * Origine `confirmation` (bouton « Confirmer ») : revérifie tout, puis écrit. Toute autre origine :
  * vérification à blanc, rien n'est écrit (SPEC.md, « Architecture », point 7, et « Validation humaine »).
  */
@@ -7,9 +7,7 @@ import type { McpServer, CallToolResult } from '@modelcontextprotocol/server';
 import { decrireHoraire, maintenant, type Identite } from '@creno/server-kit';
 import {
   LIBELLES_CRITERE_METEO,
-  LIBELLES_ESPACE,
   LIBELLES_NIVEAU,
-  LIBELLES_TYPE_CRENEAU,
   OUTIL_RESERVER,
   reserverParametresSchema,
   reserverResultatSchema,
@@ -28,7 +26,7 @@ import { estExterieur } from '../rules/meteo.js';
 import { niveauPermis } from '../rules/niveau.js';
 import { placesRestantes } from '../rules/places.js';
 import { meteoDesSeances } from '../weather/meteo-seances.js';
-import { journaliser, proteger, refus, resultat, verifierProfil, type Dependances } from './commun.js';
+import { decrireSeance, journaliser, proteger, refus, resultat, verifierProfil, type Dependances } from './commun.js';
 
 export const NOM_OUTIL = OUTIL_RESERVER.nom;
 
@@ -81,14 +79,6 @@ export function deciderReservation(
     };
   }
   return null;
-}
-
-/** Résumé écrit par le code, que la personne confirme : « Réserver « Grimpe libre » (séance libre), … ». */
-function decrireSeance(creneau: CreneauLu): string {
-  return (
-    `« ${creneau.titre} » (${LIBELLES_TYPE_CRENEAU[creneau.type].toLowerCase()}), ` +
-    `${decrireHoraire(creneau.debut, creneau.fin)}, ${creneau.site}, ${LIBELLES_ESPACE[creneau.espace].toLowerCase()}`
-  );
 }
 
 /** Avertissements montrés avant la confirmation (SPEC.md, « Annuler et modifier » et « Météo dans le chat »). */

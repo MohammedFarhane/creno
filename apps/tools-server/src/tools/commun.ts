@@ -4,13 +4,24 @@
  */
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { decrireHoraire, type Identite, type Journal } from '@creno/server-kit';
-import { LIBELLES_ESPACE, LIBELLES_TYPE_CRENEAU, type Espace, type Profil, type TypeCreneau } from '@creno/shared';
+import {
+  LIBELLES_CRITERE_METEO,
+  LIBELLES_ESPACE,
+  LIBELLES_TYPE_CRENEAU,
+  type Espace,
+  type MeteoAffichee,
+  type Profil,
+  type TypeCreneau,
+} from '@creno/shared';
 import type pg from 'pg';
 import { DELAI_ANNULATION_HEURES } from '../config/settings.js';
 import * as requetes from '../db/requetes.js';
-import type { MembreLu } from '../db/requetes.js';
+import type { CreneauLu, MembreLu } from '../db/requetes.js';
 import type { RaisonNonAnnulable } from '../rules/annulation.js';
+import { commenceDansMoinsDe } from '../rules/delais.js';
+import { estExterieur } from '../rules/meteo.js';
 import type { SourceMeteo } from '../weather/memoire.js';
+import { meteoDesSeances } from '../weather/meteo-seances.js';
 
 /** Ce dont les outils ont besoin. Les tests en fournissent d'autres : base de test, météo simulée. */
 export interface Dependances {
@@ -186,3 +197,52 @@ export const TEXTES_NON_ANNULABLE: Record<RaisonNonAnnulable, string> = {
   seance_commencee: 'la séance a déjà commencé, elle ne peut plus être annulée',
   delai_depasse: `elle commence dans moins de ${DELAI_ANNULATION_HEURES} h et ne peut plus être annulée`,
 };
+
+/**
+ * Météo d'une séance qu'on s'apprête à réserver : null pour la salle ; « inconnue » si Open-Meteo ne répond pas,
+ * avec une ligne au journal. Appelée seulement à blanc : on ne fait pas attendre une transaction qui tient des verrous.
+ */
+export async function meteoDeLaSeance(
+  creneau: CreneauLu,
+  instant: Date,
+  identite: Identite,
+  dependances: Dependances,
+): Promise<MeteoAffichee | null> {
+  if (!estExterieur(creneau.espace)) {
+    return null;
+  }
+  const meteo = await meteoDesSeances([creneau], dependances.meteo, instant, (raison, coordonnees) =>
+    journaliser(dependances, identite, 'erreur', { source: 'open-meteo', raison, coordonnees }),
+  );
+  return meteo.get(creneau.id) ?? null;
+}
+
+/**
+ * Avertissements montrés avant de confirmer une réservation, ou une modification vers cette séance
+ * (SPEC.md, « Annuler et modifier » et « Météo dans le chat »).
+ * Le responsable n'est jamais tenu par les 24 h (décision du 14 décembre 2026) : il n'en est pas averti.
+ */
+export function avertissementsReservation(
+  creneau: CreneauLu,
+  instant: Date,
+  meteo: MeteoAffichee | null,
+  parLeResponsable: boolean,
+): string[] {
+  const liste: string[] = [];
+  if (!parLeResponsable && commenceDansMoinsDe(creneau.debut, instant, DELAI_ANNULATION_HEURES)) {
+    liste.push(
+      `Cette séance commence dans moins de ${DELAI_ANNULATION_HEURES} h : une fois confirmée, la réservation ne pourra plus être annulée.`,
+    );
+  }
+  if (meteo?.verdict === 'mauvaise') {
+    const critere = meteo.critereEnCause === null ? '' : ` (${LIBELLES_CRITERE_METEO[meteo.critereEnCause].toLowerCase()})`;
+    liste.push(`Météo à risque${critere} : la séance pourrait être remplacée par une séance en salle.`);
+  }
+  if (meteo?.verdict === 'trop_lointaine') {
+    liste.push('Trop tôt pour une prévision : la séance peut changer selon la météo, et vous serez prévenu.');
+  }
+  if (meteo?.verdict === 'inconnue') {
+    liste.push('La météo n’est pas connue pour le moment.');
+  }
+  return liste;
+}

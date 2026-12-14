@@ -4,31 +4,22 @@
  * vérification à blanc, rien n'est écrit (SPEC.md, « Architecture », point 7, et « Validation humaine »).
  */
 import type { McpServer, CallToolResult } from '@modelcontextprotocol/server';
-import { decrireHoraire, maintenant, type Identite } from '@creno/server-kit';
+import { maintenant, type Identite } from '@creno/server-kit';
 import {
-  LIBELLES_CRITERE_METEO,
-  LIBELLES_NIVEAU,
   OUTIL_RESERVER,
   reserverParametresSchema,
   reserverResultatSchema,
-  type MeteoAffichee,
-  type RaisonRefusReservation,
   type ReserverParametres,
   type ReserverResultat,
 } from '@creno/shared';
-import { DELAI_ANNULATION_HEURES } from '../config/settings.js';
 import { dansUneTransaction } from '../db/pool.js';
 import * as requetes from '../db/requetes.js';
-import type { CreneauLu, MembreLu, SeanceReservee } from '../db/requetes.js';
-import { premierChevauchement } from '../rules/chevauchement.js';
-import { commenceDansMoinsDe, estCommencee } from '../rules/delais.js';
-import { estExterieur } from '../rules/meteo.js';
-import { niveauPermis } from '../rules/niveau.js';
-import { placesRestantes } from '../rules/places.js';
-import { meteoDesSeances } from '../weather/meteo-seances.js';
+import type { MembreLu } from '../db/requetes.js';
+import { CRENEAU_INTROUVABLE, deciderReservation, type RefusReservation } from '../rules/reservation.js';
 import {
+  avertissementsReservation,
   decrireSeance,
-  journaliser,
+  meteoDeLaSeance,
   proteger,
   refuserMembreInconnu,
   resultat,
@@ -41,75 +32,7 @@ export const NOM_OUTIL = OUTIL_RESERVER.nom;
 /** Description lue par le modèle, partagée avec le back (@creno/shared). */
 const DESCRIPTION = OUTIL_RESERVER.description;
 
-/** Refus d'une règle métier : la raison et son explication, écrites par le code. */
-interface RefusReservation {
-  readonly raison: RaisonRefusReservation;
-  readonly explication: string;
-}
-
-const INTROUVABLE: RefusReservation = { raison: 'creneau_introuvable', explication: 'Ce créneau n’existe pas.' };
-
-/**
- * Applique les règles de réservation, dans l'ordre (SPEC.md, « Règles métier », Réserver).
- * Fonction pure : elle reçoit tout ce qu'il faut et ne lit rien elle-même.
- * @returns le premier refus, ou null si la réservation est permise.
- */
-export function deciderReservation(
-  creneau: CreneauLu,
-  membre: MembreLu,
-  reservees: readonly SeanceReservee[],
-  instant: Date,
-): RefusReservation | null {
-  if (creneau.statut !== 'ouvert') {
-    return { raison: 'creneau_annule', explication: 'Ce créneau est annulé.' };
-  }
-  if (estCommencee(creneau.debut, instant)) {
-    return { raison: 'seance_commencee', explication: 'Cette séance a déjà commencé : elle ne se réserve plus.' };
-  }
-  if (!niveauPermis(membre, creneau.niveauRequis)) {
-    const niveau = membre.niveau === null ? 'non défini' : LIBELLES_NIVEAU[membre.niveau];
-    return {
-      raison: 'niveau_insuffisant',
-      explication: `Cette séance demande le niveau ${LIBELLES_NIVEAU[creneau.niveauRequis]} au minimum ; votre niveau est ${niveau}.`,
-    };
-  }
-  if (reservees.some((seance) => seance.creneauId === creneau.id)) {
-    return { raison: 'deja_reserve', explication: 'Vous avez déjà réservé cette séance.' };
-  }
-  if (placesRestantes(creneau.nombrePlaces, creneau.reservationsActives) === 0) {
-    return { raison: 'complet', explication: 'Cette séance est complète.' };
-  }
-  const conflit = premierChevauchement(creneau, reservees);
-  if (conflit !== undefined) {
-    return {
-      raison: 'chevauchement',
-      explication: `Vous avez déjà une séance à ce moment-là : « ${conflit.titre} », ${decrireHoraire(conflit.debut, conflit.fin)}.`,
-    };
-  }
-  return null;
-}
-
-/** Avertissements montrés avant la confirmation (SPEC.md, « Annuler et modifier » et « Météo dans le chat »). */
-function avertissements(creneau: CreneauLu, instant: Date, meteo: MeteoAffichee | null): string[] {
-  const liste: string[] = [];
-  if (commenceDansMoinsDe(creneau.debut, instant, DELAI_ANNULATION_HEURES)) {
-    liste.push(
-      `Cette séance commence dans moins de ${DELAI_ANNULATION_HEURES} h : une fois confirmée, la réservation ne pourra plus être annulée.`,
-    );
-  }
-  if (meteo?.verdict === 'mauvaise') {
-    const critere = meteo.critereEnCause === null ? '' : ` (${LIBELLES_CRITERE_METEO[meteo.critereEnCause].toLowerCase()})`;
-    liste.push(`Météo à risque${critere} : la séance pourrait être remplacée par une séance en salle.`);
-  }
-  if (meteo?.verdict === 'trop_lointaine') {
-    liste.push('Trop tôt pour une prévision : la séance peut changer selon la météo, et vous serez prévenu.');
-  }
-  if (meteo?.verdict === 'inconnue') {
-    liste.push('La météo n’est pas connue pour le moment.');
-  }
-  return liste;
-}
-
+/** Refus d'une règle métier : rien n'est écrit, l'explication vient de la règle. */
 function refusee(creneauId: number, refusRegle: RefusReservation): CallToolResult {
   const donnees: ReserverResultat = {
     statut: 'refusee',
@@ -158,7 +81,7 @@ async function verifierABlanc(
   const instant = maintenant();
   const creneau = await requetes.lireCreneau(dependances.db, creneauId);
   if (creneau === undefined) {
-    return refusee(creneauId, INTROUVABLE);
+    return refusee(creneauId, CRENEAU_INTROUVABLE);
   }
   const reservees = await requetes.seancesReservees(dependances.db, membre.id);
   const refusRegle = deciderReservation(creneau, membre, reservees, instant);
@@ -166,18 +89,12 @@ async function verifierABlanc(
     return refusee(creneauId, refusRegle);
   }
 
-  const meteo = estExterieur(creneau.espace)
-    ? ((
-        await meteoDesSeances([creneau], dependances.meteo, instant, (raison, coordonnees) =>
-          journaliser(dependances, identite, 'erreur', { source: 'open-meteo', raison, coordonnees }),
-        )
-      ).get(creneau.id) ?? null)
-    : null;
+  const meteo = await meteoDeLaSeance(creneau, instant, identite, dependances);
   const donnees: ReserverResultat = {
     statut: 'a_confirmer',
     creneauId,
     resume: `Réserver ${decrireSeance(creneau)}.`,
-    avertissements: avertissements(creneau, instant, meteo),
+    avertissements: avertissementsReservation(creneau, instant, meteo, membre.profil === 'responsable'),
     raisonRefus: null,
     reservationId: null,
   };
@@ -196,7 +113,7 @@ async function reserverPourDeBon(creneauId: number, membre: MembreLu, dependance
     const instant = maintenant();
     const creneau = await requetes.lireCreneau(client, creneauId);
     if (creneau === undefined) {
-      return refusee(creneauId, INTROUVABLE);
+      return refusee(creneauId, CRENEAU_INTROUVABLE);
     }
     const reservees = await requetes.seancesReservees(client, membre.id);
     const refusRegle = deciderReservation(creneau, membre, reservees, instant);
@@ -214,7 +131,7 @@ async function reserverPourDeBon(creneauId: number, membre: MembreLu, dependance
       statut: 'reservee',
       creneauId,
       resume: `Réservé : ${decrireSeance(creneau)}.`,
-      avertissements: avertissements(creneau, instant, null),
+      avertissements: avertissementsReservation(creneau, instant, null, membre.profil === 'responsable'),
       raisonRefus: null,
       reservationId,
     };

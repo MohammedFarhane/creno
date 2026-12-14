@@ -26,7 +26,15 @@ import { estExterieur } from '../rules/meteo.js';
 import { niveauPermis } from '../rules/niveau.js';
 import { placesRestantes } from '../rules/places.js';
 import { meteoDesSeances } from '../weather/meteo-seances.js';
-import { decrireSeance, journaliser, proteger, refus, resultat, verifierProfil, type Dependances } from './commun.js';
+import {
+  decrireSeance,
+  journaliser,
+  proteger,
+  refuserMembreInconnu,
+  resultat,
+  verifierProfil,
+  type Dependances,
+} from './commun.js';
 
 export const NOM_OUTIL = OUTIL_RESERVER.nom;
 
@@ -133,8 +141,7 @@ export async function reserver(
   const membre = await requetes.lireMembre(dependances.db, identite.membreId);
   // Le profil lu en base doit être celui du jeton : un jeton ancien ne donne pas un profil qui a changé.
   if (membre === undefined || membre.profil !== identite.profil) {
-    await journaliser(dependances, identite, 'refus_garde_fou', { garde: 'membre_inconnu', outil: NOM_OUTIL });
-    return refus('Membre inconnu.');
+    return refuserMembreInconnu(NOM_OUTIL, identite, membre !== undefined, dependances);
   }
   return identite.origine === 'confirmation'
     ? reserverPourDeBon(parametres.creneauId, membre, dependances)

@@ -158,6 +158,18 @@ describe('garde-fous', () => {
     expect((await appeler('lea', donnees.membres.lea)).isError).toBe(true);
   });
 
+  it('un jeton au nom d’un membre inexistant : refus, écrit au journal sans membre', async () => {
+    const { dependances, fermer } = ouvrirDependances(sourceMeteoSimulee(JEUX_METEO.beauTemps));
+    fermetures.push(fermer);
+    const reponse = await mesReservations({}, identite(999_999, 'membre'), dependances);
+    expect(reponse.isError).toBe(true);
+    expect((await lignesDuJournal('refus_garde_fou')).at(-1)).toEqual({
+      garde: 'membre_inconnu',
+      outil: 'mes_reservations',
+      membreIdDuJeton: 999_999,
+    });
+  });
+
   it('un jeton « responsable » au nom d’un membre : refus', async () => {
     const { dependances, fermer } = ouvrirDependances(sourceMeteoSimulee(JEUX_METEO.beauTemps));
     fermetures.push(fermer);

@@ -75,16 +75,47 @@ export async function proteger(
  * Écrit une ligne au journal. Le serveur d'outils ne connaît pas la conversation (elle n'est pas dans
  * le jeton) : le back journalise de son côté l'appel avec sa conversation.
  * Si le journal lui-même échoue, l'erreur part dans la sortie d'erreur du conteneur : jamais en silence.
+ *
+ * @param membreId le membre de la ligne : par défaut celui du jeton ; null quand il n'existe pas en base.
  */
 export async function journaliser(
   dependances: Dependances,
   identite: Identite,
   type: 'refus_garde_fou' | 'erreur',
   contenu: Record<string, unknown>,
+  membreId: number | null = identite.membreId,
 ): Promise<void> {
   await dependances.journal
-    .ecrire({ type, conversationId: null, membreId: identite.membreId, contenu })
+    .ecrire({ type, conversationId: null, membreId, contenu })
     .catch((echec: unknown) => console.error('Journal indisponible :', echec));
+}
+
+/**
+ * Refus quand la personne du jeton n'existe pas, ou que son profil en base n'est plus celui du jeton.
+ * Le refus est toujours écrit au journal. Une ligne du journal ne peut désigner qu'un membre existant
+ * (clé étrangère) : pour une personne absente de la base, la ligne est écrite sans membre, et
+ * l'identifiant du jeton est gardé dans son contenu.
+ *
+ * @param existe vrai si un membre porte bien l'identifiant du jeton.
+ */
+export async function refuserMembreInconnu(
+  outil: string,
+  identite: Identite,
+  existe: boolean,
+  dependances: Dependances,
+): Promise<CallToolResult> {
+  if (existe) {
+    await journaliser(dependances, identite, 'refus_garde_fou', { garde: 'membre_inconnu', outil });
+  } else {
+    await journaliser(
+      dependances,
+      identite,
+      'refus_garde_fou',
+      { garde: 'membre_inconnu', outil, membreIdDuJeton: identite.membreId },
+      null,
+    );
+  }
+  return refus('Membre inconnu.');
 }
 
 /**
@@ -113,8 +144,7 @@ export async function lirePersonnes(
   const acteur = await requetes.lireMembre(dependances.db, identite.membreId);
   // Le profil lu en base doit être celui du jeton : un jeton ancien ne donne pas un profil qui a changé.
   if (acteur === undefined || acteur.profil !== identite.profil) {
-    await journaliser(dependances, identite, 'refus_garde_fou', { garde: 'membre_inconnu', outil });
-    return { ok: false, refus: refus('Membre inconnu.') };
+    return { ok: false, refus: await refuserMembreInconnu(outil, identite, acteur !== undefined, dependances) };
   }
   if (membreViseId === undefined) {
     return { ok: true, acteur, cible: acteur, pourUnMembre: false };

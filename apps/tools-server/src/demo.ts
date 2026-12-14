@@ -8,13 +8,13 @@ import { creerJournal, maintenant } from '@creno/server-kit';
 import { lireEnvDemo } from './config/env.js';
 import { SEMAINES_DE_DEMONSTRATION } from './config/settings.js';
 import { creerPoolOutils } from './db/pool.js';
-import { ajouterCreneauxDemo, SANS_METEO } from './demo/creneaux-demo.js';
+import { ajouterCreneauxDemo, SANS_COURRIER, SANS_METEO } from './demo/creneaux-demo.js';
 
 async function main(): Promise<void> {
   const env = lireEnvDemo();
   const db = creerPoolOutils({ hote: env.DB_HOST, port: env.DB_PORT, base: env.DB_NAME, motDePasse: env.DB_TOOLS_PASSWORD });
   try {
-    const dependances = { db, meteo: SANS_METEO, journal: creerJournal(db, [env.DB_TOOLS_PASSWORD]) };
+    const dependances = { db, meteo: SANS_METEO, journal: creerJournal(db, [env.DB_TOOLS_PASSWORD]), poste: SANS_COURRIER };
     const rapport = await ajouterCreneauxDemo(dependances, maintenant(), SEMAINES_DE_DEMONSTRATION);
     console.log(`Créneaux ajoutés : ${rapport.ajoutes}. Déjà présents : ${rapport.dejaPresents}.`);
     console.log('Atelier complet (deux figurants) :');

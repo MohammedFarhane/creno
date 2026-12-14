@@ -3,7 +3,7 @@
  * la vérification du profil et de la personne concernée, et la protection contre les erreurs techniques.
  */
 import type { CallToolResult } from '@modelcontextprotocol/server';
-import { decrireHoraire, type Identite, type Journal } from '@creno/server-kit';
+import { decrireHoraire, type Identite, type Journal, type Poste } from '@creno/server-kit';
 import {
   LIBELLES_CRITERE_METEO,
   LIBELLES_ESPACE,
@@ -28,6 +28,8 @@ export interface Dependances {
   readonly db: pg.Pool;
   readonly meteo: SourceMeteo;
   readonly journal: Journal;
+  /** Envoi des e-mails après une écriture : Mailpit dans Docker, le Mailpit de test dans les tests. */
+  readonly poste: Poste;
 }
 
 /**

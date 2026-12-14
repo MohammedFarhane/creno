@@ -153,6 +153,15 @@ export async function lireMembre(db: Executeur, id: number): Promise<MembreLu | 
   };
 }
 
+/**
+ * L'adresse e-mail d'un membre, ou `undefined`. Lue seulement pour envoyer un e-mail fixé par le code :
+ * le destinataire vient de la base, jamais du modèle (SPEC.md, « Par e-mail »). Elle ne sort pas du serveur d'outils.
+ */
+export async function emailDuMembre(db: Executeur, id: number): Promise<string | undefined> {
+  const { rows } = await db.query<{ email: string }>('SELECT email FROM membres WHERE id = $1', [id]);
+  return rows[0]?.email;
+}
+
 /** Une séance réservée par un membre, pour chercher un chevauchement. */
 export interface SeanceReservee {
   readonly creneauId: number;

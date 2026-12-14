@@ -3,10 +3,12 @@
  * autour d'un instant fixe, le samedi 12 décembre 2026 à 9 h (Bruxelles). Chaque créneau illustre un cas
  * de la SPEC : séance complète, dans moins de 24 h, déjà commencée, annulée, trop lointaine…
  */
-import { creerJournal } from '@creno/server-kit';
+import { creerJournal, creerPoste, type Poste } from '@creno/server-kit';
+import { EMAIL } from '../src/config/settings.js';
 import type { Dependances } from '../src/tools/commun.js';
 import type { SourceMeteo } from '../src/weather/memoire.js';
 import { remettreAZero, ouvrirPool } from './base-de-test.js';
+import { viderBoite } from './boite-mail.js';
 
 /** Instant figé des tests des outils. */
 export const MAINTENANT_TEST = '2026-12-12T09:00:00+01:00';
@@ -47,6 +49,7 @@ export interface DonneesDeTest {
  */
 export async function preparerDonnees(): Promise<DonneesDeTest> {
   await remettreAZero();
+  await viderBoite();
   const admin = ouvrirPool('admin');
   try {
     const membres = {} as Record<NomMembre, number>;
@@ -86,13 +89,32 @@ export function identite(membreId: number, profil: 'membre' | 'responsable', ori
 }
 
 /**
- * Dépendances des outils pour les tests : le compte creno_tools sur la base de test, le vrai journal,
- * et la source de météo fournie. Appeler `fermer` après les tests.
+ * Envoi des e-mails des tests : le vrai envoi par SMTP, vers le Mailpit de test (SMTP_HOST et SMTP_PORT,
+ * imposés par vitest.config.ts), avec les réglages de settings.ts.
  */
-export function ouvrirDependances(meteo: SourceMeteo): { dependances: Dependances; fermer: () => Promise<void> } {
+export function posteDeTest(): Poste {
+  return creerPoste({ hote: process.env.SMTP_HOST ?? '', port: Number(process.env.SMTP_PORT), ...EMAIL });
+}
+
+/**
+ * Envoi vers un serveur d'e-mails injoignable (port 9 de la machine, où rien n'écoute) : comme un Mailpit arrêté.
+ * Trois essais, sans pause, pour que le test reste rapide.
+ */
+export function posteEnPanne(): Poste {
+  return creerPoste({ hote: '127.0.0.1', port: 9, ...EMAIL, pauseMs: 0 });
+}
+
+/**
+ * Dépendances des outils pour les tests : le compte creno_tools sur la base de test, le vrai journal,
+ * la source de météo fournie, et l'envoi vers le Mailpit de test (ou celui donné). Appeler `fermer` après les tests.
+ */
+export function ouvrirDependances(
+  meteo: SourceMeteo,
+  poste: Poste = posteDeTest(),
+): { dependances: Dependances; fermer: () => Promise<void> } {
   const db = ouvrirPool('tools');
   return {
-    dependances: { db, meteo, journal: creerJournal(db, []) },
+    dependances: { db, meteo, journal: creerJournal(db, []), poste },
     fermer: () => db.end(),
   };
 }

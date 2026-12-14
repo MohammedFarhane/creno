@@ -3,7 +3,7 @@
  * Seuls les créneaux absents sont ajoutés ; rien n'est supprimé ni annulé. Ensuite, les deux figurants
  * réservent l'atelier par la même fonction que le clic sur « Confirmer » : les règles métier s'appliquent.
  */
-import { COMPTES_DEMO } from '@creno/server-kit';
+import { COMPTES_DEMO, type Poste } from '@creno/server-kit';
 import { reserverResultatSchema } from '@creno/shared';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { dansUneTransaction } from '../db/pool.js';
@@ -27,6 +27,15 @@ export interface RapportCreneaux {
  */
 export const SANS_METEO: SourceMeteo = {
   previsions: async () => ({ ok: false, raison: 'la démonstration n’interroge pas la météo' }),
+};
+
+/**
+ * Envoi d'e-mails du script : il n'envoie rien. Les figurants ne sont pas de vraies personnes, et leur réservation
+ * de l'atelier est une donnée de démonstration, pas une action à confirmer par e-mail. Rien n'est à envoyer :
+ * l'envoi est donc compté comme réussi, sans aucun essai.
+ */
+export const SANS_COURRIER: Poste = {
+  envoyer: async () => ({ envoye: true, essais: 0 }),
 };
 
 /**

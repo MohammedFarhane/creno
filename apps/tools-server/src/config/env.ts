@@ -48,6 +48,9 @@ const envServeurSchema = z.object({
   TOOLS_PORT: z.coerce.number().int().positive().default(3100),
   /** Adresse d'écoute : 127.0.0.1 sur le poste, 0.0.0.0 dans son conteneur. */
   TOOLS_BIND_HOST: texteRequis.default('127.0.0.1'),
+  /** Serveur d'e-mails : Mailpit, sur le réseau interne de Docker. Ce n'est pas un secret. */
+  SMTP_HOST: texteRequis,
+  SMTP_PORT: z.coerce.number().int().positive().default(1025),
 });
 export type EnvServeur = z.infer<typeof envServeurSchema>;
 

@@ -1,7 +1,7 @@
 /**
  * Outil `reserver` : réserver une séance pour la personne du jeton. Profils : membre ; responsable, pour lui-même.
- * Origine `confirmation` (bouton « Confirmer ») : revérifie tout, puis écrit. Toute autre origine :
- * vérification à blanc, rien n'est écrit (SPEC.md, « Architecture », point 7, et « Validation humaine »).
+ * Origine `confirmation` (bouton « Confirmer ») : revérifie tout, écrit, puis envoie l'e-mail de confirmation.
+ * Toute autre origine : vérification à blanc, rien n'est écrit (SPEC.md, « Architecture », point 7, et « Validation humaine »).
  */
 import type { McpServer, CallToolResult } from '@modelcontextprotocol/server';
 import { maintenant, type Identite } from '@creno/server-kit';
@@ -15,6 +15,8 @@ import {
 import { dansUneTransaction } from '../db/pool.js';
 import * as requetes from '../db/requetes.js';
 import type { MembreLu } from '../db/requetes.js';
+import { repondreApresEcriture, TEXTES_ECHEC_EMAIL, type Avis } from '../mail/envoyer.js';
+import { modeleReservation } from '../mail/modeles.js';
 import { CRENEAU_INTROUVABLE, deciderReservation, type RefusReservation } from '../rules/reservation.js';
 import {
   avertissementsReservation,
@@ -33,8 +35,8 @@ export const NOM_OUTIL = OUTIL_RESERVER.nom;
 const DESCRIPTION = OUTIL_RESERVER.description;
 
 /** Refus d'une règle métier : rien n'est écrit, l'explication vient de la règle. */
-function refusee(creneauId: number, refusRegle: RefusReservation): CallToolResult {
-  const donnees: ReserverResultat = {
+function donneesRefus(creneauId: number, refusRegle: RefusReservation): ReserverResultat {
+  return {
     statut: 'refusee',
     creneauId,
     resume: refusRegle.explication,
@@ -42,7 +44,11 @@ function refusee(creneauId: number, refusRegle: RefusReservation): CallToolResul
     raisonRefus: refusRegle.raison,
     reservationId: null,
   };
-  return resultat(donnees);
+}
+
+/** Le même refus, comme réponse d'outil. */
+function refusee(creneauId: number, refusRegle: RefusReservation): CallToolResult {
+  return resultat(donneesRefus(creneauId, refusRegle));
 }
 
 /**
@@ -67,7 +73,7 @@ export async function reserver(
     return refuserMembreInconnu(NOM_OUTIL, identite, membre !== undefined, dependances);
   }
   return identite.origine === 'confirmation'
-    ? reserverPourDeBon(parametres.creneauId, membre, dependances)
+    ? reserverPourDeBon(parametres.creneauId, membre, identite, dependances)
     : verifierABlanc(parametres.creneauId, membre, identite, dependances);
 }
 
@@ -105,20 +111,26 @@ async function verifierABlanc(
  * Écriture après le clic : dans une transaction, avec le membre puis le créneau verrouillés,
  * toutes les règles sont revérifiées avant l'ajout. La place a pu être prise entre-temps.
  * Open-Meteo n'est pas appelé ici : on ne fait pas attendre une transaction qui tient des verrous.
+ * L'e-mail part une fois la transaction validée, jamais avant : il ne peut pas annoncer une réservation défaite.
  */
-async function reserverPourDeBon(creneauId: number, membre: MembreLu, dependances: Dependances): Promise<CallToolResult> {
-  return dansUneTransaction(dependances.db, async (client) => {
+async function reserverPourDeBon(
+  creneauId: number,
+  membre: MembreLu,
+  identite: Identite,
+  dependances: Dependances,
+): Promise<CallToolResult> {
+  const ecriture = await dansUneTransaction(dependances.db, async (client): Promise<{ donnees: ReserverResultat; avis: Avis | null }> => {
     await requetes.verrouillerMembre(client, membre.id);
     await requetes.verrouillerCreneau(client, creneauId);
     const instant = maintenant();
     const creneau = await requetes.lireCreneau(client, creneauId);
     if (creneau === undefined) {
-      return refusee(creneauId, CRENEAU_INTROUVABLE);
+      return { donnees: donneesRefus(creneauId, CRENEAU_INTROUVABLE), avis: null };
     }
     const reservees = await requetes.seancesReservees(client, membre.id);
     const refusRegle = deciderReservation(creneau, membre, reservees, instant);
     if (refusRegle !== null) {
-      return refusee(creneauId, refusRegle);
+      return { donnees: donneesRefus(creneauId, refusRegle), avis: null };
     }
 
     const reservationId = await requetes.ajouterReservation(client, {
@@ -135,8 +147,15 @@ async function reserverPourDeBon(creneauId: number, membre: MembreLu, dependance
       raisonRefus: null,
       reservationId,
     };
-    return resultat(donnees);
+    const avis: Avis = {
+      membreId: membre.id,
+      sorte: 'reservation',
+      modele: modeleReservation(membre.nom, creneau),
+      siEchec: TEXTES_ECHEC_EMAIL.reservation,
+    };
+    return { donnees, avis };
   });
+  return repondreApresEcriture(ecriture, identite, dependances);
 }
 
 /** Inscrit l'outil sur le serveur MCP de la requête, pour la personne du jeton. */

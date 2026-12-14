@@ -6,6 +6,7 @@ import {
   decalageBruxelles,
   decrireHoraire,
   instantBruxelles,
+  heureBruxelles,
   jourBruxelles,
   jourDeLaSemaine,
   joursEntre,
@@ -27,6 +28,18 @@ describe('versIsoBruxelles', () => {
 
   it('change de jour quand minuit est passé à Bruxelles, pas en temps universel', () => {
     expect(versIsoBruxelles(new Date('2026-12-12T23:30:00Z'))).toBe('2026-12-13T00:30:00+01:00');
+  });
+});
+
+describe('heureBruxelles', () => {
+  it('donne l’heure locale, en hiver comme en été', () => {
+    expect(heureBruxelles(new Date('2026-12-12T17:00:00Z'))).toBe('18:00');
+    expect(heureBruxelles(new Date('2027-06-12T17:05:00Z'))).toBe('19:05');
+  });
+
+  it('redonne, avec le jour, l’instant de départ', () => {
+    const instant = instantBruxelles('2027-03-28', '10:00');
+    expect(instantBruxelles(jourBruxelles(instant), heureBruxelles(instant))).toEqual(instant);
   });
 });
 

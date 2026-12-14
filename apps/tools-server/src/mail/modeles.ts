@@ -1,7 +1,7 @@
 /**
  * Modèles des e-mails de l'étape 2 : textes fixes, remplis par le code, en tutoiement (décision du 14 décembre 2026).
  * Le modèle ne choisit ni le destinataire, ni un mot du texte (SPEC.md, « Par e-mail », et CLAUDE.md, règle n° 6).
- * Les avis aux inscrits d'un créneau annulé ou modifié viendront avec les outils du responsable.
+ * Les avis aux inscrits d'un créneau annulé ou modifié par le responsable sont ici aussi.
  */
 import { decrireSeance, type SeanceADecrire } from '../tools/commun.js';
 
@@ -69,6 +69,32 @@ export function modeleAvisAnnulation(nom: string, seances: readonly SeanceADecri
     texte: rediger(
       nom,
       `Le responsable du club a annulé ${une ? 'ta réservation' : `tes ${seances.length} réservations`} :\n${listerSeances(seances)}`,
+    ),
+  };
+}
+
+/** Avis à un inscrit : le responsable a annulé la séance, et donc sa réservation (SPEC.md, « Le responsable et ses créneaux »). */
+export function modeleAvisCreneauAnnule(nom: string, seance: SeanceADecrire): ModeleCourrier {
+  return {
+    sujet: `Séance annulée : ${seance.titre}`,
+    texte: rediger(nom, `Le responsable du club a annulé cette séance, et donc ta réservation :\n${listerSeances([seance])}`),
+  };
+}
+
+/**
+ * Avis à un inscrit : le responsable a modifié la séance. L'e-mail montre seulement ce qui change, avant et après,
+ * et dit que la réservation est gardée (décision du 14 décembre 2026).
+ *
+ * @param seance la séance telle qu'elle était, pour que l'inscrit la reconnaisse.
+ * @param changements une ligne par champ qui change, écrite par l'outil : « Horaire : … (au lieu de …) ».
+ */
+export function modeleAvisCreneauModifie(nom: string, seance: SeanceADecrire, changements: readonly string[]): ModeleCourrier {
+  return {
+    sujet: `Séance modifiée : ${seance.titre}`,
+    texte: rediger(
+      nom,
+      `Le responsable du club a modifié une séance que tu as réservée :\n${listerSeances([seance])}\n\n` +
+        `Ce qui change :\n${changements.map((ligne) => `- ${ligne}`).join('\n')}\n\nTa réservation est gardée.`,
     ),
   };
 }

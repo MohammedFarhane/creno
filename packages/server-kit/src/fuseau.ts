@@ -60,6 +60,15 @@ export function jourBruxelles(instant: Date): string {
 }
 
 /**
+ * Heure de Bruxelles d'un instant, au format HH:MM : « 18:00 ». Avec `jourBruxelles`, elle redonne le jour et l'heure
+ * qu'`instantBruxelles` attend : de quoi garder l'heure d'un créneau quand le responsable n'en change que le jour.
+ */
+export function heureBruxelles(instant: Date): string {
+  const p = parties(instant);
+  return `${p.hour}:${p.minute}`;
+}
+
+/**
  * Instant de minuit, heure de Bruxelles, au début du jour donné.
  *
  * Le changement d'heure a lieu la nuit, à 2 h ou 3 h : à minuit, le décalage est donc encore celui

@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  ajouterCreneauParametresSchema,
   annulerReservationParametresSchema,
   chatDemandeSchema,
   confirmationDemandeSchema,
@@ -14,6 +15,7 @@ import {
   listeInscritsParametresSchema,
   membreListeSchema,
   mesReservationsParametresSchema,
+  modifierCreneauParametresSchema,
   modifierReservationParametresSchema,
   sansParametreSchema,
 } from './echanges.js';
@@ -197,5 +199,37 @@ describe('lectures du responsable', () => {
     expect(listeInscritsParametresSchema.safeParse({ creneauId: 8 }).success).toBe(true);
     expect(listeInscritsParametresSchema.safeParse({ creneauId: 8, membreViseId: 3 }).success).toBe(false);
     expect(listeInscritsParametresSchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe('écritures des créneaux', () => {
+  const cours = {
+    titre: 'Cours débutant',
+    type: 'cours',
+    lieuId: 1,
+    jour: '2026-12-20',
+    heureDebut: '18:00',
+    heureFin: '20:00',
+    niveauRequis: 'debutant',
+    nombrePlaces: 8,
+  };
+
+  it('jour au format AAAA-MM-JJ et heures HH:MM : un instant avec décalage, calculé par le modèle, est refusé', () => {
+    expect(ajouterCreneauParametresSchema.safeParse(cours).success).toBe(true);
+    expect(ajouterCreneauParametresSchema.safeParse({ ...cours, heureDebut: '24:00' }).success).toBe(false);
+    expect(ajouterCreneauParametresSchema.safeParse({ ...cours, heureDebut: '2026-12-20T18:00:00+01:00' }).success).toBe(false);
+    expect(ajouterCreneauParametresSchema.safeParse({ ...cours, jour: '20/12/2026' }).success).toBe(false);
+  });
+
+  it('titre vide, places à zéro, champ en trop : refusés', () => {
+    expect(ajouterCreneauParametresSchema.safeParse({ ...cours, titre: '   ' }).success).toBe(false);
+    expect(ajouterCreneauParametresSchema.safeParse({ ...cours, nombrePlaces: 0 }).success).toBe(false);
+    expect(ajouterCreneauParametresSchema.safeParse({ ...cours, statut: 'ouvert' }).success).toBe(false);
+  });
+
+  it('modifier_creneau : le créneau, puis seulement ce qui change ; jamais de statut', () => {
+    expect(modifierCreneauParametresSchema.safeParse({ creneauId: 8, nombrePlaces: 10 }).success).toBe(true);
+    expect(modifierCreneauParametresSchema.safeParse({ nombrePlaces: 10 }).success).toBe(false);
+    expect(modifierCreneauParametresSchema.safeParse({ creneauId: 8, statut: 'annule' }).success).toBe(false);
   });
 });

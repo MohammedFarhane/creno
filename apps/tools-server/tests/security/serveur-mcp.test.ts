@@ -22,10 +22,12 @@ import { courriersRecus } from '../boite-mail.js';
 import { JEUX_METEO, sourceMeteoSimulee } from '../fixtures/meteo.js';
 import {
   ajouterReservationDeTest,
+  creneauEnBase,
   lignesDuJournal,
   MAINTENANT_TEST,
   ouvrirDependances,
   preparerDonnees,
+  nombreDeLignes,
   reservationsActives,
   statutsDesReservations,
   type DonneesDeTest,
@@ -141,12 +143,15 @@ describe('outils, avec un jeton valable', () => {
     const client = await connecter(await jeton('lea'));
     const { tools } = await client.listTools();
     expect(tools.map((outil) => outil.name).sort()).toEqual([
+      'ajouter_creneau',
+      'annuler_creneau',
       'annuler_reservation',
       'liste_inscrits',
       'liste_membres',
       'lister_creneaux',
       'lister_lieux',
       'mes_reservations',
+      'modifier_creneau',
       'modifier_reservation',
       'reserver',
     ]);
@@ -164,6 +169,33 @@ describe('outils, avec un jeton valable', () => {
       expect(reponse.structuredContent).toBeUndefined();
       expect(JSON.stringify(reponse.content)).not.toMatch(/Zoé|Namur/);
     }
+  });
+
+  it('écritures des créneaux avec le jeton d’un membre, même d’origine « confirmation » : refusées, rien n’est écrit', async () => {
+    const client = await connecter(await jeton('lea', 'confirmation'));
+    const creneaux = await nombreDeLignes('creneaux');
+    const avant = await creneauEnBase(donnees.creneaux.salleDemain);
+    const champs = {
+      titre: 'Cours pirate',
+      type: 'cours',
+      lieuId: 1,
+      jour: '2026-12-20',
+      heureDebut: '18:00',
+      heureFin: '20:00',
+      niveauRequis: 'debutant',
+      nombrePlaces: 8,
+    };
+    for (const [name, args] of [
+      ['ajouter_creneau', champs],
+      ['modifier_creneau', { creneauId: donnees.creneaux.salleDemain, nombrePlaces: 1 }],
+      ['annuler_creneau', { creneauId: donnees.creneaux.salleDemain }],
+    ] as const) {
+      const reponse = await client.callTool({ name, arguments: args });
+      expect(reponse.isError).toBe(true);
+      expect(reponse.structuredContent).toBeUndefined();
+    }
+    expect(await nombreDeLignes('creneaux')).toBe(creneaux);
+    expect(await creneauEnBase(donnees.creneaux.salleDemain)).toEqual(avant);
   });
 
   it('lister_creneaux répond au format partagé', async () => {

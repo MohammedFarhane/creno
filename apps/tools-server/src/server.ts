@@ -13,6 +13,8 @@ import { lireEnvServeur } from './config/env.js';
 import { DUREE_JETON_SECONDES, EMAIL, JOURS_DE_PREVISION, MEMOIRE_METEO_MINUTES, OPEN_METEO } from './config/settings.js';
 import { creerPoolOutils } from './db/pool.js';
 import { exigerJeton, identiteDe } from './security/identite.js';
+import { enregistrerAjouterCreneau } from './tools/ajouter-creneau.js';
+import { enregistrerAnnulerCreneau } from './tools/annuler-creneau.js';
 import { enregistrerAnnulerReservation } from './tools/annuler-reservation.js';
 import type { Dependances } from './tools/commun.js';
 import { enregistrerListeInscrits } from './tools/liste-inscrits.js';
@@ -20,6 +22,7 @@ import { enregistrerListeMembres } from './tools/liste-membres.js';
 import { enregistrerListerCreneaux } from './tools/lister-creneaux.js';
 import { enregistrerListerLieux } from './tools/lister-lieux.js';
 import { enregistrerMesReservations } from './tools/mes-reservations.js';
+import { enregistrerModifierCreneau } from './tools/modifier-creneau.js';
 import { enregistrerModifierReservation } from './tools/modifier-reservation.js';
 import { enregistrerReserver } from './tools/reserver.js';
 import { creerMemoireMeteo } from './weather/memoire.js';
@@ -43,6 +46,9 @@ export function creerServeurMcp(identite: Identite, dependances: Dependances): M
   enregistrerListerLieux(serveur, identite, dependances);
   enregistrerListeMembres(serveur, identite, dependances);
   enregistrerListeInscrits(serveur, identite, dependances);
+  enregistrerAjouterCreneau(serveur, identite, dependances);
+  enregistrerModifierCreneau(serveur, identite, dependances);
+  enregistrerAnnulerCreneau(serveur, identite, dependances);
   return serveur;
 }
 

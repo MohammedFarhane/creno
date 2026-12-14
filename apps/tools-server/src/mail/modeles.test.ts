@@ -4,7 +4,14 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { SeanceADecrire } from '../tools/commun.js';
-import { modeleAnnulation, modeleAvisAnnulation, modeleModification, modeleReservation } from './modeles.js';
+import {
+  modeleAnnulation,
+  modeleAvisAnnulation,
+  modeleAvisCreneauAnnule,
+  modeleAvisCreneauModifie,
+  modeleModification,
+  modeleReservation,
+} from './modeles.js';
 
 const SALLE: SeanceADecrire = {
   titre: 'Grimpe libre du dimanche',
@@ -74,12 +81,33 @@ describe('modèles des e-mails', () => {
     });
   });
 
+  it('avis à un inscrit : le responsable a annulé la séance', () => {
+    expect(modeleAvisCreneauAnnule('Léa Martin', SALLE)).toEqual({
+      sujet: 'Séance annulée : Grimpe libre du dimanche',
+      texte:
+        `Bonjour Léa Martin,\n\nLe responsable du club a annulé cette séance, et donc ta réservation :\n${LIGNE_SALLE}.` +
+        '\n\nÀ bientôt,\nVerticalSquad Club',
+    });
+  });
+
+  it('avis à un inscrit : le responsable a modifié la séance, seulement ce qui change, réservation gardée', () => {
+    const changements = ['Horaire : dimanche 13 décembre 2026, de 14:00 à 16:00 (au lieu de dimanche 13 décembre 2026, de 10:00 à 12:00)'];
+    expect(modeleAvisCreneauModifie('Léa Martin', SALLE, changements)).toEqual({
+      sujet: 'Séance modifiée : Grimpe libre du dimanche',
+      texte:
+        `Bonjour Léa Martin,\n\nLe responsable du club a modifié une séance que tu as réservée :\n${LIGNE_SALLE}.\n\n` +
+        `Ce qui change :\n- ${changements[0]}\n\nTa réservation est gardée.\n\nÀ bientôt,\nVerticalSquad Club`,
+    });
+  });
+
   it('aucun texte en vouvoiement dans les e-mails', () => {
     const tous = [
       modeleReservation('Léa Martin', SALLE),
       modeleModification('Léa Martin', SALLE, FALAISE),
       modeleAnnulation('Léa Martin', [SALLE, FALAISE]),
       modeleAvisAnnulation('Léa Martin', [SALLE]),
+      modeleAvisCreneauAnnule('Léa Martin', SALLE),
+      modeleAvisCreneauModifie('Léa Martin', SALLE, ['Places : 10 (au lieu de 8)']),
     ];
     for (const modele of tous) {
       expect(`${modele.sujet}\n${modele.texte}`).not.toMatch(/\b(vous|votre|vos)\b/i);

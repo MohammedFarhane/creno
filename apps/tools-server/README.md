@@ -4,7 +4,7 @@ Le serveur d'outils de Créno : la **seule porte** vers les créneaux et les ré
 
 Il a quatre entrées :
 
-1. `src/server.ts` : le serveur MCP, en HTTP Streamable. Huit outils à ce jour (`lister_creneaux`, `reserver`, `mes_reservations`, `annuler_reservation`, `modifier_reservation`, et pour le responsable `lister_lieux`, `liste_membres`, `liste_inscrits`), douze à la fin ;
+1. `src/server.ts` : le serveur MCP, en HTTP Streamable. Onze outils à ce jour (`lister_creneaux`, `reserver`, `mes_reservations`, `annuler_reservation`, `modifier_reservation`, et pour le responsable `lister_lieux`, `liste_membres`, `liste_inscrits`, `ajouter_creneau`, `modifier_creneau`, `annuler_creneau`), douze à la fin ;
 2. `src/scheduler.ts` : le planificateur (étape 4, pas encore écrit) ;
 3. `src/migrate.ts` : applique les migrations de la base, puis s'arrête ;
 4. `src/demo.ts` : ajoute les créneaux de démonstration, puis s'arrête.
@@ -14,7 +14,7 @@ Il a quatre entrées :
 | Fichier | Rôle |
 |---|---|
 | `src/config/settings.ts` | Réglages métier : seuils météo (CS-5), horizon de 7 jours, délai de 24 h, mémoire météo, limites d'Open-Meteo, période de `lister_creneaux`, durée du jeton, expéditeur et essais des e-mails |
-| `src/rules/` | Les règles métier, et nulle part ailleurs : places restantes, niveau minimum, chevauchement, séance commencée, délai de 24 h, annulation permise ou non, verdict météo |
+| `src/rules/` | Les règles métier, et nulle part ailleurs : places restantes, niveau minimum, chevauchement, séance commencée, délai de 24 h, annulation permise ou non, créneau du responsable, verdict météo |
 | `src/weather/open-meteo.ts` | Appel à Open-Meteo : adresse construite par le code, délai maximal, nombre d'appels limité, réponse vérifiée |
 | `src/weather/memoire.ts` | Mémoire courte : une prévision gardée 30 minutes par coordonnées |
 | `src/migrate.ts` | Programme de migration : applique les fichiers de `database/migrations` pas encore appliqués, un par transaction, puis règle les deux comptes (droits limités, mots de passe de `.env`) |
@@ -31,9 +31,13 @@ Il a quatre entrées :
 | `src/tools/lister-lieux.ts` | Outil `lister_lieux`, réservé au responsable : les 7 lieux, avec leur numéro, pour placer un créneau |
 | `src/tools/liste-membres.ts` | Outil `liste_membres`, réservé au responsable : numéro, nom et niveau des membres, jamais l'e-mail |
 | `src/tools/liste-inscrits.ts` | Outil `liste_inscrits`, réservé au responsable : numéro, nom et niveau des inscrits d'un créneau (réservations actives) |
+| `src/tools/ajouter-creneau.ts` | Outil `ajouter_creneau`, réservé au responsable : jour et heures de Bruxelles convertis par le code, règles d'un créneau prévu, écriture après le clic. Prépare aussi le créneau final de `modifier_creneau` |
+| `src/tools/modifier-creneau.ts` | Outil `modifier_creneau`, réservé au responsable : seulement ce qui change ; réservations gardées, avertissement pour les inscrits rendus non conformes ; après le clic, écriture sous le verrou du créneau, puis e-mail à chaque inscrit |
+| `src/tools/annuler-creneau.ts` | Outil `annuler_creneau`, réservé au responsable : créneau et réservations actives passés en « annulé » dans une transaction, puis e-mail à chaque inscrit |
+| `src/rules/creneau.ts` | Règles d'un créneau du responsable : sortie en falaise, fin après le début, début à venir, places au moins égales aux réservations ; créneau ouvert et pas commencé ; inscrits rendus non conformes |
 | `src/rules/reservation.ts` | Règles de réservation d'un créneau, dans l'ordre de la SPEC, partagées par `reserver` et `modifier_reservation` |
-| `src/mail/modeles.ts` | Modèles des e-mails, en tutoiement : réservation, modification, annulation, avis au membre quand le responsable annule pour lui |
-| `src/mail/envoyer.ts` | Envoi au membre après une écriture validée : adresse lue en base, échec journalisé sans l'adresse, message à la personne si l'e-mail ne part pas |
+| `src/mail/modeles.ts` | Modèles des e-mails, en tutoiement : réservation, modification, annulation, avis au membre quand le responsable annule pour lui, avis aux inscrits d'un créneau modifié (seulement ce qui change) ou annulé |
+| `src/mail/envoyer.ts` | Envoi au membre, ou à chaque inscrit en parallèle, après une écriture validée : adresse lue en base, échec journalisé sans l'adresse, message à la personne (ou nom des inscrits non prévenus) si l'e-mail ne part pas |
 | `src/rules/annulation.ts` | Règle d'annulation : séance commencée, 24 h pour un membre, jamais pour le responsable, inscription d'office annulable jusqu'au début |
 | `src/db/pool.ts`, `src/db/requetes.ts` | Connexion avec le compte `creno_tools` et requêtes écrites à l'avance, toutes paramétrées |
 | `src/weather/meteo-seances.ts` | Météo de plusieurs séances : une demande par lieu, en parallèle, puis le verdict de chaque séance |
@@ -85,7 +89,7 @@ Il a quatre entrées :
 
 **Créneaux de démonstration.** Le script écrit avec le compte `creno_tools` et les requêtes de ce serveur : la porte unique est respectée. À la relance, il n'ajoute que les créneaux absents (même début, même lieu, même titre) ; rien n'est supprimé. Les figurants réservent par l'outil `reserver`, avec l'origine `confirmation` : un créneau de démonstration ne peut pas enfreindre les règles. La séance de dernière minute a lieu ce soir à 18:00 ; lancé à 18:00 ou plus tard, le lendemain à 17:00 (lancé à 18:00 pile, « demain à 18:00 » tomberait à 24 h exactement).
 
-**E-mails après l'écriture.** Après le clic, `reserver`, `modifier_reservation` et `annuler_reservation` envoient un e-mail au membre concerné : sa confirmation, ou l'avis quand le responsable a annulé pour lui (le responsable n'en reçoit pas). L'adresse est lue en base au moment d'envoyer : aucun paramètre d'outil ne peut la choisir, et un test vérifie qu'aucun outil n'accepte d'adresse ni de destinataire. L'e-mail part après la validation de la transaction, jamais avant : il ne peut pas annoncer une écriture défaite. S'il ne part pas après trois essais, l'écriture reste faite, l'échec va au journal (sans l'adresse) et la personne lit sous le résultat : « Problème technique : l'e-mail de confirmation n'a pas pu être envoyé, mais votre réservation est bien enregistrée dans vos séances. » Les figurants de la démonstration ne reçoivent rien (`SANS_COURRIER`).
+**E-mails après l'écriture.** Après le clic, `reserver`, `modifier_reservation` et `annuler_reservation` envoient un e-mail au membre concerné : sa confirmation, ou l'avis quand le responsable a annulé pour lui (le responsable n'en reçoit pas). `modifier_creneau` et `annuler_creneau` envoient un avis à chaque inscrit, tous en même temps. L'adresse est lue en base au moment d'envoyer : aucun paramètre d'outil ne peut la choisir, et un test vérifie qu'aucun outil n'accepte d'adresse ni de destinataire. L'e-mail part après la validation de la transaction, jamais avant : il ne peut pas annoncer une écriture défaite. S'il ne part pas après trois essais, l'écriture reste faite, l'échec va au journal (sans l'adresse) et la personne lit sous le résultat : « Problème technique : l'e-mail de confirmation n'a pas pu être envoyé, mais ta réservation est bien enregistrée dans tes séances. » Pour un créneau, le responsable lit le nom des inscrits non prévenus. Le script de démonstration n'envoie rien (`SANS_COURRIER`) ; ensuite, les figurants reçoivent leurs e-mails comme tout membre.
 
 **Connexion perdue.** Une connexion au repos peut tomber (base redémarrée). Sans gestionnaire, Node.js arrêterait le serveur et afficherait l'objet de connexion entier, mot de passe compris. Le groupe de connexions affiche seulement le message, puis se reconnecte.
 
@@ -120,7 +124,7 @@ docker compose --profile test run --rm --build tests
 
 ## Tests
 
-290 tests, sans appel au modèle ni à Internet (277 dans le conteneur Linux, où `docker.test.ts` ne tourne pas). **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes les conteneurs de la base de test et du Mailpit de test.
+345 tests, sans appel au modèle ni à Internet (332 dans le conteneur Linux, où `docker.test.ts` ne tourne pas). **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes les conteneurs de la base de test et du Mailpit de test.
 
 Pour vérifier que les tests de droits servent vraiment, cinq droits interdits ont été ajoutés un par un à `002_comptes_et_droits.sql` (lire toute la table des membres, supprimer des réservations, accès du back aux réservations, modification du journal, création de bases). À chaque fois, au moins un test a échoué.
 
@@ -135,6 +139,8 @@ Pour la configuration Docker, six erreurs introduites une par une : port du back
 Pour les e-mails (SPEC 1.25), six erreurs introduites une par une : échec d'envoi non signalé à la personne, panne imprévue non rattrapée, adresse écrite au journal, e-mail en vouvoiement, avis au membre remplacé par une simple confirmation, adresse d'un message d'erreur non masquée. À chaque fois, au moins un test a échoué.
 
 Pour les lectures du responsable (SPEC 1.27), cinq erreurs introduites une par une : profil membre permis, profil de la base non relu, responsable compté parmi les membres, réservations annulées comptées parmi les inscrits (la cinquième, côté back : `liste_membres` présenté au modèle d'un membre). Et pour le tutoiement, un « vous » remis dans un refus. À chaque fois, au moins un test a échoué.
+
+Pour les écritures des créneaux (SPEC 1.28), sept erreurs introduites une par une : profil non vérifié dans `ajouter_creneau`, sortie permise hors falaise, réservations actives ignorées pour les places, réservations laissées actives avec le créneau annulé, nom des inscrits non prévenus jamais montré, décalage d'hiver gardé en été, décision non revérifiée au clic. À chaque fois, au moins un test a échoué.
 
 Pour le conteneur des tests (SPEC 1.24), sept erreurs introduites une par une : conteneur des tests sur le réseau par défaut, base de l'application sur le réseau des tests, conteneur des tests sans profil, sans attente de la base, sans `target`, étape `tests` placée en dernier dans le `Dockerfile`, mot de passe écrit en dur. À chaque fois, un test a échoué.
 

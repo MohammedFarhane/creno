@@ -181,3 +181,56 @@ export async function statutsDesReservations(ids: readonly number[]): Promise<(s
     await admin.end();
   }
 }
+
+/** Numéro d'un lieu de la migration `003_lieux.sql`, lu avec le compte administrateur. */
+export async function idLieuDeTest(site: string, espace: string): Promise<number> {
+  const admin = ouvrirPool('admin');
+  try {
+    const { rows } = await admin.query<{ id: string }>('SELECT id FROM lieux WHERE site = $1 AND espace = $2', [site, espace]);
+    return Number(rows[0]?.id);
+  } finally {
+    await admin.end();
+  }
+}
+
+/** Un créneau tel qu'il est écrit en base, lu avec le compte administrateur ; `undefined` s'il n'existe pas. */
+export async function creneauEnBase(id: number): Promise<
+  | { titre: string; type: string; lieu_id: string; debut: Date; fin: Date; niveau_requis: string; nombre_places: number; statut: string }
+  | undefined
+> {
+  const admin = ouvrirPool('admin');
+  try {
+    const { rows } = await admin.query(
+      'SELECT titre, type, lieu_id, debut, fin, niveau_requis, nombre_places, statut FROM creneaux WHERE id = $1',
+      [id],
+    );
+    return rows[0];
+  } finally {
+    await admin.end();
+  }
+}
+
+/** Nombre de lignes d'une table, lu avec le compte administrateur : il ne baisse jamais, rien n'est supprimé. */
+export async function nombreDeLignes(table: 'creneaux' | 'reservations'): Promise<number> {
+  const admin = ouvrirPool('admin');
+  try {
+    const { rows } = await admin.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`);
+    return rows[0]?.n ?? 0;
+  } finally {
+    await admin.end();
+  }
+}
+
+/** Ajoute un membre, avec le compte administrateur : par exemple un figurant de la démonstration. @returns son numéro. */
+export async function ajouterMembreDeTest(nom: string, email: string, niveau: 'debutant' | 'intermediaire' | 'professionnel'): Promise<number> {
+  const admin = ouvrirPool('admin');
+  try {
+    const { rows } = await admin.query<{ id: string }>(
+      "INSERT INTO membres (nom, email, profil, niveau) VALUES ($1, $2, 'membre', $3) RETURNING id",
+      [nom, email, niveau],
+    );
+    return Number(rows[0]?.id);
+  } finally {
+    await admin.end();
+  }
+}

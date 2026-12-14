@@ -17,10 +17,10 @@ describe('créneau prévu', () => {
     expect(verifierCreneauPrevu(PERMIS, MAINTENANT, 0)).toBeNull();
   });
 
-  it('permet une sortie en falaise, refuse une sortie en salle ou en extérieur aménagé', () => {
+  it('permet une sortie en falaise, refuse une sortie en salle ou sur un mur extérieur', () => {
     expect(verifierCreneauPrevu({ ...PERMIS, type: 'sortie', espace: 'falaise' }, MAINTENANT, 0)).toBeNull();
     expect(verifierCreneauPrevu({ ...PERMIS, type: 'sortie', espace: 'salle' }, MAINTENANT, 0)?.raison).toBe('sortie_hors_falaise');
-    expect(verifierCreneauPrevu({ ...PERMIS, type: 'sortie', espace: 'exterieur' }, MAINTENANT, 0)?.raison).toBe('sortie_hors_falaise');
+    expect(verifierCreneauPrevu({ ...PERMIS, type: 'sortie', espace: 'mur_exterieur' }, MAINTENANT, 0)?.raison).toBe('sortie_hors_falaise');
   });
 
   it('refuse une fin avant le début, ou égale au début', () => {

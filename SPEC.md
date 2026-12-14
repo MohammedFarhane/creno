@@ -1,6 +1,6 @@
 # SPEC — Créno, le chatbot de réservation du VerticalSquad Club
 
-Version : 1.25 · Date : 14 décembre 2026 · Statut : validée · Mode : complet
+Version : 1.26 · Date : 14 décembre 2026 · Statut : validée · Mode : complet
 
 Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
 
@@ -242,9 +242,10 @@ Règles de la table `journal` :
 
 ### Dans le chat
 - Réponse en texte. Le lien vers la page du membre est fixe, « Mes réservations », dans l'en-tête de chaque page, pour le membre comme pour le responsable (décision du 10 décembre 2026, construit à l'étape 2 avec la page). Il n'est pas répété sous chaque réponse.
-- Réservations de la personne (étape 2, `mes_reservations`) : la page du membre reste, et le bot peut aussi les lister dans le chat (décision du 10 décembre 2026). Il les montre clairement, sans gros bloc de texte : une phrase au plus, et chaque réservation à part, sur une ligne courte ou dans une carte comme les créneaux. La forme est fixée à l'étape 2.
+- Réservations de la personne (étape 2, `mes_reservations`) : la page du membre reste, et le bot peut aussi les lister dans le chat (décision du 10 décembre 2026). Il les montre clairement, sans gros bloc de texte : une phrase au plus, et chaque réservation dans une carte, comme les créneaux (décision du 14 décembre 2026).
+- Chaque carte de réservation affiche : titre, type, date, horaires, site et espace, « Inscription d'office » le cas échéant, puis « Annulable » ou la raison donnée par le code quand elle ne l'est plus. Quand le responsable regarde celles d'un membre, le nom du membre précède les cartes.
 - Le responsable s'en sert pour ses propres réservations. Il peut aussi voir les réservations à venir d'un membre qu'il désigne, pour en annuler (décision du 14 décembre 2026).
-- Les cartes affichées sous la réponse sont les créneaux rendus par `lister_creneaux` pendant ce message, sans doublon, tels que le serveur d'outils les a calculés. Le texte du modèle ne les modifie jamais.
+- Les cartes affichées sous la réponse sont les créneaux rendus par `lister_creneaux` pendant ce message, sans doublon, et les réservations rendues par le dernier appel à `mes_reservations` de ce message, tels que le serveur d'outils les a calculés. Le texte du modèle ne les modifie jamais.
 - Chaque créneau présenté affiche : titre, type, date, horaires, site et espace, intérieur ou extérieur, niveau requis, places restantes, météo prévue pour l'extérieur. Pour le responsable, s'y ajoute le statut : ouvert, annulé ou annulé pour météo, affiché de façon visible.
 - La réponse du bot apparaît lettre par lettre, en 1,5 s au plus. L'effet est seulement visuel : la réponse est déjà arrivée en entier. Si le système demande moins d'animations, elle s'affiche d'un coup. Les cartes et les boutons apparaissent une fois le texte écrit (décision du 10 décembre 2026).
 - Un refus du back (message en cours, limite atteinte, service indisponible, action inconnue) s'affiche dans le fil avec le texte écrit par le code. Une session finie ramène à la page de connexion.
@@ -329,6 +330,7 @@ Le bot ne doit jamais :
 - Détails techniques (décision du 10 décembre 2026) :
   - L'empreinte est un HMAC-SHA256, calculé avec `TOKEN_SECRET` et une étiquette propre à cet usage, sur la personne, la conversation, l'outil et les paramètres. Sans la clé, une modification de la table des actions ne peut pas produire une empreinte valide.
   - Une action n'est valable que pour la personne qui l'a reçue, dans sa conversation en cours. Après « Nouvelle conversation », le bouton de l'ancienne est refusé.
+  - Passent par le bouton, à l'étape 2 : `reserver`, `modifier_reservation` et `annuler_reservation`. Pour une annulation, l'action garde la liste précise des réservations rendue par la vérification à blanc, jamais « toutes » : le clic annule exactement ce que le résumé montre.
   - Si un même message vérifie plusieurs écritures à blanc, seule la dernière acceptée devient l'action en attente. Une vérification refusée ne remplace rien. Si le modèle n'a pas pu finir sa réponse, aucune action n'est proposée.
   - Au clic, l'action passe en « confirmée » par une seule requête, avant l'appel au serveur d'outils : de deux clics simultanés, un seul passe. Si le serveur d'outils ne répond pas, l'action redevient en attente et un nouveau clic la retente ; le serveur d'outils refuse un doublon (« déjà réservé »).
   - Réponses de `POST /api/confirmation` : 200 avec le résultat (effectué, abandonné ou refusé) et un texte écrit par le code ; 400 pour une demande mal formée ; 404 pour une action inconnue ou qui n'est pas celle de la personne ; 503 quand le serveur d'outils ne répond pas.
@@ -415,7 +417,7 @@ Le bot ne doit jamais :
 ### Architecture
 1. Le front Angular appelle l'API REST du back. La session identifie la personne.
 2. Le back valide le message, appelle Claude avec la liste des outils permis pour ce profil, et tient le bilan des tokens et du coût.
-3. Claude demande un outil. Le back vérifie la liste blanche et les paramètres.
+3. Claude demande un outil. Le back vérifie la liste blanche et les paramètres. Pour un membre, les paramètres ne contiennent pas `membreViseId` : son modèle ne le voit pas, et le back refuse un appel qui le glisse ; le serveur d'outils le refuse aussi.
 4. Lecture : le back appelle le serveur d'outils MCP et rend le résultat à Claude, encadré par des balises.
 5. Écriture : le back met l'action en attente et le front affiche les boutons. Au clic sur « Confirmer », le back appelle le serveur d'outils, qui écrit en base puis envoie l'e-mail. Le message de confirmation affiché est écrit par le code, sans nouvel appel au modèle. Il est ajouté à l'historique, pour que le bot sache ce qui a été fait.
 6. Le serveur d'outils n'est joignable que par le back, sur le réseau interne de Docker. Aucun port n'est ouvert vers l'extérieur.
@@ -617,7 +619,7 @@ creno/
 │   │   ├── nginx.conf         # Sert les pages et relaie /api vers le back
 │   │   └── src/app/
 │   │       ├── pages/         # connexion, activation, chat, mon-espace, administration, accueil (à définir)
-│   │       ├── components/    # Carte de créneau, boutons de confirmation
+│   │       ├── components/    # Carte de créneau, carte de réservation, boutons de confirmation
 │   │       └── services/      # Appels à l'API, session
 │   │
 │   ├── back/                  # API REST et agent. Ne touche pas aux créneaux ni aux réservations
@@ -840,3 +842,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.23 — 14 décembre 2026 — `modifier_reservation` précisé : trois statuts, une seule transaction, séance remplacée hors chevauchement, inscription d'office modifiable jusqu'au début ; plus d'avertissement des 24 h pour le responsable.
 - 1.24 — 14 décembre 2026 — tests du serveur d'outils et du back aussi dans Linux : conteneur `tests` (profil `test`), étape `tests` du `Dockerfile` du serveur d'outils, réseau `tests` à part avec `postgres-test`. Raison : plantage rare du processus des tests sous Windows.
 - 1.25 — 14 décembre 2026 — e-mails de l'étape 2 : tutoiement, expéditeur `ne-pas-repondre@verticalsquad.example`, avis au seul membre quand le responsable annule pour lui ; envoi après l'écriture, 3 essais, puis journal et message à la personne ; `nodemailer` 10.6.7 figé ; conteneur `mailpit-test` (profil `test`, `127.0.0.1:51025` et `58025`) ; pas d'e-mail aux figurants de la démonstration.
+- 1.26 — 14 décembre 2026 — réservations dans le chat en cartes, avec ce qu'elles affichent ; trois écritures passent par le bouton à l'étape 2 ; l'annulation garde la liste précise ; `membreViseId` retiré des paramètres d'un membre dès le back.

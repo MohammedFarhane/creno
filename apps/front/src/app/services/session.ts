@@ -1,5 +1,6 @@
 /**
- * Qui est connecté, pour tout le front, et la garde des pages réservées aux personnes connectées.
+ * Qui est connecté, pour tout le front, et les gardes des pages réservées : aux personnes connectées, ou au
+ * responsable seul.
  * Le navigateur ne voit jamais le cookie de session (il est httpOnly) : il connaît seulement
  * le nom, le profil et le niveau que le back lui donne (SPEC.md, « Garde-fous retenus », Session).
  */
@@ -33,9 +34,24 @@ export class Session {
 }
 
 /**
- * Garde des pages réservées aux personnes connectées.
- * Après un rechargement de la page, le front ne sait plus qui est connecté : il le demande au back,
- * qui lit le cookie. Si personne n'est connecté, ou si le back ne répond pas, direction la page de connexion.
+ * Qui est connecté, pour une garde. Après un rechargement de la page, le front ne sait plus qui est connecté :
+ * il le demande au back, qui lit le cookie, puis le retient. `null` si personne n'est connecté, ou si le back
+ * ne répond pas.
+ */
+async function personneConnectee(session: Session, api: Api): Promise<SessionInfo | null> {
+  const connue = session.personne();
+  if (connue !== null) {
+    return connue;
+  }
+  const info = await api.lireSession().catch(() => null);
+  if (info !== null) {
+    session.ouvrir(info);
+  }
+  return info;
+}
+
+/**
+ * Garde des pages réservées aux personnes connectées. Sans personne connectée : direction la page de connexion.
  * Ce n'est pas une protection : le back vérifie la session à chaque appel. La garde évite seulement
  * d'afficher une page qui ne pourrait pas fonctionner.
  */
@@ -45,13 +61,28 @@ export const exigerConnexion: CanActivateFn = async () => {
   const api = inject(Api);
   const routeur = inject(Router);
 
-  if (session.personne() !== null) {
-    return true;
-  }
-  const info = await api.lireSession().catch(() => null);
-  if (info === null) {
+  if ((await personneConnectee(session, api)) === null) {
     return routeur.parseUrl('/connexion');
   }
-  session.ouvrir(info);
+  return true;
+};
+
+/**
+ * Garde de la page d'administration, réservée au responsable (SPEC.md, « Sur les pages »). Sans personne
+ * connectée : la page de connexion ; un membre : le chat. Ici non plus, ce n'est pas une protection : le back
+ * refuse chaque appel d'un membre (403).
+ */
+export const exigerResponsable: CanActivateFn = async () => {
+  const session = inject(Session);
+  const api = inject(Api);
+  const routeur = inject(Router);
+
+  const personne = await personneConnectee(session, api);
+  if (personne === null) {
+    return routeur.parseUrl('/connexion');
+  }
+  if (personne.profil !== 'responsable') {
+    return routeur.parseUrl('/chat');
+  }
   return true;
 };

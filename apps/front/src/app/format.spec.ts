@@ -1,10 +1,15 @@
 /** Tests de la mise en forme : heures de Bruxelles en hiver comme en été, séance sur deux jours, nombres à la française. */
-import { formaterHeure, formaterNombre, formaterPlage } from './format';
+import { formaterHeure, formaterJour, formaterNombre, formaterPlage } from './format';
 
 describe('Mise en forme', () => {
   it('les heures sont celles de Bruxelles, en hiver (UTC+1) comme en été (UTC+2)', () => {
     expect(formaterHeure('2026-12-12T09:00:00Z')).toBe('10:00');
     expect(formaterHeure('2026-07-12T09:00:00Z')).toBe('11:00');
+  });
+
+  it('un jour du calendrier : son nom, le jour et le mois', () => {
+    expect(formaterJour('2026-12-14')).toBe('lundi 14 décembre');
+    expect(formaterJour('2027-07-01')).toBe('jeudi 1 juillet');
   });
 
   it('une séance d’un seul jour : le jour puis les deux heures', () => {

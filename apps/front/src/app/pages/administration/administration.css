@@ -1,0 +1,47 @@
+/* Page d'administration : la semaine entre ses deux boutons, puis les cartes en colonne, chacune suivie de ses inscrits. */
+h1 {
+  margin: 0.5rem 0 0.75rem;
+  font-size: 1.5rem;
+}
+
+.semaines {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block-end: 1rem;
+}
+
+.periode {
+  margin: 0;
+  font-weight: 600;
+}
+
+.creneaux {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.creneaux > li {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+.creneaux > li > app-carte-creneau {
+  justify-self: stretch;
+}
+
+.inscrits {
+  padding: 0.5rem 1rem;
+  border-inline-start: 3px solid var(--bordure);
+}
+
+.inscrits p,
+.inscrits ul {
+  margin: 0;
+}

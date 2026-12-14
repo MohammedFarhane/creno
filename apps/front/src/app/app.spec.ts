@@ -9,7 +9,7 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { App } from './app';
 import { routes } from './app.routes';
-import { exigerConnexion, Session } from './services/session';
+import { exigerConnexion, exigerResponsable, Session } from './services/session';
 
 const LEA = { nom: 'Léa Martin', profil: 'membre', niveau: 'intermediaire' } as const;
 
@@ -47,7 +47,7 @@ describe('En-tête commun', () => {
     return Array.from(page.querySelectorAll('button')).find((b) => b.textContent === 'Se déconnecter') ?? null;
   }
 
-  it('personne de connecté : ni nom, ni lien « Mes réservations », ni bouton de déconnexion', async () => {
+  it('personne de connecté : ni nom, ni lien, ni bouton de déconnexion', async () => {
     await fixture.whenStable();
     expect(page.querySelector('.personne')).toBeNull();
     expect(page.querySelector('a.lien')).toBeNull();
@@ -62,6 +62,18 @@ describe('En-tête commun', () => {
       expect(lien.textContent).toBe('Mes réservations');
       expect(lien.getAttribute('href')).toBe('/mon-espace');
     }
+  });
+
+  it('lien « Administration » : pour le responsable seulement', async () => {
+    session.ouvrir(LEA);
+    await fixture.whenStable();
+    const textes = () => Array.from(page.querySelectorAll('a.lien')).map((lien) => lien.textContent);
+    expect(textes()).toEqual(['Mes réservations']);
+
+    session.ouvrir({ nom: 'Claire Dumont', profil: 'responsable', niveau: null });
+    await fixture.whenStable();
+    expect(textes()).toEqual(['Mes réservations', 'Administration']);
+    expect(page.querySelectorAll('a.lien')[1]?.getAttribute('href')).toBe('/administration');
   });
 
   it('le nom « Créno », en haut à gauche, est un lien vers l’accueil', async () => {
@@ -127,6 +139,24 @@ describe('Page « Mes réservations »', () => {
     await harnais.navigateByUrl('/mon-espace');
     expect(TestBed.inject(Router).url).toBe('/mon-espace');
     expect(harnais.routeNativeElement?.querySelector('h1')?.textContent).toBe('Mes réservations');
+  });
+});
+
+describe('Page d’administration', () => {
+  it('réservée au responsable : la route porte la garde du responsable', () => {
+    const route = routes.find((r) => r.path === 'administration');
+    expect(route?.canActivate).toEqual([exigerResponsable]);
+    expect(route?.title).toBe('Administration · Créno');
+  });
+
+  it('un membre qui tape l’adresse revient au chat', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
+    });
+    TestBed.inject(Session).ouvrir(LEA);
+    const harnais = await RouterTestingHarness.create();
+    await harnais.navigateByUrl('/administration');
+    expect(TestBed.inject(Router).url).toBe('/chat');
   });
 });
 

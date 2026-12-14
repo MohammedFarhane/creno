@@ -218,6 +218,8 @@ describe('demandes refusées par le back, sans appel au serveur d’outils', () 
     ['ajout sans heure de fin', 'ajout', ajoutSansFin],
     ['ajout avec un membre visé glissé', 'ajout', { ...AJOUT, membreViseId: 1 }],
     ['modification avec un numéro en texte', 'modification', { creneauId: '12', nombrePlaces: 3 }],
+    ['modification avec un membre visé glissé', 'modification', { creneauId: 12, nombrePlaces: 3, membreViseId: 1 }],
+    ['annulation avec un champ en trop', 'annulation', { creneauId: 12, raison: 'pluie' }],
     ['annulation sans créneau', 'annulation', {}],
   ] as const)('%s : 400', async (_cas, chemin, corps) => {
     let lu: { statut: number; corps: unknown } | undefined;

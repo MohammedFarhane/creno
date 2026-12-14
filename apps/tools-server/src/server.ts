@@ -17,6 +17,7 @@ import { enregistrerAnnulerReservation } from './tools/annuler-reservation.js';
 import type { Dependances } from './tools/commun.js';
 import { enregistrerListerCreneaux } from './tools/lister-creneaux.js';
 import { enregistrerMesReservations } from './tools/mes-reservations.js';
+import { enregistrerModifierReservation } from './tools/modifier-reservation.js';
 import { enregistrerReserver } from './tools/reserver.js';
 import { creerMemoireMeteo } from './weather/memoire.js';
 import { chargerPrevisions } from './weather/open-meteo.js';
@@ -34,6 +35,7 @@ export function creerServeurMcp(identite: Identite, dependances: Dependances): M
   enregistrerReserver(serveur, identite, dependances);
   enregistrerMesReservations(serveur, identite, dependances);
   enregistrerAnnulerReservation(serveur, identite, dependances);
+  enregistrerModifierReservation(serveur, identite, dependances);
   return serveur;
 }
 

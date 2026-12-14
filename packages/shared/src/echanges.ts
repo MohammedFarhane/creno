@@ -643,3 +643,15 @@ export type ModifierCreneauResultat = z.infer<typeof modifierCreneauResultatSche
 /** Résultat de `annuler_creneau` : `annule` après le clic. */
 export const annulerCreneauResultatSchema = resultatCreneauSchema('annule');
 export type AnnulerCreneauResultat = z.infer<typeof annulerCreneauResultatSchema>;
+
+// --- Page « Mes réservations » (étape 2) -----------------------------------------------------
+// SPEC.md, « Sur les pages » (décisions du 14 décembre 2026).
+
+/**
+ * Réponse de `GET /api/mon-espace` : les réservations de la personne connectée dont la séance n'est pas terminée,
+ * telles que `mes_reservations` les rend. Le niveau n'y est pas : le front le connaît déjà par la session.
+ */
+export const monEspaceReponseSchema = z.strictObject({
+  reservations: z.array(reservationAfficheeSchema),
+});
+export type MonEspaceReponse = z.infer<typeof monEspaceReponseSchema>;

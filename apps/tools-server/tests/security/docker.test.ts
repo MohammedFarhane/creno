@@ -23,6 +23,7 @@ interface Service {
   readonly environment?: Record<string, string | null>;
   readonly depends_on?: Record<string, { condition: string }>;
   readonly networks?: Record<string, unknown>;
+  readonly build?: { readonly target?: string };
 }
 
 /** La configuration de tous les conteneurs, y compris ceux des profils « test » et « demo ». */
@@ -138,6 +139,19 @@ describe('images', () => {
       const derniereEtape = dockerfile.slice(dockerfile.lastIndexOf('\nFROM '));
       const sansDroits = /^USER node$/m.test(derniereEtape) || /^FROM nginxinc\/nginx-unprivileged:/m.test(derniereEtape);
       expect(sansDroits, partie).toBe(true);
+    }
+  });
+
+  it('l’étape « tests » du serveur d’outils reste avant l’étape finale, qui lance le serveur', () => {
+    // Docker construit la dernière étape par défaut : si l'étape « tests » passait en dernier,
+    // le conteneur du serveur d'outils lancerait les tests au lieu du serveur.
+    const dockerfile = lire('apps/tools-server/Dockerfile');
+    const derniereEtape = dockerfile.slice(dockerfile.lastIndexOf('\nFROM '));
+    expect(derniereEtape).not.toMatch(/ AS tests$/m);
+    expect(derniereEtape).toMatch(/^CMD \["node", "dist\/server\.js"\]$/m);
+    expect(services['tests']?.build?.target).toBe('tests');
+    for (const nom of ['tools-server', 'migrations']) {
+      expect(services[nom]?.build?.target, nom).toBeUndefined();
     }
   });
 });

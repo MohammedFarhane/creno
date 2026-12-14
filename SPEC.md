@@ -1,6 +1,6 @@
 # SPEC — Créno, le chatbot de réservation du VerticalSquad Club
 
-Version : 1.28 · Date : 14 décembre 2026 · Statut : validée · Mode : complet
+Version : 1.29 · Date : 14 décembre 2026 · Statut : validée · Mode : complet
 
 Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
 
@@ -259,6 +259,14 @@ Règles de la table `journal` :
 - Chaque ouverture de la page du chat, rechargement compris, commence une nouvelle conversation : ce qui est affiché correspond toujours à ce que le bot sait. Un rechargement fait donc perdre le fil affiché (décision du 10 décembre 2026).
 - À partir de l'étape 3 : chaque réponse tirée d'un document cite sa source, par exemple « Règlement intérieur, RI-5 ».
 
+### Sur les pages
+- Page « Mes réservations » (`/mon-espace`), pour le membre comme pour le responsable, en lecture seule (décisions du 14 décembre 2026) :
+  - le niveau de la personne, ou « Responsable » pour le responsable ;
+  - ses réservations actives dont la séance n'est pas terminée, une carte par réservation : titre, type, date, horaires, site et espace, « Inscription d'office ». Rien sur l'annulation : ni « Annulable », ni raison, ni lien vers le chat ;
+  - le changement de mot de passe arrive à l'étape 5.
+- Les réservations viennent de `mes_reservations`, appelé par le back avec l'origine « page » et sans paramètre : la personne vient de la session.
+- Réponses de `GET /api/mon-espace` : 200 avec les réservations ; 401 sans session ; 503 quand le serveur d'outils ne répond pas.
+
 ### En base
 - Réservations ajoutées ou annulées.
 - Créneaux ajoutés, modifiés ou annulés par le responsable.
@@ -300,7 +308,7 @@ Règles de la table `journal` :
 - `lister_creneaux` cherche sur une période donnée par le modèle (date de début, date de fin). Sans période : les 7 prochains jours. « Cette semaine » va d'aujourd'hui au dimanche qui suit, « la semaine prochaine » du lundi au dimanche suivants : le bot calcule ces dates (décision du 10 décembre 2026). Au plus 31 jours par demande, pour garder une réponse courte (décision du 9 décembre 2026). Une séance déjà commencée n'est jamais listée : elle ne se réserve plus. Les heures sont données en heure de Bruxelles, avec leur décalage.
 - `reserver` rend un des trois statuts : à confirmer (vérification à blanc), réservée (après le clic), refusée (avec la raison). Le résumé est toujours écrit par le code.
 - `mes_reservations` et `annuler_reservation` acceptent un membre visé en paramètre, pour le responsable seulement (décisions du 10 et du 14 décembre 2026). La personne qui agit vient toujours du jeton. Le code vérifie le profil responsable et l'existence du membre. Un membre qui passe ce paramètre est refusé.
-- `mes_reservations` ne liste jamais une séance déjà commencée. Pour chaque réservation, le code dit si la personne qui demande peut encore l'annuler, et pourquoi elle ne le peut plus.
+- `mes_reservations` liste les réservations actives dont la séance n'est pas terminée. Une séance en cours reste listée jusqu'à son heure de fin, et n'est plus annulable (décision du 14 décembre 2026). Pour chaque réservation, le code dit si la personne qui demande peut encore l'annuler, et pourquoi elle ne le peut plus.
 - `annuler_reservation` reçoit les identifiants des réservations choisies, ou « toutes ». Il rend un des trois statuts : à confirmer, annulées, refusée. Un identifiant qui n'est pas une réservation active du membre concerné fait tout refuser : rien n'est annulé. Le résultat donne la liste précise des réservations qui seront annulées ; le back la garde comme paramètres de l'action, pour que le clic annule exactement ce qui est affiché, même après « toutes » (décision du 14 décembre 2026).
 - `modifier_reservation` rend un des trois statuts : à confirmer, modifiée, refusée. Au clic, la nouvelle réservation et l'annulation de l'ancienne sont écrites dans une même transaction : l'une ne va jamais sans l'autre. La nouvelle séance suit les règles de `reserver`, mais la séance remplacée ne compte pas comme un chevauchement. Une inscription d'office se modifie jusqu'au début de la séance, comme elle s'annule. Le responsable n'est pas averti des 24 h, qui ne s'appliquent pas à lui.
 - `ajouter_creneau`, `modifier_creneau` et `annuler_creneau` (responsable) rendent un des trois statuts : à confirmer, écrit (ajouté, modifié ou annulé), refusé avec la raison. Le lieu vient de `lister_lieux`. Le jour se donne au format AAAA-MM-JJ et les heures au format HH:MM, heure de Bruxelles : le code calcule le décalage horaire, jamais le modèle. Un créneau commence et finit donc le même jour (précision technique du 14 décembre 2026).
@@ -340,7 +348,7 @@ Le bot ne doit jamais :
 - Détails techniques (décision du 10 décembre 2026) :
   - L'empreinte est un HMAC-SHA256, calculé avec `TOKEN_SECRET` et une étiquette propre à cet usage, sur la personne, la conversation, l'outil et les paramètres. Sans la clé, une modification de la table des actions ne peut pas produire une empreinte valide.
   - Une action n'est valable que pour la personne qui l'a reçue, dans sa conversation en cours. Après « Nouvelle conversation », le bouton de l'ancienne est refusé.
-  - Passent par le bouton, à l'étape 2 : `reserver`, `modifier_reservation` et `annuler_reservation`. Pour une annulation, l'action garde la liste précise des réservations rendue par la vérification à blanc, jamais « toutes » : le clic annule exactement ce que le résumé montre.
+  - Passent par le bouton, à l'étape 2 : `reserver`, `modifier_reservation`, `annuler_reservation`, et pour le responsable `ajouter_creneau`, `modifier_creneau` et `annuler_creneau`. Pour une annulation, l'action garde la liste précise des réservations rendue par la vérification à blanc, jamais « toutes » : le clic annule exactement ce que le résumé montre.
   - Si un même message vérifie plusieurs écritures à blanc, seule la dernière acceptée devient l'action en attente. Une vérification refusée ne remplace rien. Si le modèle n'a pas pu finir sa réponse, aucune action n'est proposée.
   - Au clic, l'action passe en « confirmée » par une seule requête, avant l'appel au serveur d'outils : de deux clics simultanés, un seul passe. Si le serveur d'outils ne répond pas, l'action redevient en attente et un nouveau clic la retente ; le serveur d'outils refuse un doublon (« déjà réservé »).
   - Réponses de `POST /api/confirmation` : 200 avec le résultat (effectué, abandonné ou refusé) et un texte écrit par le code ; 400 pour une demande mal formée ; 404 pour une action inconnue ou qui n'est pas celle de la personne ; 503 quand le serveur d'outils ne répond pas.
@@ -856,3 +864,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.26 — 14 décembre 2026 — réservations dans le chat en cartes, avec ce qu'elles affichent ; trois écritures passent par le bouton à l'étape 2 ; l'annulation garde la liste précise ; `membreViseId` retiré des paramètres d'un membre dès le back.
 - 1.27 — 14 décembre 2026 — outils du responsable : `liste_membres` et `liste_inscrits` donnent aussi le numéro (jamais l'e-mail), membres seulement, figurants compris ; listes en lignes courtes écrites par le bot ; créneau ajouté seulement dans le futur ; deux créneaux au même lieu permis ; champs de `modifier_creneau` ; inscrit non conforme gardé, avec avertissement ; créneau commencé ou annulé jamais annulé ; e-mail aux inscrits limité à ce qui change, noms des inscrits non prévenus montrés au responsable ; textes écrits par le code au tutoiement.
 - 1.28 — 14 décembre 2026 — écritures des créneaux : trois statuts ; jour et heures de Bruxelles donnés séparément, décalage calculé par le code, créneau sur un seul jour ; `modifier_creneau` reçoit ce qui change, règles vérifiées sur le créneau final ; e-mail à chaque inscrit, figurants compris (seul le script de démonstration ne leur envoie rien), envois en parallèle ; créneaux qui se répètent reportés dans « Fonctionnalités à développer plus tard ».
+- 1.29 — 14 décembre 2026 — page « Mes réservations » (`/mon-espace`) en lecture seule : niveau, ou « Responsable », et réservations en cartes sans rien sur l'annulation ; réponses de `GET /api/mon-espace` ; `mes_reservations` garde une séance en cours jusqu'à sa fin, non annulable, dans le chat comme sur la page ; liste des écritures qui passent par le bouton mise à jour.

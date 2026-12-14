@@ -28,6 +28,15 @@
   margin: 0;
 }
 
+/* Lien fixe « Mes réservations » ; souligné quand la page est ouverte. */
+.lien {
+  color: var(--accent);
+}
+
+.lien:not(.actif) {
+  text-decoration: none;
+}
+
 .erreur-entete:not(:empty) {
   margin: 0.75rem 1.25rem 0;
 }

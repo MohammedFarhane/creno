@@ -9,12 +9,14 @@ import {
   chatReponseSchema,
   confirmationReponseSchema,
   erreurReponseSchema,
+  monEspaceReponseSchema,
   sessionInfoSchema,
   type ChatDemande,
   type ChatReponse,
   type ConfirmationDemande,
   type ConfirmationReponse,
   type ConnexionDemande,
+  type MonEspaceReponse,
   type SessionInfo,
 } from '@creno/shared';
 import { firstValueFrom } from 'rxjs';
@@ -102,6 +104,14 @@ export class Api {
    */
   async cliquer(demande: ConfirmationDemande): Promise<ConfirmationReponse> {
     return lire(confirmationReponseSchema, await this.appeler('POST', '/api/confirmation', demande));
+  }
+
+  /**
+   * Les réservations de la personne connectée dont la séance n'est pas terminée, pour la page « Mes réservations ».
+   * Lecture seule : rien n'est envoyé, la personne vient du cookie de session (SPEC.md, « Sur les pages »).
+   */
+  async monEspace(): Promise<MonEspaceReponse> {
+    return lire(monEspaceReponseSchema, await this.appeler('GET', '/api/mon-espace'));
   }
 
   /** Envoie la requête et rend le corps de la réponse, encore non vérifié. Tout échec devient une ErreurApi. */

@@ -16,6 +16,14 @@ export function estCommencee(debut: Date, maintenant: Date): boolean {
 }
 
 /**
+ * Dit si une séance est terminée. Une réservation dont la séance est terminée n'est plus listée
+ * (SPEC.md, « Outils », décision du 14 décembre 2026). À l'heure exacte de la fin, la séance est terminée.
+ */
+export function estTerminee(fin: Date, maintenant: Date): boolean {
+  return fin.getTime() <= maintenant.getTime();
+}
+
+/**
  * Dit si une séance commence dans strictement moins d'un certain nombre d'heures.
  *
  * Sert au délai de 24 h : une réservation prise à moins de 24 h n'est pas annulable, et une

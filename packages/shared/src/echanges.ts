@@ -126,7 +126,7 @@ export const membreViseSchema = z.strictObject({
 export type MembreVise = z.infer<typeof membreViseSchema>;
 
 /**
- * Une réservation active à venir, avec sa séance. `annulable` est décidé par le code pour la personne
+ * Une réservation active dont la séance n'est pas terminée, avec sa séance. `annulable` est décidé par le code pour la personne
  * qui demande (le responsable n'est pas tenu par les 24 h) ; `remarque` dit pourquoi elle ne l'est plus.
  */
 export const reservationAfficheeSchema = z.strictObject({
@@ -300,7 +300,7 @@ export type ReserverResultat = z.infer<typeof reserverResultatSchema>;
 export const OUTIL_MES_RESERVATIONS = {
   nom: 'mes_reservations',
   description:
-    'Liste les réservations à venir de la personne connectée, dans l’ordre chronologique, et dit pour chacune ' +
+    'Liste les réservations de la personne connectée dont la séance n’est pas terminée, dans l’ordre chronologique, et dit pour chacune ' +
     'si elle peut encore être annulée. Les valeurs sont calculées par le serveur : ne les modifie pas.',
   complementResponsable: 'Le responsable peut aussi voir celles d’un membre, en donnant membreViseId.',
 } as const;
@@ -643,3 +643,15 @@ export type ModifierCreneauResultat = z.infer<typeof modifierCreneauResultatSche
 /** Résultat de `annuler_creneau` : `annule` après le clic. */
 export const annulerCreneauResultatSchema = resultatCreneauSchema('annule');
 export type AnnulerCreneauResultat = z.infer<typeof annulerCreneauResultatSchema>;
+
+// --- Page « Mes réservations » (étape 2) -----------------------------------------------------
+// SPEC.md, « Sur les pages » (décisions du 14 décembre 2026).
+
+/**
+ * Réponse de `GET /api/mon-espace` : les réservations de la personne connectée dont la séance n'est pas terminée,
+ * telles que `mes_reservations` les rend. Le niveau n'y est pas : le front le connaît déjà par la session.
+ */
+export const monEspaceReponseSchema = z.strictObject({
+  reservations: z.array(reservationAfficheeSchema),
+});
+export type MonEspaceReponse = z.infer<typeof monEspaceReponseSchema>;

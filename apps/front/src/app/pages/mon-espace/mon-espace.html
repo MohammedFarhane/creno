@@ -1,0 +1,19 @@
+<!-- Page « Mes réservations », en lecture seule : le niveau, puis une carte par réservation. -->
+<h1>Mes réservations</h1>
+<p class="niveau">{{ niveau() }}</p>
+
+@if (erreur()) {
+  <p class="erreur" role="alert">{{ erreur() }}</p>
+} @else if (reservations(); as liste) {
+  @if (liste.length === 0) {
+    <p class="vide">Tu n'as aucune réservation en cours ou à venir.</p>
+  } @else {
+    <ul class="cartes">
+      @for (reservation of liste; track reservation.id) {
+        <li><app-carte-reservation [reservation]="reservation" [avecAnnulation]="false" /></li>
+      }
+    </ul>
+  }
+} @else {
+  <p class="chargement" role="status">Chargement de tes réservations…</p>
+}

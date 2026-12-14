@@ -1,6 +1,6 @@
 /** Tests des règles liées à l'heure (SPEC.md, « Règles métier », Réserver et Annuler). */
 import { describe, expect, it } from 'vitest';
-import { commenceDansMoinsDe, estCommencee } from './delais.js';
+import { commenceDansMoinsDe, estCommencee, estTerminee } from './delais.js';
 
 const MAINTENANT = new Date('2026-12-12T09:00:00+01:00');
 
@@ -15,6 +15,16 @@ describe('estCommencee', () => {
 
   it('une séance passée est commencée', () => {
     expect(estCommencee(new Date('2026-12-11T18:00:00+01:00'), MAINTENANT)).toBe(true);
+  });
+});
+
+describe('estTerminee', () => {
+  it('une séance en cours n’est pas terminée', () => {
+    expect(estTerminee(new Date('2026-12-12T09:01:00+01:00'), MAINTENANT)).toBe(false);
+  });
+
+  it('à l’heure exacte de la fin, la séance est terminée', () => {
+    expect(estTerminee(MAINTENANT, MAINTENANT)).toBe(true);
   });
 });
 

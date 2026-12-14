@@ -1,5 +1,5 @@
 <!-- Carte d'une réservation. Les libellés viennent de @creno/shared, les valeurs du serveur d'outils. -->
-<article class="carte" [class.bloquee]="!reservation().annulable">
+<article class="carte" [class.bloquee]="avecAnnulation() && !reservation().annulable">
   <h3>{{ reservation().titre }}</h3>
   <p class="quand">{{ quand() }}</p>
   <dl>
@@ -17,9 +17,11 @@
         <dd>{{ libelles.origine.office }}</dd>
       </div>
     }
-    <div class="annulation">
-      <dt>Annulation</dt>
-      <dd>{{ annulation() }}</dd>
-    </div>
+    @if (avecAnnulation()) {
+      <div class="annulation">
+        <dt>Annulation</dt>
+        <dd>{{ annulation() }}</dd>
+      </div>
+    }
   </dl>
 </article>

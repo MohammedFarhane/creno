@@ -1,5 +1,5 @@
 /**
- * Outil `mes_reservations` : les réservations actives à venir de la personne du jeton, ou, pour le responsable,
+ * Outil `mes_reservations` : les réservations actives pas encore terminées de la personne du jeton, ou, pour le responsable,
  * celles d'un membre qu'il désigne. Lecture seule. SPEC.md, « Outils et périmètre de chaque outil »
  * et « Annuler et modifier » (décisions du 10 et du 14 décembre 2026).
  */
@@ -16,7 +16,7 @@ import {
 import { DELAI_ANNULATION_HEURES } from '../config/settings.js';
 import * as requetes from '../db/requetes.js';
 import { raisonNonAnnulable } from '../rules/annulation.js';
-import { estCommencee } from '../rules/delais.js';
+import { estTerminee } from '../rules/delais.js';
 import { lirePersonnes, proteger, resultat, TEXTES_NON_ANNULABLE, verifierProfil, type Dependances } from './commun.js';
 
 export const NOM_OUTIL = OUTIL_MES_RESERVATIONS.nom;
@@ -29,8 +29,9 @@ const DESCRIPTION = `${OUTIL_MES_RESERVATIONS.description} ${OUTIL_MES_RESERVATI
  *
  * Qui peut l'appeler : un membre, pour lui-même ; le responsable, pour lui-même ou pour un membre (`membreViseId`).
  * Ce qu'il refuse : un membre qui donne `membreViseId`, un membre visé introuvable, une personne du jeton inconnue.
- * Séances déjà commencées : jamais listées, elles ne s'annulent plus. Pour chaque réservation, le code dit
- * si la personne qui demande peut encore l'annuler : le responsable n'est pas tenu par les 24 h.
+ * Séances terminées : jamais listées. Une séance en cours reste listée jusqu'à sa fin, mais ne s'annule plus
+ * (décision du 14 décembre 2026). Pour chaque réservation, le code dit si la personne qui demande peut encore
+ * l'annuler : le responsable n'est pas tenu par les 24 h. Sert au chat et à la page « Mes réservations ».
  */
 export async function mesReservations(
   parametres: MesReservationsParametres,
@@ -50,7 +51,7 @@ export async function mesReservations(
   const parLeResponsable = personnes.acteur.profil === 'responsable';
   const lignes = await requetes.reservationsActivesDuMembre(dependances.db, personnes.cible.id);
   const reservations: ReservationAffichee[] = lignes
-    .filter((ligne) => !estCommencee(ligne.debut, instant))
+    .filter((ligne) => !estTerminee(ligne.fin, instant))
     .map((ligne) => {
       const raison = raisonNonAnnulable(ligne, instant, parLeResponsable, DELAI_ANNULATION_HEURES);
       return {

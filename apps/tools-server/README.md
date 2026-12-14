@@ -25,7 +25,7 @@ Il a quatre entrées :
 | `src/tools/lister-creneaux.ts` | Outil `lister_creneaux` : créneaux non commencés de la période, places restantes, météo ; annulés visibles du responsable seulement |
 | `src/tools/reserver.ts` | Outil `reserver`, pour un membre ou le responsable (pour lui-même) : vérification à blanc, ou écriture si l'origine est `confirmation`, toutes les règles revérifiées dans une transaction |
 | `src/tools/commun.ts` | Commun aux outils : dépendances, forme des réponses, vérification du profil (et du responsable, d'après le jeton puis la base), personne qui agit et membre visé par le responsable, description d'une séance, erreurs techniques journalisées |
-| `src/tools/mes-reservations.ts` | Outil `mes_reservations` : réservations actives à venir de la personne, ou d'un membre pour le responsable ; pour chacune, annulable ou non |
+| `src/tools/mes-reservations.ts` | Outil `mes_reservations` : réservations actives dont la séance n'est pas terminée (une séance en cours reste jusqu'à sa fin, non annulable), pour la personne ou, pour le responsable, pour un membre ; pour chacune, annulable ou non. Sert au chat et à la page « Mes réservations » |
 | `src/tools/annuler-reservation.ts` | Outil `annuler_reservation` : une, plusieurs ou toutes les réservations à venir ; vérification à blanc, ou écriture si l'origine est `confirmation`, règles revérifiées dans une transaction |
 | `src/tools/modifier-reservation.ts` | Outil `modifier_reservation` : remplace une réservation par une autre séance ; après le clic, nouvelle réservation et annulation de l'ancienne dans une seule transaction |
 | `src/tools/lister-lieux.ts` | Outil `lister_lieux`, réservé au responsable : les 7 lieux, avec leur numéro, pour placer un créneau |
@@ -124,7 +124,7 @@ docker compose --profile test run --rm --build tests
 
 ## Tests
 
-345 tests, sans appel au modèle ni à Internet (332 dans le conteneur Linux, où `docker.test.ts` ne tourne pas). **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes les conteneurs de la base de test et du Mailpit de test.
+348 tests, sans appel au modèle ni à Internet (335 dans le conteneur Linux, où `docker.test.ts` ne tourne pas). **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes les conteneurs de la base de test et du Mailpit de test.
 
 Pour vérifier que les tests de droits servent vraiment, cinq droits interdits ont été ajoutés un par un à `002_comptes_et_droits.sql` (lire toute la table des membres, supprimer des réservations, accès du back aux réservations, modification du journal, création de bases). À chaque fois, au moins un test a échoué.
 
@@ -141,6 +141,8 @@ Pour les e-mails (SPEC 1.25), six erreurs introduites une par une : échec d'env
 Pour les lectures du responsable (SPEC 1.27), cinq erreurs introduites une par une : profil membre permis, profil de la base non relu, responsable compté parmi les membres, réservations annulées comptées parmi les inscrits (la cinquième, côté back : `liste_membres` présenté au modèle d'un membre). Et pour le tutoiement, un « vous » remis dans un refus. À chaque fois, au moins un test a échoué.
 
 Pour les écritures des créneaux (SPEC 1.28), sept erreurs introduites une par une : profil non vérifié dans `ajouter_creneau`, sortie permise hors falaise, réservations actives ignorées pour les places, réservations laissées actives avec le créneau annulé, nom des inscrits non prévenus jamais montré, décalage d'hiver gardé en été, décision non revérifiée au clic. À chaque fois, au moins un test a échoué.
+
+Pour la séance en cours (SPEC 1.29), deux erreurs : séances commencées encore écartées, séance gardée à l'heure exacte de sa fin. Chacune a fait échouer au moins un test.
 
 Pour le conteneur des tests (SPEC 1.24), sept erreurs introduites une par une : conteneur des tests sur le réseau par défaut, base de l'application sur le réseau des tests, conteneur des tests sans profil, sans attente de la base, sans `target`, étape `tests` placée en dernier dans le `Dockerfile`, mot de passe écrit en dur. À chaque fois, un test a échoué.
 

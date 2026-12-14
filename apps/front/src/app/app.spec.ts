@@ -9,7 +9,7 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { App } from './app';
 import { routes } from './app.routes';
-import { Session } from './services/session';
+import { exigerConnexion, Session } from './services/session';
 
 const LEA = { nom: 'Léa Martin', profil: 'membre', niveau: 'intermediaire' } as const;
 
@@ -47,10 +47,21 @@ describe('En-tête commun', () => {
     return Array.from(page.querySelectorAll('button')).find((b) => b.textContent === 'Se déconnecter') ?? null;
   }
 
-  it('personne de connecté : ni nom ni bouton de déconnexion', async () => {
+  it('personne de connecté : ni nom, ni lien « Mes réservations », ni bouton de déconnexion', async () => {
     await fixture.whenStable();
     expect(page.querySelector('.personne')).toBeNull();
+    expect(page.querySelector('a.lien')).toBeNull();
     expect(boutonDeconnexion()).toBeNull();
+  });
+
+  it('personne connectée, membre ou responsable : le lien fixe « Mes réservations » mène à sa page', async () => {
+    for (const personne of [LEA, { nom: 'Claire Dumont', profil: 'responsable', niveau: null } as const]) {
+      session.ouvrir(personne);
+      await fixture.whenStable();
+      const lien = page.querySelector<HTMLAnchorElement>('a.lien')!;
+      expect(lien.textContent).toBe('Mes réservations');
+      expect(lien.getAttribute('href')).toBe('/mon-espace');
+    }
   });
 
   it('le nom « Créno », en haut à gauche, est un lien vers l’accueil', async () => {
@@ -98,6 +109,24 @@ describe('En-tête commun', () => {
     expect(session.personne()).toEqual(LEA);
     expect(navigation).not.toHaveBeenCalled();
     expect(page.querySelector('[role="alert"]')!.textContent).toContain('La déconnexion a échoué.');
+  });
+});
+
+describe('Page « Mes réservations »', () => {
+  it('réservée aux personnes connectées : la route porte la garde de connexion, comme le chat', () => {
+    const route = routes.find((r) => r.path === 'mon-espace');
+    expect(route?.canActivate).toEqual([exigerConnexion]);
+  });
+
+  it('connecté : la page s’ouvre à son adresse', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
+    });
+    TestBed.inject(Session).ouvrir(LEA);
+    const harnais = await RouterTestingHarness.create();
+    await harnais.navigateByUrl('/mon-espace');
+    expect(TestBed.inject(Router).url).toBe('/mon-espace');
+    expect(harnais.routeNativeElement?.querySelector('h1')?.textContent).toBe('Mes réservations');
   });
 });
 

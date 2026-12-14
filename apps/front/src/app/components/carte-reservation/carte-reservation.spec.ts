@@ -10,18 +10,20 @@ import { CarteReservation } from './carte-reservation';
 
 @Component({
   imports: [CarteReservation],
-  template: `<app-carte-reservation [reservation]="reservation()" />`,
+  template: `<app-carte-reservation [reservation]="reservation()" [avecAnnulation]="avecAnnulation()" />`,
 })
 class Hote {
   readonly reservation = signal<ReservationAffichee>(RESERVATION_SALLE);
+  readonly avecAnnulation = signal(true);
 }
 
 describe('Carte d’une réservation', () => {
   let fixture: ComponentFixture<Hote>;
 
-  async function afficher(reservation: ReservationAffichee): Promise<HTMLElement> {
+  async function afficher(reservation: ReservationAffichee, avecAnnulation = true): Promise<HTMLElement> {
     fixture = TestBed.createComponent(Hote);
     fixture.componentInstance.reservation.set(reservation);
+    fixture.componentInstance.avecAnnulation.set(avecAnnulation);
     await fixture.whenStable();
     return fixture.nativeElement as HTMLElement;
   }
@@ -48,6 +50,14 @@ describe('Carte d’une réservation', () => {
     expect(detail(carte, 'Annulation')).toBe('Attention : la séance a déjà commencé, elle ne peut plus être annulée.');
     expect(detail(carte, 'Inscription')).toBe("Inscription d'office");
     expect(carte.querySelector('.bloquee')).not.toBeNull();
+  });
+
+  it('sur la page, en lecture seule : rien sur l’annulation, ni ligne ni mise en avant', async () => {
+    const carte = await afficher(RESERVATION_BLOQUEE, false);
+    expect(detail(carte, 'Annulation')).toBeUndefined();
+    expect(carte.textContent).not.toMatch(/annul/i);
+    expect(carte.querySelector('.bloquee')).toBeNull();
+    expect(detail(carte, 'Inscription')).toBe("Inscription d'office");
   });
 
   it('plus annulable sans remarque : « Plus annulable », jamais une case vide', async () => {

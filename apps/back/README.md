@@ -2,7 +2,7 @@
 
 Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne touche jamais aux créneaux ni aux réservations : il passe par le serveur d'outils.
 
-**État actuel (sous-étape 1.8c)** : connexion, sessions et nouvelle conversation ; chat et agent (Claude, boucle d'outils, garde-fous, historique, limites) ; bouton « Confirmer » (actions en attente, empreinte, clic) ; script des comptes de démonstration.
+**État actuel (sous-étape 2.5)** : connexion, sessions et nouvelle conversation ; chat et agent (Claude, boucle d'outils, garde-fous, historique, limites) ; bouton « Confirmer » (actions en attente, empreinte, clic) ; réservations vues, annulées et modifiées depuis le chat ; script des comptes de démonstration.
 
 ## Contenu actuel
 
@@ -17,14 +17,15 @@ Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne
 | `src/confirmation/actions.ts` | Met une écriture vérifiée à blanc en attente : identifiant tiré au hasard, empreinte, 10 minutes ; la précédente est remplacée |
 | `src/confirmation/empreinte.ts` | Empreinte HMAC-SHA256 d'une action : personne, conversation, outil, paramètres |
 | `src/confirmation/clic.ts` | Traite le clic : propriétaire, délai, empreinte, liste blanche, prise de l'action, appel avec l'origine « confirmation », texte affiché |
-| `src/agent/orchestrator.ts` | La boucle d'appel d'outils : limites, journal, historique, modèle, liste blanche, serveur d'outils, cartes |
+| `src/confirmation/ecritures.ts` | Les trois outils qui écrivent (`reserver`, `modifier_reservation`, `annuler_reservation`) : lecture de leur résultat, paramètres que le bouton rejouera, texte d'un refus après le clic |
+| `src/agent/orchestrator.ts` | La boucle d'appel d'outils : limites, journal, historique, modèle, liste blanche, serveur d'outils, cartes des créneaux et des réservations |
 | `src/agent/client.ts` | Appel à Claude Haiku 5.5 : 30 s par appel, 3 appels au total, attente totale bornée |
 | `src/agent/consignes.ts` | Consignes du bot : `prompts/system.md`, complété par le code (prénom, profil, niveau, date, contact) |
 | `src/agent/contact.ts` | Contact de repli ajouté aux textes écrits par le code (limites, indisponibilité), pour un membre seulement : le responsable est lui-même ce contact |
 | `src/agent/prompts/system.md` | Le texte des consignes, en français. La compilation le copie dans `dist`. Le bot y est prié d'écrire en texte simple, sans Markdown : le front affiche son texte tel quel |
 | `src/agent/historique.ts` | Reconstruit la conversation à partir du journal : les 20 derniers messages, avec leurs appels d'outils |
 | `src/guardrails/input.ts` | Message reçu : 1 000 caractères au plus, aucune clé en trop |
-| `src/guardrails/tool-policy.ts` | Liste blanche des outils selon le profil, et vérification de chaque appel demandé par le modèle |
+| `src/guardrails/tool-policy.ts` | Liste blanche des outils selon le profil, avec les paramètres permis à chaque profil, et vérification de chaque appel demandé par le modèle |
 | `src/guardrails/isolation.ts` | Balises autour du message et des résultats d'outils ; leur contenu ne peut pas fermer la balise |
 | `src/guardrails/budget.ts` | Coût de chaque appel, plafonds (0,10 $ par conversation, 2 $ par jour pour les membres), 20 messages par jour, textes des limites |
 | `src/tools-client/client-outils.ts` | Client MCP vers le serveur d'outils : une connexion, un jeton signé neuf à chaque appel |
@@ -73,11 +74,10 @@ Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne
 2. Limites : 20 messages par jour pour un membre, plafonds de coût. Atteintes, le modèle n'est pas appelé.
 3. Le message est noté au journal, puis l'historique est relu dans le journal : les 20 derniers messages, avec les appels d'outils de ces tours.
 4. Claude reçoit les consignes (date, prénom, profil, niveau, contact), les outils permis pour ce profil, et l'historique. Le message et chaque résultat d'outil sont entre balises.
-5. Chaque outil demandé passe par la liste blanche : outil connu, permis pour ce profil, paramètres stricts. Puis il part vers le serveur d'outils avec l'identité de la session et l'origine « chat » : une écriture n'y fait qu'une vérification à blanc.
+5. Chaque outil demandé passe par la liste blanche : outil connu, permis pour ce profil, paramètres stricts. Pour un membre, `membreViseId` ne fait pas partie des paramètres. Puis il part vers le serveur d'outils avec l'identité de la session et l'origine « chat » : une écriture n'y fait qu'une vérification à blanc.
 6. Au-delà de 8 appels d'outils, ou si un plafond de coût est atteint entre deux appels au modèle, le bot s'arrête avec un texte fixe.
-7. Les cartes viennent des résultats de `lister_creneaux`, jamais du texte du modèle.
-
-8. Si `reserver` a été vérifié à blanc, la dernière vérification acceptée devient l'action en attente, affichée avec les boutons « Confirmer » et « Annuler ». Le résumé et les avertissements viennent du serveur d'outils, pas du modèle.
+7. Les cartes viennent des résultats d'outils, jamais du texte du modèle : les créneaux de `lister_creneaux`, les réservations du dernier appel à `mes_reservations`.
+8. Si une écriture (`reserver`, `modifier_reservation` ou `annuler_reservation`) a été vérifiée à blanc, la dernière vérification acceptée devient l'action en attente, affichée avec les boutons « Confirmer » et « Annuler ». Le résumé et les avertissements viennent du serveur d'outils, pas du modèle. Pour une annulation, l'action garde la liste précise des réservations rendue par le serveur d'outils, jamais « toutes ».
 
 **Le modèle propose, le code décide.** Le modèle ne voit ni le jeton, ni la session, ni l'identifiant des personnes. Même s'il demande un outil interdit ou glisse un `membreId` dans les paramètres, l'appel ne part pas.
 
@@ -87,12 +87,16 @@ Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne
 2. Elle doit être encore en attente (ni confirmée, ni abandonnée, ni remplacée, ni refusée) et avoir moins de 10 minutes.
 3. « Annuler » : elle passe en « abandonnée ». Rien n'est écrit.
 4. « Confirmer » : l'empreinte est recalculée. C'est un HMAC-SHA256, c'est-à-dire une empreinte calculée avec la clé secrète `TOKEN_SECRET`. Si les paramètres ont changé en base, même par le compte du back, l'empreinte ne correspond plus : refus.
-5. La liste blanche est revérifiée : outil permis pour ce profil, et outil qui passe par le bouton (seulement `reserver` pour l'instant).
+5. La liste blanche est revérifiée : outil permis pour ce profil, paramètres valides pour ce profil, et outil qui passe par le bouton (`reserver`, `modifier_reservation`, `annuler_reservation`).
 6. L'action passe en « confirmée » par une seule requête `UPDATE … WHERE statut = 'en_attente'`. De deux clics simultanés, un seul la trouve encore en attente.
-7. Alors seulement, `reserver` part vers le serveur d'outils avec l'origine « confirmation ». Le serveur d'outils revérifie toutes les règles (place, niveau, horaire, chevauchement) et écrit.
+7. Alors seulement, l'outil part vers le serveur d'outils avec l'origine « confirmation ». Le serveur d'outils revérifie toutes les règles (place, niveau, horaire, chevauchement, délai de 24 h) et écrit. Après l'écriture, il envoie l'e-mail au membre ; si l'envoi échoue, son avertissement s'affiche sous le résultat.
 8. Le texte affiché est écrit par le code. Au message suivant, il revient au bot du côté de la personne, entre balises `<clic_bouton>`, comme un fait rapporté par le site : le bot sait ce qui a été fait. Placé du côté du bot, ce texte lui faisait croire qu'il avait lui-même annoncé la réservation avant le clic, et il se corrigeait à tort (constaté lors de l'essai avec le vrai modèle). La personne ne peut pas fabriquer cette balise : dans ses messages, `<` et `>` sont neutralisés.
 
-Si le serveur d'outils ne répond pas, l'action redevient « en attente » et la personne peut recliquer. Si l'écriture avait quand même eu lieu, le second clic reçoit le refus « déjà réservé » du serveur d'outils : jamais de doublon.
+Si le serveur d'outils ne répond pas, l'action redevient « en attente » et la personne peut recliquer. Si l'écriture avait quand même eu lieu, le second clic est refusé par le serveur d'outils (« déjà réservé », ou réservation qui n'est plus active) : jamais de doublon.
+
+**Pourquoi le bouton garde la liste précise d'une annulation.** Le modèle peut demander « toutes ». Si le bouton rejouait « toutes », une réservation ajoutée entre la proposition et le clic serait annulée sans avoir été montrée. Le bouton rejoue donc les numéros que le serveur d'outils a rendus avec le résumé : la personne confirme exactement ce qu'elle voit.
+
+**Pourquoi retirer `membreViseId` dès le back pour un membre.** Le serveur d'outils refuse déjà ce paramètre venant d'un membre. Le retirer aussi des outils présentés au modèle d'un membre ajoute un second contrôle, indépendant du premier : le modèle ne voit pas le paramètre, et s'il l'invente, l'appel ne part même pas.
 
 **Claude.** Le SDK Anthropic (1.18.0) refait l'appel seulement après un échec passager (réseau, délai dépassé, codes 408, 409, 429 et 5xx), 3 appels au total, 30 s chacun. Une demande refusée (400) ou une clé invalide (401) échoue aussitôt. L'attente totale est bornée à 95 s, même si le service demande d'attendre plus longtemps. Haiku 5.5 réfléchit avant de répondre : cette réflexion est renvoyée intacte au tour suivant de la boucle, jamais montrée, et jamais rejouée d'un message à l'autre.
 
@@ -119,7 +123,7 @@ Mot de passe commun : la valeur de `DEMO_PASSWORD` dans ton `.env`.
 
 ## Tests
 
-166 tests, sans appel au vrai modèle : un faux modèle joue Claude, y compris un Claude malveillant. Le serveur d'outils est le vrai, lancé dans les tests. Docker Desktop doit être lancé : ils utilisent la même base de test que le serveur d'outils (`127.0.0.1:55432`), et le même Mailpit de test pour les e-mails envoyés après un clic.
+183 tests, sans appel au vrai modèle : un faux modèle joue Claude, y compris un Claude malveillant. Le serveur d'outils est le vrai, lancé dans les tests. Docker Desktop doit être lancé : ils utilisent la même base de test que le serveur d'outils (`127.0.0.1:55432`), et le même Mailpit de test pour les e-mails envoyés après un clic.
 
 Pour vérifier que les tests servent vraiment, des protections ont été retirées une par une. À chaque fois, au moins un test a échoué :
 
@@ -128,7 +132,8 @@ Pour vérifier que les tests servent vraiment, des protections ont été retiré
 - chat et agent (23) : profil non vérifié, paramètres non validés, `reserver` retiré au responsable, origine « confirmation » depuis le chat, plafond des appels d'outils retiré ou décalé de un, coût non vérifié dans la boucle, coût non journalisé, réflexion non renvoyée, cartes perdues, 21e message accepté, limite de messages pour le responsable, responsable compté ou arrêté par le plafond du jour, plafond de conversation ignoré, jour compté en UTC, balises non neutralisées, historique non coupé ou commençant par une réponse, une tentative de trop vers Claude, attente totale non bornée, jeton partagé entre appels simultanés, connexion ratée jamais rouverte ;
 - bouton « Confirmer » (22) : action d'un autre membre ou d'une ancienne conversation acceptée, délai ignoré ou 10 minutes pile acceptées, empreinte non vérifiée ou calculée sans la clé secrète, clés non triées, changement de statut non atomique, action non prise avant l'appel, origine « chat » au clic, liste blanche non revérifiée, outil sans bouton accepté, action non remise en attente après une panne, refus non noté, « Annuler » sans changer le statut, première vérification gardée au lieu de la dernière, action créée malgré une réponse impossible, refus qui efface la proposition, ancienne action non fermée, texte du clic absent de l'historique, réponses du bot non réunies, délai de 100 minutes ;
 - résultat du clic dans l'historique (6) : remis du côté du bot, sans balise, balise non neutralisée, tours du même côté jamais réunis, réunion oubliée après des résultats d'outils, consigne du clic retirée ;
-- un message à la fois (5) : garde retirée, membre libéré seulement en cas de succès, membre jamais libéré, garde par conversation au lieu du membre, garde pour tout le monde.
+- un message à la fois (5) : garde retirée, membre libéré seulement en cas de succès, membre jamais libéré, garde par conversation au lieu du membre, garde pour tout le monde ;
+- réservations dans le chat (5) : paramètres du modèle gardés au lieu de la liste précise, `membreViseId` laissé au membre, bouton limité à `reserver`, texte de refus répété, vérification refusée qui remplace la proposition.
 
 Limites connues :
 

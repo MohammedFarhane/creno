@@ -2,24 +2,25 @@
 
 Front Angular de Créno. Il ne parle qu'au back, par l'API REST ; il n'appelle jamais le modèle ni le serveur d'outils (`SPEC.md`, « Architecture »).
 
-## État actuel : connexion et chat (sous-étape 1.9)
+## État actuel : connexion et chat (sous-étape 2.5)
 
 | Fichier (`src/app/`) | Rôle |
 |---|---|
 | `services/api.ts` | Appels à l'API du back : connexion, session, déconnexion, nouvelle conversation, message, clic. Chaque réponse est vérifiée avec les schémas partagés de `@creno/shared` ; chaque échec devient une `ErreurApi` avec le message du back |
 | `services/session.ts` | Qui est connecté (un signal Angular), et la garde `exigerConnexion` des pages réservées |
 | `pages/connexion/` | Formulaire e-mail et mot de passe ; affiche le message d'erreur du back tel quel |
-| `pages/chat/` | Le fil de la conversation, la zone de saisie, « Nouvelle conversation ». Envoie les messages et les clics au back, affiche ses réponses et ses refus |
+| `pages/chat/` | Le fil de la conversation, la zone de saisie, « Nouvelle conversation ». Envoie les messages et les clics au back, affiche ses réponses, ses cartes et ses refus |
 | `components/texte-progressif/` | Fait apparaître la réponse du bot lettre par lettre, en 1,5 s au plus |
 | `components/carte-creneau/` | Carte d'un créneau : titre, horaires, type, lieu, niveau requis, places restantes, météo en extérieur ; statut pour le responsable seulement |
-| `components/boutons-confirmation/` | Proposition à confirmer : résumé et avertissements écrits par le code, heure limite, « Confirmer » et « Annuler » |
+| `components/carte-reservation/` | Carte d'une réservation : titre, horaires, type, lieu, inscription d'office, puis « Annulable » ou la raison écrite par le serveur d'outils. Pour le responsable qui regarde celles d'un membre, le nom du membre précède les cartes |
+| `components/boutons-confirmation/` | Proposition à confirmer : résumé et avertissements écrits par le code, heure limite, « Confirmer » et « Annuler ». Un résumé sur plusieurs lignes (annulation multiple, modification) garde ses lignes |
 | `format.ts` | Dates, heures (toujours celles de Bruxelles) et nombres, en français |
 | `app.ts`, `app.html` | En-tête commun : le nom « Créno », qui mène à l'accueil ; prénom et nom de la personne connectée, bouton « Se déconnecter » |
 | `app.routes.ts` | `/connexion` ouverte à tous, `/chat` réservée. L'accueil (`/`) mène au chat tant que sa page n'est pas définie ; toute autre adresse aussi |
 
 Hors de `src/app/` : `Dockerfile` compile Angular puis le fait servir par nginx, sans droits d'administrateur ; `nginx.conf` sert les pages sur le port 8080 et relaie `/api` vers le back.
 
-Fichiers des tests, hors de l'application : `src/test-setup.ts` (ce que le navigateur simulé ne connaît pas : préférence d'animation, défilement) et `src/donnees-de-test.ts` (créneaux, proposition et personnes de test).
+Fichiers des tests, hors de l'application : `src/test-setup.ts` (ce que le navigateur simulé ne connaît pas : préférence d'animation, défilement) et `src/donnees-de-test.ts` (créneaux, réservations, proposition et personnes de test).
 
 À venir : l'activation du compte, la page du membre (avec le lien fixe « Mes réservations » dans l'en-tête) et l'administration, aux étapes suivantes.
 
@@ -58,7 +59,7 @@ Fichiers des tests, hors de l'application : `src/test-setup.ts` (ce que le navig
 - Client HTTP d'Angular, qui utilise l'API `fetch` du navigateur (choix par défaut d'Angular 22).
 - Vérification stricte des gabarits HTML (`strictTemplates`) : une faute de frappe dans un gabarit fait échouer la compilation.
 - `zod` est déclaré dans les dépendances du front, à la même version que le paquet partagé, pour le type des schémas.
-- Tests unitaires avec Vitest, lancés par `ng test`, dans un navigateur simulé (jsdom). Le back est simulé par `HttpTestingController`, l'outil de test d'Angular. 68 tests, et 30 mutations du code (lien, garde, envoi, clic, refus, animation, fuseau…) repérées chacune par au moins un test.
+- Tests unitaires avec Vitest, lancés par `ng test`, dans un navigateur simulé (jsdom). Le back est simulé par `HttpTestingController`, l'outil de test d'Angular. 74 tests, et 31 mutations du code (lien, garde, envoi, clic, refus, animation, fuseau, cartes des réservations…) repérées chacune par au moins un test.
 - Dates et nombres mis en forme avec `Intl`, fourni par le navigateur : aucune bibliothèque de dates.
 - Le paquet partagé est importé compilé (`packages/shared/dist`) : compile-le avant le front.
 

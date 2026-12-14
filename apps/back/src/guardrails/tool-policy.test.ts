@@ -3,14 +3,22 @@ import { describe, expect, it } from 'vitest';
 import { outilsPermis, verifierAppel } from './tool-policy.js';
 
 const OUTILS_MEMBRE = ['lister_creneaux', 'reserver', 'mes_reservations', 'annuler_reservation', 'modifier_reservation'];
-const OUTILS_RESPONSABLE = [...OUTILS_MEMBRE, 'lister_lieux', 'liste_membres', 'liste_inscrits'];
+const OUTILS_RESPONSABLE = [
+  ...OUTILS_MEMBRE,
+  'lister_lieux',
+  'liste_membres',
+  'liste_inscrits',
+  'ajouter_creneau',
+  'modifier_creneau',
+  'annuler_creneau',
+];
 
 describe('outils présentés au modèle', () => {
   it('membre : les créneaux, et ses réservations à voir, annuler ou modifier', () => {
     expect(outilsPermis('membre').map((outil) => outil.name)).toEqual(OUTILS_MEMBRE);
   });
 
-  it('responsable : les mêmes outils, plus les lieux, les membres et les inscrits', () => {
+  it('responsable : les mêmes outils, plus les lieux, les membres, les inscrits et ses créneaux à ajouter, modifier ou annuler', () => {
     expect(outilsPermis('responsable').map((outil) => outil.name)).toEqual(OUTILS_RESPONSABLE);
   });
 
@@ -49,6 +57,19 @@ describe('vérification d’un appel demandé par le modèle', () => {
     expect(verifierAppel('membre', 'liste_inscrits', { creneauId: 4 })).toMatchObject({ permis: false, raison: 'outil_interdit' });
     expect(verifierAppel('responsable', 'liste_inscrits', { creneauId: 4 })).toEqual({ permis: true, parametres: { creneauId: 4 } });
     expect(verifierAppel('responsable', 'liste_membres', { profil: 'membre' })).toMatchObject({ permis: false });
+  });
+
+  it('écritures des créneaux demandées pour un membre : interdites ; pour le responsable, statut glissé refusé', () => {
+    expect(verifierAppel('membre', 'annuler_creneau', { creneauId: 4 })).toMatchObject({ permis: false, raison: 'outil_interdit' });
+    expect(verifierAppel('membre', 'modifier_creneau', { creneauId: 4, nombrePlaces: 1 })).toMatchObject({
+      permis: false,
+      raison: 'outil_interdit',
+    });
+    expect(verifierAppel('responsable', 'annuler_creneau', { creneauId: 4 })).toEqual({ permis: true, parametres: { creneauId: 4 } });
+    expect(verifierAppel('responsable', 'modifier_creneau', { creneauId: 4, statut: 'annule' })).toMatchObject({
+      permis: false,
+      raison: 'parametres_invalides',
+    });
   });
 
   it('outil inconnu : refusé', () => {

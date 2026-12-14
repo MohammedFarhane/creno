@@ -4,15 +4,21 @@
  * La boucle du chat s'en sert pour mettre une action en attente, le clic pour conclure.
  */
 import {
+  ajouterCreneauResultatSchema,
+  annulerCreneauResultatSchema,
   annulerReservationResultatSchema,
+  modifierCreneauResultatSchema,
   modifierReservationResultatSchema,
+  OUTIL_AJOUTER_CRENEAU,
+  OUTIL_ANNULER_CRENEAU,
   OUTIL_ANNULER_RESERVATION,
+  OUTIL_MODIFIER_CRENEAU,
   OUTIL_MODIFIER_RESERVATION,
   OUTIL_RESERVER,
   reserverResultatSchema,
 } from '@creno/shared';
 
-/** Le résultat d'un outil qui écrit, ramené à ce qui est commun aux trois. */
+/** Le résultat d'un outil qui écrit, ramené à ce qui est commun aux six. */
 export interface LectureEcriture {
   /** `a_confirmer` : vérifié à blanc ; `ecrite` : écrit après le clic ; `refusee` : rien n'est écrit. */
   readonly statut: 'a_confirmer' | 'ecrite' | 'refusee';
@@ -89,13 +95,61 @@ export function lireEcriture(outil: string, contenu: unknown, parametres: Record
           membreVise === null ? { reservations: reservationIds } : { reservations: reservationIds, membreViseId: membreVise.id },
       };
     }
+    // Les trois écritures du responsable sur un créneau : le clic rejoue les paramètres vérifiés à blanc.
+    case OUTIL_AJOUTER_CRENEAU.nom:
+      return lireEcritureCreneau(ajouterCreneauResultatSchema.safeParse(contenu), 'ajoute', 'Rien n’a été ajouté.', parametres);
+    case OUTIL_MODIFIER_CRENEAU.nom:
+      return lireEcritureCreneau(modifierCreneauResultatSchema.safeParse(contenu), 'modifie', 'Rien n’a été modifié.', parametres);
+    case OUTIL_ANNULER_CRENEAU.nom:
+      return lireEcritureCreneau(annulerCreneauResultatSchema.safeParse(contenu), 'annule', 'Rien n’a été annulé.', parametres);
     default:
       return undefined;
   }
 }
 
+/** Le résultat commun aux trois écritures d'un créneau, tel que le schéma partagé l'a lu. */
+type LectureCreneau =
+  | {
+      readonly success: true;
+      readonly data: { statut: string; resume: string; avertissements: string[]; raisonRefus: string | null };
+    }
+  | { readonly success: false };
+
+/**
+ * Ramène le résultat d'une écriture de créneau à la forme commune.
+ * @param statutEcrit le statut rendu après le clic : `ajoute`, `modifie` ou `annule`.
+ * @param rienFait la phrase ajoutée au résumé d'un refus après le clic.
+ */
+function lireEcritureCreneau(
+  lecture: LectureCreneau,
+  statutEcrit: string,
+  rienFait: string,
+  parametres: Record<string, unknown>,
+): LectureEcriture | null {
+  if (!lecture.success) {
+    return null;
+  }
+  const { statut, resume, avertissements, raisonRefus } = lecture.data;
+  return {
+    statut: statut === statutEcrit ? 'ecrite' : statut === 'refuse' ? 'refusee' : 'a_confirmer',
+    statutOutil: statut,
+    resume,
+    avertissements,
+    raisonRefus,
+    texteRefus: `${resume} ${rienFait}`,
+    parametresDuClic: parametres,
+  };
+}
+
 /** Les outils qui écrivent : eux seuls passent par le bouton « Confirmer ». */
-const OUTILS_QUI_ECRIVENT: readonly string[] = [OUTIL_RESERVER.nom, OUTIL_MODIFIER_RESERVATION.nom, OUTIL_ANNULER_RESERVATION.nom];
+const OUTILS_QUI_ECRIVENT: readonly string[] = [
+  OUTIL_RESERVER.nom,
+  OUTIL_MODIFIER_RESERVATION.nom,
+  OUTIL_ANNULER_RESERVATION.nom,
+  OUTIL_AJOUTER_CRENEAU.nom,
+  OUTIL_MODIFIER_CRENEAU.nom,
+  OUTIL_ANNULER_CRENEAU.nom,
+];
 
 /** Vrai pour un outil qui écrit, donc qui passe par le bouton « Confirmer ». */
 export function estUneEcriture(outil: string): boolean {

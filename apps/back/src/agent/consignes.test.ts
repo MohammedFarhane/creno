@@ -65,6 +65,13 @@ describe('consignes du bot', () => {
     expect(lea).toContain("N'écris jamais le numéro d'un membre");
   });
 
+  it('créneaux du responsable : le bot demande ce qui manque, n’invente rien, et seul le bouton écrit', () => {
+    expect(lea).toContain("demande-la : n'en invente aucune");
+    expect(lea).toContain('Pour modifier, ne donne que ce qui change.');
+    expect(lea).toContain('les heures au format HH:MM, heure de Bruxelles');
+    expect(lea).toContain("ne réserve, n'ajoute, ne modifie et n'annule rien : seul le bouton le fait");
+  });
+
   it('au responsable, aucun contact : il est lui-même le contact de repli', () => {
     const claire = consignesSysteme({ nom: 'Claire Dumont', profil: 'responsable', niveau: null }, SAMEDI_9H);
     expect(claire).not.toContain(TELEPHONE_RESPONSABLE);

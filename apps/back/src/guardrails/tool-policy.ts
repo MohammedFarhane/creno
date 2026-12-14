@@ -7,17 +7,23 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import * as z from 'zod';
 import {
+  ajouterCreneauParametresSchema,
+  annulerCreneauParametresSchema,
   annulerReservationParametresSchema,
   listeInscritsParametresSchema,
   listerCreneauxParametresSchema,
   mesReservationsParametresSchema,
+  modifierCreneauParametresSchema,
   modifierReservationParametresSchema,
+  OUTIL_AJOUTER_CRENEAU,
+  OUTIL_ANNULER_CRENEAU,
   OUTIL_ANNULER_RESERVATION,
   OUTIL_LISTE_INSCRITS,
   OUTIL_LISTE_MEMBRES,
   OUTIL_LISTER_CRENEAUX,
   OUTIL_LISTER_LIEUX,
   OUTIL_MES_RESERVATIONS,
+  OUTIL_MODIFIER_CRENEAU,
   OUTIL_MODIFIER_RESERVATION,
   OUTIL_RESERVER,
   reserverParametresSchema,
@@ -66,6 +72,9 @@ const OUTILS: readonly OutilConnu[] = [
   { ...OUTIL_LISTER_LIEUX, parametres: { responsable: sansParametreSchema } },
   { ...OUTIL_LISTE_MEMBRES, parametres: { responsable: sansParametreSchema } },
   { ...OUTIL_LISTE_INSCRITS, parametres: { responsable: listeInscritsParametresSchema } },
+  { ...OUTIL_AJOUTER_CRENEAU, parametres: { responsable: ajouterCreneauParametresSchema } },
+  { ...OUTIL_MODIFIER_CRENEAU, parametres: { responsable: modifierCreneauParametresSchema } },
+  { ...OUTIL_ANNULER_CRENEAU, parametres: { responsable: annulerCreneauParametresSchema } },
 ];
 
 /**

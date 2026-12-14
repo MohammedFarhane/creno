@@ -8,6 +8,7 @@ import { figerHorloge, retablirHorloge } from '@creno/server-kit';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   ajouterReservationDeTest,
+  creneauEnBase,
   lignesDuJournal,
   MAINTENANT_TEST,
   reservationsActives,
@@ -244,6 +245,19 @@ describe('les paramètres sont revérifiés pour le profil au clic', () => {
     expect(reponse.texte).toMatch(/Rien n’est annulé\.$/);
     expect(await statutDe(chat, action)).toBe('refusee');
     expect(await statutsDesReservations([deTom])).toEqual(['active']);
+  });
+});
+
+describe('écritures des créneaux : réservées au responsable, même au clic', () => {
+  it('annulation de créneau glissée pour Léa, empreinte valide : refusée par la liste blanche, rien ne part', async () => {
+    const lea = await chat.seConnecter('lea');
+    const action = await glisserAction(lea, 'lea', 'annuler_creneau', { creneauId: chat.donnees.creneaux.salleDemain });
+    const avant = chat.appelsOutils.length;
+
+    expect(await cliquer(chat, lea, action)).toEqual({ resultat: 'refuse', texte: TEXTES_CLIC.interdite });
+    expect(chat.appelsOutils.length).toBe(avant);
+    expect(await statutDe(chat, action)).toBe('refusee');
+    expect((await creneauEnBase(chat.donnees.creneaux.salleDemain))?.statut).toBe('ouvert');
   });
 });
 

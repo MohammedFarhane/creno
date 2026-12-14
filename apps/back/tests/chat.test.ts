@@ -104,7 +104,15 @@ describe('réponse du bot', () => {
     const pourLeResponsable = fauxModele([reponseTexte('Bonjour !')]);
     chat.utiliserModele(pourLeResponsable);
     await reponseDu(await chat.seConnecter('chef'), 'Bonjour');
-    expect(pourLeResponsable.demandes[0]?.tools.map((outil) => outil.name)).toEqual([...outils, 'lister_lieux', 'liste_membres', 'liste_inscrits']);
+    expect(pourLeResponsable.demandes[0]?.tools.map((outil) => outil.name)).toEqual([
+      ...outils,
+      'lister_lieux',
+      'liste_membres',
+      'liste_inscrits',
+      'ajouter_creneau',
+      'modifier_creneau',
+      'annuler_creneau',
+    ]);
     expect(JSON.stringify(pourLeResponsable.demandes[0]?.tools)).toContain('membreViseId');
   });
 

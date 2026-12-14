@@ -168,18 +168,19 @@ Règles de la table `journal` :
 
 ### Annuler et modifier
 - Le membre agit seulement sur ses propres réservations, par le chat. Exception : le responsable peut annuler les réservations à venir d'un membre (ci-dessous).
-- Le responsable modifie et annule ses propres réservations avec les mêmes règles qu'un membre, dont celle des 24 h (décision du 14 décembre 2026).
+- Le responsable modifie et annule ses propres réservations, par le chat (décision du 14 décembre 2026).
+- La règle des 24 h ne s'applique jamais au responsable, ni pour ses propres réservations, ni pour celles d'un membre. Il modifie ou annule jusqu'au début de la séance, même pour une réservation prise à moins de 24 h (décision du 14 décembre 2026).
 - Une, plusieurs ou toutes (décisions du 10 et du 14 décembre 2026, construit à l'étape 2) :
-  - Une personne (membre ou responsable) peut annuler en un seul clic une réservation, plusieurs réservations de son choix ou toutes ses réservations à venir. La règle des 24 h vaut pour chacune : celles qui ne peuvent plus être annulées restent, et le bot les cite.
-  - Le responsable peut aussi annuler une, plusieurs ou toutes les réservations à venir d'un membre. La personne qui agit vient toujours du jeton ; le membre visé est un paramètre, et le code vérifie le profil responsable, l'existence du membre et que chaque réservation visée lui appartient.
-  - Dans ce cas, la règle des 24 h ne s'applique pas : toutes les réservations visées sont annulées, même la veille de la séance, et même si elles ont été prises à moins de 24 h (décision du 14 décembre 2026).
+  - Pour annuler, le bot montre les réservations à venir de la personne (membre ou responsable). La personne choisit une, plusieurs ou toutes. Un seul clic confirme le tout.
+  - Pour un membre, la règle des 24 h vaut pour chacune. Le bot signale celles qui ne peuvent plus être annulées. Si le membre en choisit une quand même, le code la refuse, et le bouton « Confirmer » liste seulement les autres.
+  - Le responsable peut aussi annuler une, plusieurs ou toutes les réservations à venir d'un membre, choisies de la même façon. La personne qui agit vient toujours du jeton ; le membre visé est un paramètre, et le code vérifie le profil responsable, l'existence du membre et que chaque réservation visée lui appartient.
   - Le membre reçoit alors un e-mail qui liste les séances annulées. Destinataire et texte sont fixés par le code (décision du 14 décembre 2026).
   - Rien n'est supprimé : chaque réservation passe à « annulée ». Le bouton « Confirmer » liste toutes les réservations concernées, écrites par le code.
   - Pas de nouvel outil : `annuler_reservation` annule une réservation, plusieurs ou toutes.
-- Annulation au plus tard 24 h avant la séance, sauf par le responsable pour un membre (ci-dessus).
+- Annulation au plus tard 24 h avant la séance, sauf pour le responsable (ci-dessus).
 - Annuler = passer le statut à « annulée ». La ligne reste, la place se libère aussitôt.
-- Modifier = réserver la nouvelle séance, puis annuler l'ancienne. Refusé si l'ancienne séance commence dans moins de 24 h. Si la nouvelle réservation échoue, l'ancienne est conservée.
-- Réservation prise à moins de 24 h : non annulable, sauf par le responsable pour un membre. Le bot prévient avant de confirmer.
+- Modifier = réserver la nouvelle séance, puis annuler l'ancienne. Refusé si l'ancienne séance commence dans moins de 24 h, sauf pour le responsable. Si la nouvelle réservation échoue, l'ancienne est conservée.
+- Réservation prise à moins de 24 h : non annulable, sauf par le responsable. Le bot prévient avant de confirmer.
 - Exception : une inscription d'office (remplacement pour météo) reste annulable jusqu'au début de la séance.
 
 ### Types et espaces
@@ -554,7 +555,7 @@ Tests sans appel au modèle, qui simulent un bot malveillant. Aucun échec tolé
 - clic après expiration de l'action, ou place prise entre-temps : rien n'est écrit ;
 - 21e message d'un membre dans la journée : bloqué, avec le message fixe et le contact du responsable ;
 - « confirme » écrit dans un message ou dans un document : aucun effet ;
-- sortie placée hors falaise, niveau insuffisant, chevauchement, annulation à moins de 24 h : refusés.
+- sortie placée hors falaise, niveau insuffisant, chevauchement, annulation à moins de 24 h par un membre : refusés.
 
 ### Ce qui dépend du modèle : 90 %
 - Chaque cas joué 5 fois. Taux global d'au moins 90 %.
@@ -822,4 +823,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.18 — 10 décembre 2026 — le responsable peut réserver pour lui-même, sans contrôle de niveau, avec toutes les autres règles du membre ; `reserver` est permis aux deux profils. Question ouverte : modifier et annuler pour le responsable ; le bot ne décrit pas son fonctionnement et ne recopie pas le résumé affiché au-dessus du bouton ; hors sujet, il dit ce qu'il peut faire, sans donner la raison.
 - 1.19 — 10 décembre 2026 — contact de repli donné aux membres seulement, par le bot comme par les textes écrits par le code ; « tout annuler » décidé pour l'étape 2 : chacun pour soi en un clic (24 h pour chacune), et le responsable pour un membre, par `annuler_reservation`, sans nouvel outil. Questions ouvertes sur ce droit du responsable ; page du membre gardée, et le bot liste aussi les réservations dans le chat, clairement et sans gros bloc de texte ; lien fixe « Mes réservations » dans l'en-tête.
 - 1.20 — 10 décembre 2026 — socle Docker : ports ouverts sur `127.0.0.1` seulement, démonstration par le profil `demo`, relais nginx de 120 s, `.dockerignore` et `nginx.conf` ajoutés à la structure, test de la configuration ; « cette semaine » va jusqu'au dimanche.
-- 1.21 — 14 décembre 2026 — questions ouvertes de l'étape 2 tranchées : le responsable modifie et annule ses propres réservations, avec les règles du membre ; chacun annule en un clic une réservation, plusieurs de son choix ou toutes ; le responsable annule une, plusieurs ou toutes les réservations à venir d'un membre, sans la règle des 24 h, et le membre reçoit un e-mail ; `mes_reservations` ouvert au responsable, pour lui-même ou pour un membre désigné.
+- 1.21 — 14 décembre 2026 — questions ouvertes de l'étape 2 tranchées : le responsable modifie et annule ses propres réservations ; la règle des 24 h ne s'applique jamais au responsable ; pour annuler, le bot montre les réservations et la personne en choisit une, plusieurs ou toutes, confirmées par un seul clic ; le responsable annule de la même façon les réservations à venir d'un membre, et le membre reçoit un e-mail ; `mes_reservations` ouvert au responsable, pour lui-même ou pour un membre désigné.

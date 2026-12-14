@@ -28,7 +28,7 @@
   margin: 0;
 }
 
-/* Lien fixe « Mes réservations » ; souligné quand la page est ouverte. */
+/* Liens « Mes réservations » et « Administration » ; soulignés quand leur page est ouverte. */
 .lien {
   color: var(--accent);
 }

@@ -9,6 +9,8 @@ import {
   chatReponseSchema,
   confirmationReponseSchema,
   erreurReponseSchema,
+  listeInscritsResultatSchema,
+  listerCreneauxResultatSchema,
   monEspaceReponseSchema,
   sessionInfoSchema,
   type ChatDemande,
@@ -16,6 +18,8 @@ import {
   type ConfirmationDemande,
   type ConfirmationReponse,
   type ConnexionDemande,
+  type ListeInscritsResultat,
+  type ListerCreneauxResultat,
   type MonEspaceReponse,
   type SessionInfo,
 } from '@creno/shared';
@@ -112,6 +116,20 @@ export class Api {
    */
   async monEspace(): Promise<MonEspaceReponse> {
     return lire(monEspaceReponseSchema, await this.appeler('GET', '/api/mon-espace'));
+  }
+
+  /**
+   * Les créneaux d'une période, annulés compris, avec leur statut, pour la page d'administration.
+   * Réservé au responsable : le back refuse un membre (403). Les jours sont au format AAAA-MM-JJ, dernier jour compris.
+   */
+  async creneauxAdministration(du: string, au: string): Promise<ListerCreneauxResultat> {
+    const requete = new URLSearchParams({ du, au });
+    return lire(listerCreneauxResultatSchema, await this.appeler('GET', `/api/administration/creneaux?${requete}`));
+  }
+
+  /** Les inscrits d'un créneau, pour la page d'administration. Réservé au responsable. */
+  async inscrits(creneauId: number): Promise<ListeInscritsResultat> {
+    return lire(listeInscritsResultatSchema, await this.appeler('GET', `/api/administration/creneaux/${creneauId}/inscrits`));
   }
 
   /** Envoie la requête et rend le corps de la réponse, encore non vérifié. Tout échec devient une ErreurApi. */

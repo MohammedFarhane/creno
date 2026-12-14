@@ -20,6 +20,12 @@ const formatHeure = new Intl.DateTimeFormat('fr-BE', {
 
 const formatNombre = new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 1 });
 
+/** Un jour du calendrier, donné au format AAAA-MM-JJ : « lundi 14 décembre ». */
+export function formaterJour(jour: string): string {
+  // Midi UTC tombe le même jour à Bruxelles, en hiver comme en été.
+  return formatJour.format(new Date(`${jour}T12:00:00Z`));
+}
+
 /** Heure de Bruxelles d'une date ISO : « 18:30 ». */
 export function formaterHeure(iso: string): string {
   return formatHeure.format(new Date(iso));

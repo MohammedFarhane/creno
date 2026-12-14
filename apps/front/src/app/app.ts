@@ -1,7 +1,8 @@
 /**
  * Composant racine : l'en-tête commun à toutes les pages, puis la page du moment.
  * Le nom « Créno », en haut à gauche, mène à l'accueil. Une fois la personne connectée, l'en-tête affiche le lien
- * fixe « Mes réservations » (SPEC.md, « Dans le chat »), son prénom et son nom, avec le bouton « Se déconnecter ».
+ * fixe « Mes réservations » (SPEC.md, « Dans le chat »), le lien « Administration » pour le responsable seulement,
+ * son prénom et son nom, avec le bouton « Se déconnecter ».
  */
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';

@@ -1,11 +1,12 @@
 /**
- * Deux gardes placées devant les routes (SPEC.md, « Garde-fous retenus », Session) :
- * l'origine, vérifiée sur toute route qui écrit ; la session, exigée sur toute route réservée aux personnes connectées.
+ * Trois gardes placées devant les routes (SPEC.md, « Garde-fous retenus », Session, et « Sur les pages ») :
+ * l'origine, vérifiée sur toute route qui écrit ; la session, exigée sur toute route réservée aux personnes connectées ;
+ * le profil responsable, exigé sur les routes de la page d'administration.
  */
 import { maintenant } from '@creno/server-kit';
 import type { RequestHandler } from 'express';
 import { lireSession, NOM_COOKIE_SESSION } from '../auth/sessions.js';
-import { journaliser, lireCookie, repondreErreur, type Dependances } from './commun.js';
+import { journaliser, lireCookie, repondreErreur, sessionDe, type Dependances } from './commun.js';
 
 const METHODES_SANS_ECRITURE = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -45,5 +46,27 @@ export function exigerSession(dependances: Dependances): RequestHandler {
     }
     reponse.locals.session = session;
     suite();
+  };
+}
+
+/**
+ * Exige le profil responsable ; se place après `exigerSession`. Un membre reçoit 403, et la route s'arrête là :
+ * le serveur d'outils n'est pas appelé. Il vérifie de toute façon lui-même le profil (SPEC.md, « Outils ») :
+ * cette garde évite seulement un appel inutile et dit clairement pourquoi la page est refusée.
+ */
+export function exigerResponsable(dependances: Dependances): RequestHandler {
+  return async (requete, reponse, suite) => {
+    const session = sessionDe(reponse);
+    if (session.membre.profil === 'responsable') {
+      suite();
+      return;
+    }
+    await journaliser(dependances.journal, {
+      type: 'refus_garde_fou',
+      conversationId: session.conversationId,
+      membreId: session.membre.id,
+      contenu: { garde: 'responsable', route: requete.path },
+    });
+    repondreErreur(reponse, 403, 'reserve_au_responsable', 'Cette page est réservée au responsable.');
   };
 }

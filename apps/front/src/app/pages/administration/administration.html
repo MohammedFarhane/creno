@@ -1,0 +1,57 @@
+<!-- Page d'administration, partie lecture : la semaine affichée, puis une carte par créneau et ses inscrits. -->
+<h1>Administration</h1>
+
+<nav class="semaines" aria-label="Semaines">
+  <button type="button" class="secondaire" [disabled]="semaine() === 0 || chargement()" (click)="changerSemaine(-1)">
+    Semaine précédente
+  </button>
+  <p class="periode">{{ periode() }}</p>
+  <button type="button" class="secondaire" [disabled]="chargement()" (click)="changerSemaine(1)">Semaine suivante</button>
+</nav>
+
+@if (erreur()) {
+  <p class="erreur" role="alert">{{ erreur() }}</p>
+} @else if (creneaux(); as liste) {
+  @if (liste.length === 0) {
+    <p class="vide">Aucun créneau cette semaine.</p>
+  } @else {
+    <ul class="creneaux">
+      @for (creneau of liste; track creneau.id) {
+        <li>
+          <app-carte-creneau [creneau]="creneau" [afficherStatut]="true" />
+          <button
+            type="button"
+            class="secondaire"
+            [attr.aria-expanded]="ouverts()?.creneauId === creneau.id"
+            (click)="basculerInscrits(creneau.id)"
+          >
+            {{ ouverts()?.creneauId === creneau.id ? 'Masquer les inscrits' : 'Voir les inscrits' }}
+          </button>
+          @if (ouverts(); as ouvert) {
+            @if (ouvert.creneauId === creneau.id) {
+              <div class="inscrits">
+                @if (ouvert.erreur) {
+                  <p class="erreur" role="alert">{{ ouvert.erreur }}</p>
+                } @else if (ouvert.inscrits; as inscrits) {
+                  @if (inscrits.length === 0) {
+                    <p>Aucun inscrit.</p>
+                  } @else {
+                    <ul>
+                      @for (inscrit of inscrits; track inscrit.id) {
+                        <li>{{ inscrit.nom }} — {{ niveau(inscrit) }}</li>
+                      }
+                    </ul>
+                  }
+                } @else {
+                  <p role="status">Chargement des inscrits…</p>
+                }
+              </div>
+            }
+          }
+        </li>
+      }
+    </ul>
+  }
+} @else {
+  <p class="chargement" role="status">Chargement des créneaux…</p>
+}

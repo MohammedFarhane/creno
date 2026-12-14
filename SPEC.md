@@ -1,6 +1,6 @@
 # SPEC — Créno, le chatbot de réservation du VerticalSquad Club
 
-Version : 1.29 · Date : 14 décembre 2026 · Statut : validée · Mode : complet
+Version : 1.30 · Date : 14 décembre 2026 · Statut : validée · Mode : complet
 
 Correspondance avec la grille d'origine : les rubriques 1 à 8 reprennent les topos validés en conversation.
 
@@ -266,6 +266,14 @@ Règles de la table `journal` :
   - le changement de mot de passe arrive à l'étape 5.
 - Les réservations viennent de `mes_reservations`, appelé par le back avec l'origine « page » et sans paramètre : la personne vient de la session.
 - Réponses de `GET /api/mon-espace` : 200 avec les réservations ; 401 sans session ; 503 quand le serveur d'outils ne répond pas.
+- Page d'administration (`/administration`, onglet « Administration · Créno »), pour le responsable seulement (décisions du 14 décembre 2026) :
+  - un lien « Administration » dans l'en-tête, visible du responsable seulement ; un membre qui tape l'adresse revient au chat ;
+  - les créneaux de 7 jours, à partir d'aujourd'hui, avec les boutons « Semaine précédente » et « Semaine suivante ». La page ne remonte jamais avant aujourd'hui : une séance commencée n'est jamais listée ;
+  - une carte par créneau, comme dans le chat, statut compris : les créneaux annulés y figurent aussi ;
+  - un bouton « Voir les inscrits » sur chaque carte : le nom et le niveau de chaque inscrit, sans le numéro ;
+  - ajouter, modifier et annuler un créneau (sous-étape 2.7b). Le formulaire donne les paramètres ; le back appelle l'outil à blanc avec l'origine « page », puis l'action attend le clic sur « Confirmer », comme dans le chat : même table, même empreinte, même délai de 10 minutes, même route `POST /api/confirmation`. Le chat et la page partagent la seule action en attente de la conversation : une proposition faite sur la page remplace celle du chat, et l'ouverture du chat rend caduque celle de la page.
+- Les créneaux viennent de `lister_creneaux`, les inscrits de `liste_inscrits`, appelés par le back avec l'origine « page ». Le back ne refait aucune règle : il transmet la demande et le refus éventuel.
+- Réponses de `GET /api/administration/creneaux?du=AAAA-MM-JJ&au=AAAA-MM-JJ` et de `GET /api/administration/creneaux/:id/inscrits` : 200 ; 400 pour une demande mal formée ; 401 sans session ; 403 pour un membre, sans appel au serveur d'outils ; 422 quand le serveur d'outils refuse la demande (par exemple une période trop longue, ou un créneau inconnu), avec son texte, écrit par le code ; 503 quand il ne répond pas, ou que sa réponse ne peut pas être lue.
 
 ### En base
 - Réservations ajoutées ou annulées.
@@ -865,3 +873,4 @@ Rien de cette section ne fait partie des étapes 1 à 6. L'assistant de code ne 
 - 1.27 — 14 décembre 2026 — outils du responsable : `liste_membres` et `liste_inscrits` donnent aussi le numéro (jamais l'e-mail), membres seulement, figurants compris ; listes en lignes courtes écrites par le bot ; créneau ajouté seulement dans le futur ; deux créneaux au même lieu permis ; champs de `modifier_creneau` ; inscrit non conforme gardé, avec avertissement ; créneau commencé ou annulé jamais annulé ; e-mail aux inscrits limité à ce qui change, noms des inscrits non prévenus montrés au responsable ; textes écrits par le code au tutoiement.
 - 1.28 — 14 décembre 2026 — écritures des créneaux : trois statuts ; jour et heures de Bruxelles donnés séparément, décalage calculé par le code, créneau sur un seul jour ; `modifier_creneau` reçoit ce qui change, règles vérifiées sur le créneau final ; e-mail à chaque inscrit, figurants compris (seul le script de démonstration ne leur envoie rien), envois en parallèle ; créneaux qui se répètent reportés dans « Fonctionnalités à développer plus tard ».
 - 1.29 — 14 décembre 2026 — page « Mes réservations » (`/mon-espace`) en lecture seule : niveau, ou « Responsable », et réservations en cartes sans rien sur l'annulation ; réponses de `GET /api/mon-espace` ; `mes_reservations` garde une séance en cours jusqu'à sa fin, non annulable, dans le chat comme sur la page ; liste des écritures qui passent par le bouton mise à jour.
+- 1.30 — 14 décembre 2026 — page d'administration (`/administration`) : lien réservé au responsable, créneaux par semaine à partir d'aujourd'hui, statut compris, bouton « Voir les inscrits » ; écritures de la page confirmées par le même bouton que le chat, avec une seule action en attente partagée ; réponses des deux routes de lecture.

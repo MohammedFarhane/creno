@@ -15,7 +15,7 @@ import { Router, type Response } from 'express';
 import type * as z from 'zod';
 import type { Session } from '../auth/sessions.js';
 import { texteDuResultat } from '../tools-client/client-outils.js';
-import { journaliser, repondreErreur, sessionDe, type Dependances } from './commun.js';
+import { journaliser, refuserDemandeInvalide, repondreErreur, sessionDe, type Dependances } from './commun.js';
 import { exigerResponsable, exigerSession } from './gardes.js';
 
 /** Texte montré quand le serveur d'outils ne répond pas. Écrit par le code, au tutoiement, sans contact : c'est le responsable. */
@@ -41,7 +41,7 @@ export function routesAdministration(dependances: Dependances): Router {
     const session = sessionDe(reponse);
     const parametres = listerCreneauxParametresSchema.safeParse(requete.query);
     if (!parametres.success) {
-      await refuserDemande(dependances, session, reponse, 'periode_invalide');
+      await refuserDemandeInvalide(dependances, session, reponse, 'periode_invalide');
       return;
     }
     await lireAuServeurOutils(dependances, session, reponse, OUTIL_LISTER_CRENEAUX.nom, parametres.data, listerCreneauxResultatSchema);
@@ -54,24 +54,13 @@ export function routesAdministration(dependances: Dependances): Router {
     const creneauId = typeof texte === 'string' && /^\d+$/.test(texte) ? Number(texte) : texte;
     const parametres = listeInscritsParametresSchema.safeParse({ creneauId });
     if (!parametres.success) {
-      await refuserDemande(dependances, session, reponse, 'creneau_invalide');
+      await refuserDemandeInvalide(dependances, session, reponse, 'creneau_invalide');
       return;
     }
     await lireAuServeurOutils(dependances, session, reponse, OUTIL_LISTE_INSCRITS.nom, parametres.data, listeInscritsResultatSchema);
   });
 
   return routes;
-}
-
-/** Demande mal formée : 400, avant tout appel au serveur d'outils ; la raison va au journal. */
-async function refuserDemande(dependances: Dependances, session: Session, reponse: Response, raison: string): Promise<void> {
-  await journaliser(dependances.journal, {
-    type: 'refus_garde_fou',
-    conversationId: session.conversationId,
-    membreId: session.membre.id,
-    contenu: { garde: 'entree', raison },
-  });
-  repondreErreur(reponse, 400, 'demande_invalide', 'Demande invalide.');
 }
 
 /**

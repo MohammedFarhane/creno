@@ -57,6 +57,25 @@ export function repondreErreur(reponse: Response, statut: number, erreur: string
   reponse.status(statut).json(corps);
 }
 
+/**
+ * Refuse une demande mal formée d'une page : 400 « Demande invalide. », et la raison va au journal.
+ * Rien d'autre n'est fait : ni appel au serveur d'outils, ni lecture des données demandées.
+ */
+export async function refuserDemandeInvalide(
+  dependances: Dependances,
+  session: Session,
+  reponse: Response,
+  raison: string,
+): Promise<void> {
+  await journaliser(dependances.journal, {
+    type: 'refus_garde_fou',
+    conversationId: session.conversationId,
+    membreId: session.membre.id,
+    contenu: { garde: 'entree', raison },
+  });
+  repondreErreur(reponse, 400, 'demande_invalide', 'Demande invalide.');
+}
+
 /** La session de la requête, posée par `exigerSession`. Appelée ailleurs, c'est une erreur de programmation. */
 export function sessionDe(reponse: Response): Session {
   const session = reponse.locals.session;

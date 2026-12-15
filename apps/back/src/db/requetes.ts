@@ -184,6 +184,38 @@ export async function coutDesMembres(db: pg.Pool, debut: Date, fin: Date): Promi
   return rows[0]?.total ?? 0;
 }
 
+/** Ce que les appels au modèle d'un jour ont consommé (page « Coûts »). Le jour est au format AAAA-MM-JJ. */
+export interface ConsommationLue {
+  readonly jour: string;
+  readonly appels: number;
+  readonly tokensEntree: number;
+  readonly tokensSortie: number;
+  readonly coutDollars: number;
+}
+
+/**
+ * Appels au modèle entre deux instants, additionnés jour par jour dans le fuseau donné (page « Coûts »).
+ * Toutes les conversations comptent, celles du responsable comprises. Un jour sans appel n'a pas de ligne.
+ *
+ * `AT TIME ZONE` donne l'heure locale de chaque ligne : un appel à 23 h 30 à Bruxelles reste dans son jour,
+ * même s'il est déjà le lendemain en UTC.
+ */
+export async function consommationParJour(db: pg.Pool, debut: Date, fin: Date, fuseau: string): Promise<ConsommationLue[]> {
+  const { rows } = await db.query<ConsommationLue>(
+    `SELECT to_char(horodatage AT TIME ZONE $3, 'YYYY-MM-DD') AS jour,
+            count(*)::int AS appels,
+            coalesce(sum(tokens_entree), 0)::int AS "tokensEntree",
+            coalesce(sum(tokens_sortie), 0)::int AS "tokensSortie",
+            coalesce(sum(cout_dollars), 0)::float8 AS "coutDollars"
+       FROM journal
+      WHERE type_evenement = 'appel_modele' AND horodatage >= $1 AND horodatage < $2
+      GROUP BY jour
+      ORDER BY jour`,
+    [debut, fin, fuseau],
+  );
+  return rows;
+}
+
 // --- Actions en attente (SPEC.md, « Tables techniques » et « Validation humaine ») ---
 // Jamais supprimées : seul le statut change. L'index unique de la base garantit une seule action
 // en attente par conversation.

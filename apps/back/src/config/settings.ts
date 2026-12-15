@@ -77,6 +77,14 @@ export const PLAFOND_CONVERSATION_DOLLARS = 0.1;
 /** Plafond de coût d'une journée pour l'ensemble des conversations des membres. Le responsable n'y entre pas. */
 export const PLAFOND_JOUR_DOLLARS = 2;
 
+// --- Page « Coûts » du responsable (SPEC.md, « Sur les pages », décisions du 15 décembre 2026) ---
+
+/**
+ * Nombre de jours au plus qu'une demande de la page « Coûts » peut couvrir. La page en demande 7 ; cette limite
+ * empêche seulement une demande fabriquée à la main de faire lire au back des années de journal d'un coup.
+ */
+export const COUTS_PERIODE_MAX_JOURS = 31;
+
 // --- Bouton « Confirmer » (SPEC.md, « Validation humaine ») ---
 
 /** Durée de validité d'une action en attente. Passé ce délai, le clic est refusé avec un message clair. */

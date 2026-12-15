@@ -31,7 +31,7 @@ Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne
 | `src/guardrails/tool-policy.ts` | Liste blanche des outils selon le profil, avec les paramètres permis à chaque profil, et vérification de chaque appel demandé par le modèle. Les outils du responsable n'ont de paramètres que pour lui |
 | `src/guardrails/isolation.ts` | Balises autour du message et des résultats d'outils ; leur contenu ne peut pas fermer la balise |
 | `src/guardrails/budget.ts` | Coût de chaque appel, plafonds (0,10 $ par conversation, 2 $ par jour pour les membres), 20 messages par jour, textes des limites. `coutDuJourDesMembres` sert aussi à la page « Coûts » |
-| `src/tools-client/client-outils.ts` | Client MCP vers le serveur d'outils : une connexion, un jeton signé neuf à chaque appel |
+| `src/tools-client/client-outils.ts` | Client MCP vers le serveur d'outils : une connexion, un jeton signé neuf à chaque appel, 60 s au plus pour la réponse (`settings.ts`) |
 | `src/api/gardes.ts` | Gardes : origine vérifiée sur toute route qui écrit ; session exigée sur les routes réservées aux personnes connectées ; profil responsable exigé sur les routes de l'administration (403 pour un membre, sans appel au serveur d'outils) |
 | `src/api/commun.ts` | Commun aux routes : dépendances, lecture du cookie, journal, format des erreurs `{ erreur, message }` (schéma `erreurReponseSchema` de `@creno/shared`, que le front vérifie aussi), refus d'une demande mal formée (400, raison au journal) |
 | `src/auth/connexion.ts` | Vérification de l'e-mail et du mot de passe, compteur d'échecs et blocage |
@@ -42,7 +42,7 @@ Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne
 | `src/db/pool.ts` | Connexion avec le compte `creno_back`, transactions |
 | `src/db/requetes.ts` | Requêtes écrites à l'avance : membres, connexion, sessions, journal (limites, historique, consommation par jour) |
 | `src/config/env.ts` | Lit et vérifie les variables d'environnement. Une erreur cite le nom des variables, jamais leur valeur |
-| `src/config/settings.ts` | Réglages : mot de passe, session et blocage ; modèle, effort, tarifs, délais de Claude ; limites du chat et plafonds de coût ; période maximale de la page « Coûts » ; durée du jeton ; numéro du responsable |
+| `src/config/settings.ts` | Réglages : mot de passe, session et blocage ; modèle, effort, tarifs, délais de Claude ; taille des requêtes, limites du chat et plafonds de coût ; période maximale de la page « Coûts » ; durée du jeton et délai d'un appel au serveur d'outils ; numéro du responsable |
 | `tests/back-de-test.ts` | Outils des tests : le back lancé sur un port libre avec la base de test, requêtes comme celles du front |
 | `tests/outils-de-test.ts` | Le vrai serveur d'outils lancé dans les tests, sur un port libre |
 | `tests/chat-de-test.ts` | Le back branché sur le vrai serveur d'outils, avec un faux modèle et un espion des appels d'outils |
@@ -133,7 +133,7 @@ Mot de passe commun : la valeur de `DEMO_PASSWORD` dans ton `.env`.
 
 ## Tests
 
-229 tests, sans appel au vrai modèle : un faux modèle joue Claude, y compris un Claude malveillant. Le serveur d'outils est le vrai, lancé dans les tests. Docker Desktop doit être lancé : ils utilisent la même base de test que le serveur d'outils (`127.0.0.1:55432`), et le même Mailpit de test pour les e-mails envoyés après un clic.
+230 tests, sans appel au vrai modèle : un faux modèle joue Claude, y compris un Claude malveillant. Le serveur d'outils est le vrai, lancé dans les tests. Docker Desktop doit être lancé : ils utilisent la même base de test que le serveur d'outils (`127.0.0.1:55432`), et le même Mailpit de test pour les e-mails envoyés après un clic.
 
 Pour vérifier que les tests servent vraiment, des protections ont été retirées une par une. À chaque fois, au moins un test a échoué :
 
@@ -149,6 +149,9 @@ Pour vérifier que les tests servent vraiment, des protections ont été retiré
 - page « Mes réservations » (2) : origine « chat » au lieu de « page », paramètres de l'adresse transmis au serveur d'outils ;
 - page d'administration (5) : garde du responsable qui laisse passer un membre, origine « chat » au lieu de « page », paramètre en trop transmis, refus du serveur d'outils rendu comme une panne, numéro de créneau lu sans vérifier qu'il ne contient que des chiffres ;
 - page « Coûts » (9) : toutes les lignes du journal comptées au lieu des seuls appels au modèle, jours rangés en UTC, limite de la période décalée de un, période à l'envers acceptée, coût du jour qui compte le responsable, garde du responsable retirée, jours vides absents, tokens en sortie oubliés dans le total, plafond écrit en dur.
+- réglages (1) : délai d'un appel au serveur d'outils plus court que le pire envoi d'un e-mail.
+
+Le test « le modèle est celui de la SPEC » est sauté quand `SPEC.md` manque : sur une copie neuve du dépôt et dans le conteneur des tests, car la SPEC reste sur le poste de l'auteur, hors de Git.
 
 Limites connues :
 

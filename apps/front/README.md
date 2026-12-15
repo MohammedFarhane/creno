@@ -63,7 +63,7 @@ Fichiers des tests, hors de l'application : `src/test-setup.ts` (ce que le navig
 - Client HTTP d'Angular, qui utilise l'API `fetch` du navigateur (choix par défaut d'Angular 22).
 - Vérification stricte des gabarits HTML (`strictTemplates`) : une faute de frappe dans un gabarit fait échouer la compilation.
 - `zod` est déclaré dans les dépendances du front, à la même version que le paquet partagé, pour le type des schémas.
-- Tests unitaires avec Vitest, lancés par `ng test`, dans un navigateur simulé (jsdom). Le back est simulé par `HttpTestingController`, l'outil de test d'Angular. 117 tests, et 58 mutations du code (lien, garde, envoi, clic, refus, animation, fuseau, cartes des réservations, page « Mes réservations », page d'administration, page « Coûts »…) repérées chacune par au moins un test.
+- Tests unitaires avec Vitest, lancés par `ng test`, dans un navigateur simulé (jsdom). Le back est simulé par `HttpTestingController`, l'outil de test d'Angular. 119 tests, et 61 mutations du code (lien, garde, envoi, clic, « Nouvelle conversation » pendant un message ou un clic, refus, animation, fuseau, cartes des réservations, page « Mes réservations », page d'administration, page « Coûts »…) repérées chacune par au moins un test.
 - Dates et nombres mis en forme avec `Intl`, fourni par le navigateur : aucune bibliothèque de dates.
 - Le paquet partagé est importé compilé (`packages/shared/dist`) : compile-le avant le front.
 

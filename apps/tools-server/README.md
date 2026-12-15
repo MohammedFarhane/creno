@@ -38,7 +38,8 @@ Il a quatre entrées :
 | `src/rules/reservation.ts` | Règles de réservation d'un créneau, dans l'ordre de la SPEC, partagées par `reserver` et `modifier_reservation` |
 | `src/mail/modeles.ts` | Modèles des e-mails, en tutoiement : réservation, modification, annulation, avis au membre quand le responsable annule pour lui, avis aux inscrits d'un créneau modifié (seulement ce qui change) ou annulé |
 | `src/mail/envoyer.ts` | Envoi au membre, ou à chaque inscrit en parallèle, après une écriture validée : adresse lue en base, échec journalisé sans l'adresse, message à la personne (ou nom des inscrits non prévenus) si l'e-mail ne part pas |
-| `src/rules/annulation.ts` | Règle d'annulation : séance commencée, 24 h pour un membre, jamais pour le responsable, inscription d'office annulable jusqu'au début |
+| `src/rules/annulation.ts` | Règles d'annulation : séance commencée, 24 h pour un membre, jamais pour le responsable, inscription d'office annulable jusqu'au début ; et, pour `annuler_reservation`, le tri des réservations demandées (annulées, mises à part, ou refus) |
+| `src/rules/modification.ts` | Règle de la modification d'une réservation : l'ancienne suit la règle d'annulation, la nouvelle séance celles de la réservation, sans compter l'ancienne comme un chevauchement |
 | `src/db/pool.ts`, `src/db/requetes.ts` | Connexion avec le compte `creno_tools` et requêtes écrites à l'avance, toutes paramétrées |
 | `src/weather/meteo-seances.ts` | Météo de plusieurs séances : une demande par lieu, en parallèle, puis le verdict de chaque séance |
 | `src/demo/plan-demo.ts` | Plan des créneaux de démonstration : semaine type sur 4 semaines, séance de dernière minute, atelier de 2 places. Fonction pure |
@@ -124,7 +125,7 @@ docker compose --profile test run --rm --build tests
 
 ## Tests
 
-347 tests, sans appel au modèle ni à Internet (334 dans le conteneur Linux, où `docker.test.ts` ne tourne pas). **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes les conteneurs de la base de test et du Mailpit de test.
+360 tests, sans appel au modèle ni à Internet (347 dans le conteneur Linux, où `docker.test.ts` ne tourne pas). **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes les conteneurs de la base de test et du Mailpit de test.
 
 Pour vérifier que les tests de droits servent vraiment, cinq droits interdits ont été ajoutés un par un à `002_comptes_et_droits.sql` (lire toute la table des membres, supprimer des réservations, accès du back aux réservations, modification du journal, création de bases). À chaque fois, au moins un test a échoué.
 
@@ -147,6 +148,8 @@ Pour la séance en cours (SPEC 1.29), deux erreurs : séances commencées encore
 Pour le conteneur des tests (SPEC 1.24), sept erreurs introduites une par une : conteneur des tests sur le réseau par défaut, base de l'application sur le réseau des tests, conteneur des tests sans profil, sans attente de la base, sans `target`, étape `tests` placée en dernier dans le `Dockerfile`, mot de passe écrit en dur. À chaque fois, un test a échoué.
 
 Pour les données de démonstration, sept protections retirées une par une : gestionnaire de connexion perdue, séance de dernière minute à 18:00 le lendemain, séances passées gardées, falaise unique, relance sans contrôle de doublon, figurants sans clic, décalage horaire d'hiver figé. À chaque fois, au moins un test a échoué.
+
+Pour les corrections du 15 décembre (SPEC 1.35), quatre erreurs introduites une par une : responsable tenu par les 24 h, séances commencées gardées dans « toutes », ancienne séance comptée comme un chevauchement dans une modification, refus d'une fin passée qui parle d'une date de début absente. Les décisions d'annulation et de modification vivent maintenant dans `src/rules`, testées sans base.
 
 Limite : les tests des clics simultanés dépendent de l'ordre réel des requêtes. Sans le verrou du membre, la série a échoué à chacun des trois essais ; un test de concurrence qui passe ne prouve pourtant pas l'absence de toute course.
 

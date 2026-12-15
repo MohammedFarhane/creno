@@ -170,25 +170,3 @@ Les 20 derniers événements :
 ```powershell
 docker compose exec postgres psql -U postgres -d creno -c "SELECT horodatage, type_evenement, left(contenu::text, 100) AS contenu FROM journal ORDER BY id DESC LIMIT 20;"
 ```
-
-## Limites connues
-
-**Non construit** (étapes 3 à 6 de la spécification) :
-
-- les réponses sur les documents du club (règlement, consignes de sécurité, fiches des sites) ;
-- le planificateur : le contrôle météo et l'e-mail envoyés 24 h avant une séance en extérieur ;
-- l'ajout de membres et le changement de mot de passe ;
-- le remplacement d'une séance en extérieur par une séance en salle ;
-- les écritures de créneaux depuis la page d'administration (elles passent par le chat) ;
-- le jeu de tests de référence avec le vrai modèle.
-
-**Limites de ce qui est construit** :
-
-- Les seuils météo sont des valeurs de départ pour la démonstration, pas des normes de sécurité. En Belgique, l'humidité dépasse souvent 80 % en hiver : avec la vraie météo, beaucoup de séances en extérieur sont jugées « météo à risque ». Ce n'est pas une erreur.
-- Une injection de prompt n'est jamais impossible à 100 %. Le code en limite les effets : aucune écriture sans clic, aucun envoi libre.
-- Le comportement du vrai modèle (ton, refus des questions hors sujet) n'est vérifié par aucun test automatique.
-- Un e-mail qui échoue trois fois est perdu : la personne est prévenue à l'écran et l'échec est journalisé, mais il n'est pas renvoyé plus tard.
-- Les données des membres passent par l'API du modèle. La démonstration n'utilise que des données fictives.
-- Le droit à l'effacement des données n'est pas couvert, puisque la base ne supprime rien. La purge du journal après 1 an n'est pas construite.
-- Le projet tourne seulement en local, sans HTTPS.
-- Sans `SPEC.md`, deux éléments ne fonctionnent pas sur une copie neuve du dépôt : le test qui compare le modèle du back à la spécification, et la construction du conteneur `tests`.

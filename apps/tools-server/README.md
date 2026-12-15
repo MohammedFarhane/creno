@@ -2,18 +2,19 @@
 
 Le serveur d'outils de Créno : la **seule porte** vers les créneaux et les réservations (`SPEC.md`, « Architecture » et « Structure des fichiers »). Le back passe par lui, pour le chat comme pour les pages.
 
-Il a quatre entrées :
+Il a trois entrées :
 
-1. `src/server.ts` : le serveur MCP, en HTTP Streamable. Onze outils à ce jour (`lister_creneaux`, `reserver`, `mes_reservations`, `annuler_reservation`, `modifier_reservation`, et pour le responsable `lister_lieux`, `liste_membres`, `liste_inscrits`, `ajouter_creneau`, `modifier_creneau`, `annuler_creneau`), douze à la fin ;
-2. `src/scheduler.ts` : le planificateur (étape 4, pas encore écrit) ;
-3. `src/migrate.ts` : applique les migrations de la base, puis s'arrête ;
-4. `src/demo.ts` : ajoute les créneaux de démonstration, puis s'arrête.
+1. `src/server.ts` : le serveur MCP, en HTTP Streamable. Onze outils (`lister_creneaux`, `reserver`, `mes_reservations`, `annuler_reservation`, `modifier_reservation`, et pour le responsable `lister_lieux`, `liste_membres`, `liste_inscrits`, `ajouter_creneau`, `modifier_creneau`, `annuler_creneau`) ;
+2. `src/migrate.ts` : applique les migrations de la base, puis s'arrête ;
+3. `src/demo.ts` : ajoute les créneaux de démonstration, puis s'arrête.
+
+Non construits (développement arrêté à l'étape 2, décision du 15 décembre 2026) : le planificateur et l'e-mail 24 h avant la séance (étape 4), l'outil `chercher_documents` (étape 3), le remplacement d'une séance par une séance en salle (étape 6).
 
 ## Contenu actuel
 
 | Fichier | Rôle |
 |---|---|
-| `src/config/settings.ts` | Réglages métier : seuils météo, horizon de 7 jours, délai de 24 h, mémoire météo, limites d'Open-Meteo, période de `lister_creneaux`, durée du jeton, expéditeur et essais des e-mails |
+| `src/config/settings.ts` | Réglages métier : seuils météo, horizon de 7 jours, délai de 24 h, mémoire météo, limites d'Open-Meteo, période de `lister_creneaux`, durée du jeton, expéditeur et essais des e-mails, semaines de démonstration |
 | `src/rules/` | Les règles métier, et nulle part ailleurs : places restantes, niveau minimum, chevauchement, séance commencée, délai de 24 h, annulation permise ou non, créneau du responsable, verdict météo |
 | `src/weather/open-meteo.ts` | Appel à Open-Meteo : adresse construite par le code, délai maximal, nombre d'appels limité, réponse vérifiée |
 | `src/weather/memoire.ts` | Mémoire courte : une prévision gardée 30 minutes par coordonnées |
@@ -74,7 +75,7 @@ Il a quatre entrées :
 
 **Identité.** Le jeton est vérifié avant que la requête n'atteigne le SDK MCP. On n'utilise pas la protection par jeton du SDK : elle contrôle l'expiration avec l'heure du système, que les tests ne peuvent pas figer. Chaque requête reçoit ensuite un serveur MCP neuf, construit pour l'identité du jeton : les outils la reçoivent de là. Leurs paramètres refusent toute clé inattendue, donc un `membreId` glissé par le modèle fait échouer l'appel.
 
-**Écrire seulement après le clic.** `reserver`, `annuler_reservation` et `modifier_reservation` n'écrivent qu'avec un jeton d'origine `confirmation`, que seule la route du bouton « Confirmer » signera. Depuis le chat ou une page, il vérifie à blanc et rend un résumé écrit par le code.
+**Écrire seulement après le clic.** Les six outils qui écrivent (`reserver`, `annuler_reservation`, `modifier_reservation`, `ajouter_creneau`, `modifier_creneau`, `annuler_creneau`) n'écrivent qu'avec un jeton d'origine `confirmation`, que seule la route du bouton « Confirmer » signe. Depuis le chat ou une page, chacun vérifie à blanc et rend un résumé écrit par le code.
 
 **Clics simultanés.** L'écriture se fait dans une transaction : on verrouille d'abord le membre, puis le créneau, puis on relit tout avant d'écrire. Deux membres sur la dernière place, ou un membre qui confirme deux séances qui se chevauchent, passent l'un après l'autre : le second voit le premier. Le verrou du créneau est pris dans une requête à part, avant la lecture : relue dans la même requête que l'attente, la base pourrait compter les places sur une photo prise avant la première réservation.
 
@@ -125,13 +126,13 @@ docker compose --profile test run --rm --build tests
 
 ## Tests
 
-360 tests, sans appel au modèle ni à Internet (347 dans le conteneur Linux, où `docker.test.ts` ne tourne pas). **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes les conteneurs de la base de test et du Mailpit de test.
+361 tests, sans appel au modèle ni à Internet (348 dans le conteneur Linux, où `docker.test.ts` ne tourne pas). **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes les conteneurs de la base de test et du Mailpit de test.
 
 Pour vérifier que les tests de droits servent vraiment, cinq droits interdits ont été ajoutés un par un à `002_comptes_et_droits.sql` (lire toute la table des membres, supprimer des réservations, accès du back aux réservations, modification du journal, création de bases). À chaque fois, au moins un test a échoué.
 
 Même vérification pour les règles et la météo : onze protections retirées une par une (séances qui se touchent, pluie à 0,1 mm, arrondi de la pluie sur 24 h, fenêtre de 24 h, valeur manquante, niveau exact, début exact, refus 4xx, délai maximal, échec gardé en mémoire, lecture de `Date.now()`). À chaque fois, au moins un test a échoué.
 
-Pour les outils et le serveur MCP, onze protections retirées une par une : paramètres non stricts, écriture depuis une page, verrou du créneau, verrou du membre, créneaux annulés montrés au membre, séances commencées listées, profil non vérifié, chevauchement ignoré, jeton non vérifié, annulés montrés à tous. À chaque fois, au moins un test a échoué.
+Pour les outils et le serveur MCP, dix protections retirées une par une : paramètres non stricts, écriture depuis une page, verrou du créneau, verrou du membre, créneaux annulés montrés au membre, séances commencées listées, profil non vérifié, chevauchement ignoré, jeton non vérifié, annulés montrés à tous. À chaque fois, au moins un test a échoué.
 
 Pour la réservation du responsable (SPEC 1.18), deux protections retirées une par une : exception de niveau du responsable, profil du jeton comparé à celui de la base. À chaque fois, au moins un test a échoué.
 
@@ -149,7 +150,7 @@ Pour le conteneur des tests (SPEC 1.24), sept erreurs introduites une par une : 
 
 Pour les données de démonstration, sept protections retirées une par une : gestionnaire de connexion perdue, séance de dernière minute à 18:00 le lendemain, séances passées gardées, falaise unique, relance sans contrôle de doublon, figurants sans clic, décalage horaire d'hiver figé. À chaque fois, au moins un test a échoué.
 
-Pour les corrections du 15 décembre (SPEC 1.35), quatre erreurs introduites une par une : responsable tenu par les 24 h, séances commencées gardées dans « toutes », ancienne séance comptée comme un chevauchement dans une modification, refus d'une fin passée qui parle d'une date de début absente. Les décisions d'annulation et de modification vivent maintenant dans `src/rules`, testées sans base.
+Pour les corrections du 15 décembre (SPEC 1.35), quatre erreurs introduites une par une : responsable tenu par les 24 h, séances commencées gardées dans « toutes », ancienne séance comptée comme un chevauchement dans une modification, refus d'une fin passée qui parle d'une date de début absente. Les décisions d'annulation et de modification vivent maintenant dans `src/rules`, testées sans base. Deux tests renforcés ensuite (SPEC 1.36) : l'horizon des prévisions du jeu fixe est comparé à `settings.ts`, et le test de l'horloge échoue sur un dossier mal nommé au lieu de l'ignorer ; une erreur introduite dans chacun a été repérée.
 
 Limite : les tests des clics simultanés dépendent de l'ordre réel des requêtes. Sans le verrou du membre, la série a échoué à chacun des trois essais ; un test de concurrence qui passe ne prouve pourtant pas l'absence de toute course.
 
@@ -166,7 +167,7 @@ npm run test -w @creno/tools-server                      # tests (démarre la ba
 docker compose --profile test run --rm --build tests     # les tests du serveur d'outils et du back, dans Linux
 npm run test:meteo-reelle -w @creno/tools-server         # appel réel à Open-Meteo (Internet requis)
 npm run typecheck -w @creno/tools-server                 # vérification des types, tests compris
-npm run demo:creneaux -w @creno/tools-server             # créneaux de démonstration, sur la base de test (dans Docker : docker compose run --rm demo-creneaux)
+npm run demo:creneaux -w @creno/tools-server             # créneaux de démonstration (variables DB_* à régler, voir plus bas ; dans Docker : docker compose run --rm demo-creneaux)
 npm run build -w @creno/tools-server                     # compile vers apps/tools-server/dist
 docker compose --profile test down                       # arrête la base de test (ses données disparaissent)
 ```
@@ -179,8 +180,8 @@ docker compose --profile test exec postgres-test psql -U postgres -d creno_test
 
 Exemples dans `psql` : `\dt` liste les tables, `\dp` montre les droits, `SELECT * FROM lieux;` affiche les lieux, `\q` pour sortir.
 
-Le programme de migration sera lancé par le conteneur `migrations` (sous-étape 1.10). Il lit `DB_HOST`, `DB_PORT`, `DB_NAME`, `POSTGRES_USER` (par défaut `postgres`), `POSTGRES_PASSWORD`, `DB_BACK_PASSWORD` et `DB_TOOLS_PASSWORD`.
+Le programme de migration est lancé par le conteneur `migrations` de `docker-compose.yml`. Il lit `DB_HOST`, `DB_PORT`, `DB_NAME`, `POSTGRES_USER` (par défaut `postgres`), `POSTGRES_PASSWORD`, `DB_BACK_PASSWORD` et `DB_TOOLS_PASSWORD`.
 
-Le script des créneaux de démonstration lit `DB_HOST`, `DB_PORT`, `DB_NAME` et `DB_TOOLS_PASSWORD`. Son conteneur viendra à la sous-étape 1.10 ; d'ici là, on le lance sur la base de test (voir le README du back).
+Le script des créneaux de démonstration lit `DB_HOST`, `DB_PORT`, `DB_NAME` et `DB_TOOLS_PASSWORD`. Dans Docker, le conteneur `demo-creneaux` les règle. Hors de Docker, il faut les régler à la main (`$env:DB_HOST=…`) avant `npm run demo:creneaux`.
 
-Le serveur MCP (`npm run start -w @creno/tools-server`, après la compilation) sera lancé par son conteneur, à la sous-étape 1.10. Il lit `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_TOOLS_PASSWORD`, `TOKEN_SECRET`, `TOOLS_PORT` (par défaut 3100) et `TOOLS_BIND_HOST` (par défaut `127.0.0.1` ; `0.0.0.0` dans son conteneur). Il n'est jamais exposé sur le poste.
+Le serveur MCP (`npm run start -w @creno/tools-server`, après la compilation) est lancé par le conteneur `tools-server`. Il lit `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_TOOLS_PASSWORD`, `TOKEN_SECRET`, `SMTP_HOST`, `SMTP_PORT`, `TOOLS_PORT` (par défaut 3100) et `TOOLS_BIND_HOST` (par défaut `127.0.0.1` ; `0.0.0.0` dans son conteneur). Il n'est jamais exposé sur le poste.

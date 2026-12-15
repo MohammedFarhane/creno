@@ -17,12 +17,8 @@ const LECTURES_INTERDITES = [/new Date\(\s*\)/, /\bDate\.now\(/];
 /** Tous les fichiers .ts d'un dossier, sous-dossiers compris, sauf les tests. */
 function fichiersTs(dossier: string): string[] {
   const chemin = join(RACINE, dossier);
-  let entrees;
-  try {
-    entrees = readdirSync(chemin, { recursive: true, withFileTypes: true });
-  } catch {
-    return []; // dossier pas encore créé
-  }
+  // Pas de try/catch : un dossier mal nommé doit faire échouer le test, pas le faire passer sans rien lire.
+  const entrees = readdirSync(chemin, { recursive: true, withFileTypes: true });
   return entrees
     .filter((entree) => entree.isFile() && entree.name.endsWith('.ts') && !entree.name.endsWith('.test.ts'))
     .map((entree) => relative(RACINE, join(entree.parentPath, entree.name)).replaceAll('\\', '/'));

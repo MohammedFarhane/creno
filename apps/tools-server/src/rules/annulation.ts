@@ -22,7 +22,8 @@ export type RaisonNonAnnulable = 'seance_commencee' | 'delai_depasse';
  *
  * 1. Une séance commencée ne s'annule plus, pour personne.
  * 2. Le responsable n'est jamais tenu par les 24 h, ni pour ses réservations, ni pour celles d'un membre.
- * 3. Une inscription d'office (remplacement pour météo) reste annulable jusqu'au début de la séance.
+ * 3. Une inscription d'office reste annulable jusqu'au début de la séance. Elle était prévue pour le remplacement
+ *    pour météo (étape 6, non construite) : aujourd'hui, aucun code n'en crée, seuls les tests en écrivent.
  * 4. Sinon, un membre annule au plus tard 24 h avant le début.
  *
  * La règle « réservation prise à moins de 24 h : non annulable » ne demande pas de calcul à part :

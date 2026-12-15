@@ -68,6 +68,10 @@ export const LIBELLES_STATUT_CRENEAU: Record<StatutCreneau, string> = {
   annule_meteo: 'Annulé pour météo',
 };
 
+/**
+ * Statuts d'une réservation, miroir de la base (`001_tables.sql` renvoie ici). Aucun code ne les importe : le
+ * serveur d'outils les écrit en SQL. « annulee_meteo » était prévu pour l'étape 6, non construite.
+ */
 export const STATUTS_RESERVATION = ['active', 'annulee', 'annulee_meteo'] as const;
 export const statutReservationSchema = z.enum(STATUTS_RESERVATION);
 export type StatutReservation = z.infer<typeof statutReservationSchema>;

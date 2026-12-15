@@ -1,6 +1,8 @@
 /**
  * Formats des échanges entre le front et le back, et du créneau affiché en carte.
  * Le back valide chaque demande avec ces schémas ; le front s'en sert pour typer ses appels.
+ * Plus bas, les 11 outils : nom, description lue par le modèle, paramètres et résultat, partagés par le back et
+ * le serveur d'outils.
  * Les objets sont stricts : une clé inattendue (par exemple un identifiant de membre) est refusée.
  */
 // Import en espace de noms, forme recommandée par Zod 4 : le build du front ne garde
@@ -35,7 +37,7 @@ export type ErreurReponse = z.infer<typeof erreurReponseSchema>;
 
 // --- Connexion (SPEC.md, « Comptes et niveaux » et « Garde-fous retenus ») -----
 
-/** Demande de connexion par e-mail et mot de passe. La longueur minimale ne vaut qu'au choix du mot de passe (étape 5). */
+/** Demande de connexion par e-mail et mot de passe. La longueur minimale ne vaut qu'au choix du mot de passe (étape 5, non construite). */
 export const connexionDemandeSchema = z.strictObject({
   email: z.email({ error: 'Adresse e-mail invalide.' }),
   motDePasse: z.string().min(1, { error: 'Mot de passe requis.' }),

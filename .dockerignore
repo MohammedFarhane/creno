@@ -14,6 +14,3 @@
 .claude
 **/*.log
 **/coverage
-documents-club
-# Exception : les tests comparent les réglages aux consignes du club (étape « tests » du serveur d'outils).
-!documents-club/consignes-securite.md

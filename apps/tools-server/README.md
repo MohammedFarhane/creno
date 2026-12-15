@@ -13,7 +13,7 @@ Il a quatre entrées :
 
 | Fichier | Rôle |
 |---|---|
-| `src/config/settings.ts` | Réglages métier : seuils météo (CS-5), horizon de 7 jours, délai de 24 h, mémoire météo, limites d'Open-Meteo, période de `lister_creneaux`, durée du jeton, expéditeur et essais des e-mails |
+| `src/config/settings.ts` | Réglages métier : seuils météo, horizon de 7 jours, délai de 24 h, mémoire météo, limites d'Open-Meteo, période de `lister_creneaux`, durée du jeton, expéditeur et essais des e-mails |
 | `src/rules/` | Les règles métier, et nulle part ailleurs : places restantes, niveau minimum, chevauchement, séance commencée, délai de 24 h, annulation permise ou non, créneau du responsable, verdict météo |
 | `src/weather/open-meteo.ts` | Appel à Open-Meteo : adresse construite par le code, délai maximal, nombre d'appels limité, réponse vérifiée |
 | `src/weather/memoire.ts` | Mémoire courte : une prévision gardée 30 minutes par coordonnées |
@@ -93,7 +93,7 @@ Il a quatre entrées :
 
 **Connexion perdue.** Une connexion au repos peut tomber (base redémarrée). Sans gestionnaire, Node.js arrêterait le serveur et afficherait l'objet de connexion entier, mot de passe compris. Le groupe de connexions affiche seulement le message, puis se reconnecte.
 
-**Réglages figés dans les tests.** Les tests des règles reçoivent un jeu de réglages fixe (`tests/fixtures/reglages.ts`). Un test vérifie que ce jeu, `settings.ts` et les consignes CS-5 du club disent la même chose.
+**Réglages figés dans les tests.** Les tests des règles reçoivent un jeu de réglages fixe (`tests/fixtures/reglages.ts`). Un test vérifie que ce jeu et `settings.ts` disent la même chose.
 
 ## Base de test
 
@@ -124,7 +124,7 @@ docker compose --profile test run --rm --build tests
 
 ## Tests
 
-348 tests, sans appel au modèle ni à Internet (335 dans le conteneur Linux, où `docker.test.ts` ne tourne pas). **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes les conteneurs de la base de test et du Mailpit de test.
+347 tests, sans appel au modèle ni à Internet (334 dans le conteneur Linux, où `docker.test.ts` ne tourne pas). **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes les conteneurs de la base de test et du Mailpit de test.
 
 Pour vérifier que les tests de droits servent vraiment, cinq droits interdits ont été ajoutés un par un à `002_comptes_et_droits.sql` (lire toute la table des membres, supprimer des réservations, accès du back aux réservations, modification du journal, création de bases). À chaque fois, au moins un test a échoué.
 

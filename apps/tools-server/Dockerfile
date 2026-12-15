@@ -40,9 +40,8 @@ COPY --chown=node:node packages/server-kit packages/server-kit
 COPY --chown=node:node apps/tools-server apps/tools-server
 COPY --chown=node:node apps/back apps/back
 COPY --chown=node:node database/migrations database/migrations
-# Deux tests comparent les réglages à la SPEC et aux consignes du club.
+# Un test compare le modèle du back à celui de la SPEC.
 COPY --chown=node:node SPEC.md ./
-COPY --chown=node:node documents-club/consignes-securite.md documents-club/
 # Les tests importent les paquets communs compilés, comme sur le poste.
 RUN npm run build -w @creno/shared -w @creno/server-kit
 CMD ["npm", "run", "test", "-w", "@creno/tools-server", "-w", "@creno/back"]

@@ -1,6 +1,6 @@
 /**
  * Règle métier : verdict météo d'une séance en extérieur, et critère en cause.
- * SPEC.md, « Météo dans le chat », et consignes CS-5 du club. Le code rend le verdict ; le modèle l'explique.
+ * SPEC.md, « Météo dans le chat ». Le code rend le verdict ; le modèle l'explique.
  * Les prévisions arrivent déjà chargées (dossier weather/) : ce fichier ne fait aucun appel réseau.
  */
 import type { CritereMeteo, Espace, MeteoAffichee, Previsions } from '@creno/shared';

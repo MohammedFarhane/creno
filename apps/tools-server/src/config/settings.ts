@@ -1,7 +1,7 @@
 /**
  * Réglages métier du serveur d'outils : seuils météo, délais, limites.
  * Aucune de ces valeurs n'est écrite ailleurs dans le code (CLAUDE.md, règle n° 9).
- * Les seuils météo doivent rester identiques aux consignes CS-5 du club : un test le vérifie.
+ * Les seuils météo ne vivent qu'ici ; un test vérifie que le jeu fixe des tests leur reste identique.
  */
 
 /** Seuils d'une météo adéquate pour une séance en extérieur. */
@@ -21,7 +21,7 @@ export interface SeuilsMeteo {
 }
 
 /**
- * Seuils météo. SPEC.md, « Météo dans le chat », et consignes CS-5 du club.
+ * Seuils météo. SPEC.md, « Météo dans le chat ».
  * Ce sont des valeurs de départ pour la démonstration, pas des normes de sécurité.
  */
 export const SEUILS_METEO: SeuilsMeteo = {

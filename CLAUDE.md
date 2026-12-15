@@ -96,10 +96,7 @@ Elles viennent de `SPEC.md`. Chacune a un test qui la vérifie.
 | Fichier | Rôle |
 |---|---|
 | `SPEC.md` | La référence du projet |
-| `documents-club/consignes-securite.md` | Consignes de sécurité du club. Deux tests vérifient que les réglages du code disent la même chose |
 | `.gitignore` | Écarte `.env` dès le premier commit |
-
-Ces documents sont fictifs. Ne modifie pas leur contenu sans accord : leurs valeurs doivent rester identiques aux réglages du code.
 
 ## 11. Quand t'arrêter et demander
 

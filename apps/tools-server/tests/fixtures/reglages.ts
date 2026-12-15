@@ -1,7 +1,7 @@
 /**
  * Jeu de réglages fixe des tests (SPEC.md, « Conditions de test », Réglages figés).
  * Les tests des règles reçoivent ces valeurs, pas celles de settings.ts : un changement de réglage ne
- * modifie donc pas les tests en silence. Un test compare ce jeu à settings.ts et aux consignes CS-5.
+ * modifie donc pas les tests en silence. Un test compare ce jeu à settings.ts.
  */
 import type { SeuilsMeteo } from '../../src/config/settings.js';
 

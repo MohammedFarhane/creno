@@ -19,7 +19,7 @@ export const DUREE_BLOCAGE_MINUTES = 15;
 
 /**
  * Numéro du responsable, seul contact que le bot donne (SPEC.md, « Le bot » et « Interdits », n° 10).
- * Un test vérifie qu'il est identique à celui des consignes de sécurité du club.
+ * Il n'est écrit nulle part ailleurs (CLAUDE.md, règle n° 9).
  */
 export const TELEPHONE_RESPONSABLE = '04/2683957';
 

@@ -1,3 +1,14 @@
+/*
+ * La partie haute (en-tête et message d'échec de la déconnexion) reste collée en haut de l'écran pendant le
+ * défilement : les liens restent à portée sans remonter. z-index la fait passer devant le contenu qui défile.
+ */
+.haut {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--fond);
+}
+
 /* En-tête : la marque à gauche, qui mène à l'accueil ; la personne connectée et le bouton de déconnexion à droite. */
 .entete {
   display: flex;
@@ -31,7 +42,7 @@
 }
 
 .erreur-entete:not(:empty) {
-  margin: 0.75rem 1.25rem 0;
+  margin: 0.75rem 1.25rem;
 }
 
 main {

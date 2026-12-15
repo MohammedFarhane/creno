@@ -27,7 +27,7 @@ export const NOM_OUTIL = OUTIL_ANNULER_CRENEAU.nom;
  * Le créneau peut-il être annulé ? Pas s'il est inconnu, déjà annulé ou commencé (décision du 14 décembre 2026).
  * @returns le créneau à annuler, ou le refus.
  */
-function deciderAnnulation(
+function deciderAnnulationCreneau(
   creneau: CreneauLu | undefined,
   instant: Date,
 ): { readonly ok: true; readonly creneau: CreneauLu } | { readonly ok: false; readonly refus: RefusCreneau } {
@@ -55,7 +55,7 @@ export async function annulerCreneau(
     return interdit;
   }
   if (identite.origine !== 'confirmation') {
-    const decision = deciderAnnulation(await requetes.lireCreneau(dependances.db, parametres.creneauId), maintenant());
+    const decision = deciderAnnulationCreneau(await requetes.lireCreneau(dependances.db, parametres.creneauId), maintenant());
     if (!decision.ok) {
       return resultat(donneesRefus(parametres.creneauId, decision.refus));
     }
@@ -75,7 +75,7 @@ async function annulerPourDeBon(parametres: AnnulerCreneauParametres, identite: 
     dependances.db,
     async (client): Promise<{ donnees: AnnulerCreneauResultat; avis: AvisInscrits | null }> => {
       await requetes.verrouillerCreneau(client, parametres.creneauId);
-      const decision = deciderAnnulation(await requetes.lireCreneau(client, parametres.creneauId), maintenant());
+      const decision = deciderAnnulationCreneau(await requetes.lireCreneau(client, parametres.creneauId), maintenant());
       if (!decision.ok) {
         return { donnees: donneesRefus(parametres.creneauId, decision.refus), avis: null };
       }

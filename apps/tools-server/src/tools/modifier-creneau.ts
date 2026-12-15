@@ -27,7 +27,7 @@ import { decrireSeance, proteger, resultat, verifierResponsable, type Dependance
 export const NOM_OUTIL = OUTIL_MODIFIER_CRENEAU.nom;
 
 /** Décision du code, la même à blanc et après le clic. */
-type DecisionModification =
+type DecisionModificationCreneau =
   | {
       readonly ok: true;
       readonly avant: CreneauLu;
@@ -58,7 +58,7 @@ export async function modifierCreneau(
   }
   if (identite.origine !== 'confirmation') {
     const creneau = await requetes.lireCreneau(dependances.db, parametres.creneauId);
-    const decision = await deciderModification(parametres, creneau, dependances.db, maintenant());
+    const decision = await deciderModificationCreneau(parametres, creneau, dependances.db, maintenant());
     return resultat(decision.ok ? donnees('a_confirmer', decision) : donneesRefus(parametres.creneauId, decision.refus));
   }
   return modifierPourDeBon(parametres, identite, dependances);
@@ -68,12 +68,12 @@ export async function modifierCreneau(
  * Applique les règles à la demande : le créneau doit pouvoir être modifié, puis le créneau final est préparé
  * comme un ajout, avec les champs donnés et, pour les autres, les valeurs actuelles.
  */
-async function deciderModification(
+async function deciderModificationCreneau(
   parametres: ModifierCreneauParametres,
   avant: CreneauLu | undefined,
   db: Executeur,
   instant: Date,
-): Promise<DecisionModification> {
+): Promise<DecisionModificationCreneau> {
   if (avant === undefined) {
     return { ok: false, refus: { raison: 'creneau_introuvable', explication: 'Ce créneau n’existe pas.' } };
   }
@@ -130,7 +130,7 @@ async function modifierPourDeBon(parametres: ModifierCreneauParametres, identite
     async (client): Promise<{ donnees: ModifierCreneauResultat; avis: AvisInscrits | null }> => {
       await requetes.verrouillerCreneau(client, parametres.creneauId);
       const creneau = await requetes.lireCreneau(client, parametres.creneauId);
-      const decision = await deciderModification(parametres, creneau, client, maintenant());
+      const decision = await deciderModificationCreneau(parametres, creneau, client, maintenant());
       if (!decision.ok) {
         return { donnees: donneesRefus(parametres.creneauId, decision.refus), avis: null };
       }
@@ -143,7 +143,7 @@ async function modifierPourDeBon(parametres: ModifierCreneauParametres, identite
 }
 
 /** L'avis à chaque inscrit : la séance telle qu'elle était, et seulement ce qui change (décision du 14 décembre 2026). */
-function avisAuxInscrits(decision: Extract<DecisionModification, { ok: true }>): AvisInscrits | null {
+function avisAuxInscrits(decision: Extract<DecisionModificationCreneau, { ok: true }>): AvisInscrits | null {
   if (decision.inscrits.length === 0) {
     return null;
   }
@@ -185,7 +185,7 @@ function decrireChangements(avant: CreneauLu, apres: CreneauPret): string[] {
 }
 
 /** Les données d'une modification à confirmer ou faite, avec le résumé écrit par le code. */
-function donnees(statut: 'a_confirmer' | 'modifie', decision: Extract<DecisionModification, { ok: true }>): ModifierCreneauResultat {
+function donnees(statut: 'a_confirmer' | 'modifie', decision: Extract<DecisionModificationCreneau, { ok: true }>): ModifierCreneauResultat {
   const debut = statut === 'a_confirmer' ? 'Modifier' : 'Modifié :';
   const lignes = [`${debut} ${decrireSeance(decision.avant)}, avec ces changements :`, ...decision.changements.map((l) => `- ${l}`)];
   if (decision.inscrits.length > 0) {

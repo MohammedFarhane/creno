@@ -1,5 +1,5 @@
 /** Tests de la mise en forme : heures de Bruxelles en hiver comme en été, séance sur deux jours, nombres à la française. */
-import { formaterHeure, formaterJour, formaterNombre, formaterPlage } from './format';
+import { formaterDollars, formaterHeure, formaterJour, formaterNombre, formaterPlage } from './format';
 
 describe('Mise en forme', () => {
   it('les heures sont celles de Bruxelles, en hiver (UTC+1) comme en été (UTC+2)', () => {
@@ -25,5 +25,14 @@ describe('Mise en forme', () => {
   it('les nombres ont une virgule et une décimale au plus', () => {
     expect(formaterNombre(1.25)).toBe('1,3');
     expect(formaterNombre(0)).toBe('0');
+  });
+
+  it('les milliers sont séparés par une espace fine insécable (\u202f), comme l’écrit le français de Belgique', () => {
+    expect(formaterNombre(156227)).toBe('156\u202f227');
+  });
+
+  it('les dollars ont de deux à quatre décimales', () => {
+    expect(formaterDollars(2)).toBe('2,00 $');
+    expect(formaterDollars(0.036231)).toBe('0,0362 $');
   });
 });

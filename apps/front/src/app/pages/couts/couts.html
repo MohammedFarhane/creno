@@ -1,0 +1,59 @@
+<!-- Page « Coûts » : le coût du jour face au plafond, la semaine entre ses deux boutons, puis le tableau jour par jour. -->
+<h1>Coûts du bot</h1>
+
+@if (couts(); as lus) {
+  <p class="plafond">
+    Aujourd'hui : <strong>{{ formaterDollars(lus.aujourdhui.coutMembresDollars) }}</strong>
+    sur {{ formaterDollars(lus.aujourdhui.plafondDollars) }}
+  </p>
+  <p class="precision">
+    Comme le plafond, ce chiffre compte seulement les conversations des membres. Le tableau compte aussi les tiennes.
+  </p>
+}
+
+<nav class="semaines" aria-label="Semaines">
+  <button type="button" class="secondaire" [disabled]="chargement()" (click)="semainePrecedente()">Semaine précédente</button>
+  <p class="periode">{{ periode() }}</p>
+  <button type="button" class="secondaire" [disabled]="semainesEnArriere() === 0 || chargement()" (click)="semaineSuivante()">
+    Semaine suivante
+  </button>
+</nav>
+
+@if (erreur()) {
+  <p class="erreur" role="alert">{{ erreur() }}</p>
+} @else if (couts(); as lus) {
+  <table>
+    <caption>Appels au modèle, jour par jour</caption>
+    <thead>
+      <tr>
+        <th scope="col">Jour</th>
+        <th scope="col">Appels</th>
+        <th scope="col">Tokens en entrée</th>
+        <th scope="col">Tokens en sortie</th>
+        <th scope="col">Coût</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (ligne of lus.jours; track ligne.jour) {
+        <tr>
+          <th scope="row">{{ formaterJour(ligne.jour) }}</th>
+          <td>{{ formaterNombre(ligne.appels) }}</td>
+          <td>{{ formaterNombre(ligne.tokensEntree) }}</td>
+          <td>{{ formaterNombre(ligne.tokensSortie) }}</td>
+          <td>{{ formaterDollars(ligne.coutDollars) }}</td>
+        </tr>
+      }
+    </tbody>
+    <tfoot>
+      <tr>
+        <th scope="row">Total</th>
+        <td>{{ formaterNombre(lus.total.appels) }}</td>
+        <td>{{ formaterNombre(lus.total.tokensEntree) }}</td>
+        <td>{{ formaterNombre(lus.total.tokensSortie) }}</td>
+        <td>{{ formaterDollars(lus.total.coutDollars) }}</td>
+      </tr>
+    </tfoot>
+  </table>
+} @else {
+  <p class="chargement" role="status">Chargement des coûts…</p>
+}

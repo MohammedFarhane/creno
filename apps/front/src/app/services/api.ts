@@ -8,6 +8,7 @@ import { Injectable, inject } from '@angular/core';
 import {
   chatReponseSchema,
   confirmationReponseSchema,
+  coutsReponseSchema,
   erreurReponseSchema,
   listeInscritsResultatSchema,
   listerCreneauxResultatSchema,
@@ -18,6 +19,7 @@ import {
   type ConfirmationDemande,
   type ConfirmationReponse,
   type ConnexionDemande,
+  type CoutsReponse,
   type ListeInscritsResultat,
   type ListerCreneauxResultat,
   type MonEspaceReponse,
@@ -130,6 +132,15 @@ export class Api {
   /** Les inscrits d'un créneau, pour la page d'administration. Réservé au responsable. */
   async inscrits(creneauId: number): Promise<ListeInscritsResultat> {
     return lire(listeInscritsResultatSchema, await this.appeler('GET', `/api/administration/creneaux/${creneauId}/inscrits`));
+  }
+
+  /**
+   * Ce que les appels au modèle ont consommé, jour par jour, et le coût du jour face au plafond, pour la page « Coûts ».
+   * Réservé au responsable : le back refuse un membre (403). Les jours sont au format AAAA-MM-JJ, dernier jour compris.
+   */
+  async couts(du: string, au: string): Promise<CoutsReponse> {
+    const requete = new URLSearchParams({ du, au });
+    return lire(coutsReponseSchema, await this.appeler('GET', `/api/administration/couts?${requete}`));
   }
 
   /** Envoie la requête et rend le corps de la réponse, encore non vérifié. Tout échec devient une ErreurApi. */

@@ -1,7 +1,8 @@
 /**
  * Page d'administration (`/administration`), réservée au responsable, partie lecture (sous-étape 2.7a) : les créneaux
  * d'une semaine, à partir d'aujourd'hui, statut compris, et les inscrits d'un créneau sur demande.
- * SPEC.md, « Sur les pages » (décisions du 14 décembre 2026). Ajouter, modifier et annuler arrivent à la 2.7b.
+ * SPEC.md, « Sur les pages » (décisions du 14 décembre 2026). La page est en lecture seule : le responsable écrit
+ * les créneaux par le chat.
  */
 import { Component, computed, inject, signal } from '@angular/core';
 import { LIBELLES_NIVEAU, type CreneauAffiche, type Inscrit } from '@creno/shared';

@@ -1,0 +1,63 @@
+/* Page « Coûts » : le plafond en haut, la semaine entre ses deux boutons, puis un tableau aux chiffres alignés à droite. */
+h1 {
+  margin: 0.5rem 0 0.75rem;
+  font-size: 1.5rem;
+}
+
+.plafond {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.precision {
+  margin: 0.25rem 0 1rem;
+  color: var(--texte-doux);
+  font-size: 0.875rem;
+}
+
+.semaines {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block-end: 1rem;
+}
+
+.periode {
+  margin: 0;
+  font-weight: 600;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+caption {
+  margin-block-end: 0.5rem;
+  text-align: start;
+  font-weight: 600;
+}
+
+th,
+td {
+  padding: 0.5rem;
+  border-block-end: 1px solid var(--bordure);
+}
+
+th {
+  text-align: start;
+}
+
+/* Les nombres s'alignent à droite : unités sous unités, plus faciles à comparer d'un jour à l'autre. */
+td {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+tfoot th,
+tfoot td {
+  font-weight: 700;
+  border-block-end: none;
+}

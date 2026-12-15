@@ -20,6 +20,8 @@ const formatHeure = new Intl.DateTimeFormat('fr-BE', {
 
 const formatNombre = new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 1 });
 
+const formatDollars = new Intl.NumberFormat('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+
 /** Un jour du calendrier, donné au format AAAA-MM-JJ : « lundi 14 décembre ». */
 export function formaterJour(jour: string): string {
   // Midi UTC tombe le même jour à Bruxelles, en hiver comme en été.
@@ -44,7 +46,15 @@ export function formaterPlage(debut: string, fin: string): string {
   return `${jourDebut}, ${formaterHeure(debut)} – ${jourFin}, ${formaterHeure(fin)}`;
 }
 
-/** Nombre à la française, une décimale au plus : « 1,2 ». */
+/** Nombre à la française, une décimale au plus : « 1,2 », et les milliers séparés : « 156 227 ». */
 export function formaterNombre(valeur: number): string {
   return formatNombre.format(valeur);
+}
+
+/**
+ * Montant en dollars, de deux à quatre décimales : « 2,00 $ », « 0,0362 $ ».
+ * Quatre décimales suffisent à voir le coût d'une journée de démonstration, qui reste sous le dollar.
+ */
+export function formaterDollars(valeur: number): string {
+  return `${formatDollars.format(valeur)} $`;
 }

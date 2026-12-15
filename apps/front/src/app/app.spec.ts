@@ -64,7 +64,7 @@ describe('En-tête commun', () => {
     }
   });
 
-  it('lien « Administration » : pour le responsable seulement', async () => {
+  it('liens « Administration » et « Coûts » : pour le responsable seulement', async () => {
     session.ouvrir(LEA);
     await fixture.whenStable();
     const textes = () => Array.from(page.querySelectorAll('a.lien')).map((lien) => lien.textContent);
@@ -72,8 +72,9 @@ describe('En-tête commun', () => {
 
     session.ouvrir({ nom: 'Claire Dumont', profil: 'responsable', niveau: null });
     await fixture.whenStable();
-    expect(textes()).toEqual(['Mes réservations', 'Administration']);
+    expect(textes()).toEqual(['Mes réservations', 'Administration', 'Coûts']);
     expect(page.querySelectorAll('a.lien')[1]?.getAttribute('href')).toBe('/administration');
+    expect(page.querySelectorAll('a.lien')[2]?.getAttribute('href')).toBe('/couts');
   });
 
   it('le nom « Créno », en haut à gauche, est un lien vers l’accueil', async () => {
@@ -156,6 +157,24 @@ describe('Page d’administration', () => {
     TestBed.inject(Session).ouvrir(LEA);
     const harnais = await RouterTestingHarness.create();
     await harnais.navigateByUrl('/administration');
+    expect(TestBed.inject(Router).url).toBe('/chat');
+  });
+});
+
+describe('Page « Coûts »', () => {
+  it('réservée au responsable : la route porte la garde du responsable', () => {
+    const route = routes.find((r) => r.path === 'couts');
+    expect(route?.canActivate).toEqual([exigerResponsable]);
+    expect(route?.title).toBe('Coûts · Créno');
+  });
+
+  it('un membre qui tape l’adresse revient au chat', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
+    });
+    TestBed.inject(Session).ouvrir(LEA);
+    const harnais = await RouterTestingHarness.create();
+    await harnais.navigateByUrl('/couts');
     expect(TestBed.inject(Router).url).toBe('/chat');
   });
 });

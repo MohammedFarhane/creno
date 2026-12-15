@@ -6,18 +6,13 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import {
-  actionEnAttenteSchema,
   chatReponseSchema,
   confirmationReponseSchema,
   erreurReponseSchema,
   listeInscritsResultatSchema,
   listerCreneauxResultatSchema,
-  listerLieuxResultatSchema,
   monEspaceReponseSchema,
   sessionInfoSchema,
-  type ActionEnAttente,
-  type AjouterCreneauParametres,
-  type AnnulerCreneauParametres,
   type ChatDemande,
   type ChatReponse,
   type ConfirmationDemande,
@@ -25,8 +20,6 @@ import {
   type ConnexionDemande,
   type ListeInscritsResultat,
   type ListerCreneauxResultat,
-  type ListerLieuxResultat,
-  type ModifierCreneauParametres,
   type MonEspaceReponse,
   type SessionInfo,
 } from '@creno/shared';
@@ -137,29 +130,6 @@ export class Api {
   /** Les inscrits d'un créneau, pour la page d'administration. Réservé au responsable. */
   async inscrits(creneauId: number): Promise<ListeInscritsResultat> {
     return lire(listeInscritsResultatSchema, await this.appeler('GET', `/api/administration/creneaux/${creneauId}/inscrits`));
-  }
-
-  /** Les lieux, pour le formulaire d'un créneau sur la page d'administration. Réservé au responsable. */
-  async lieux(): Promise<ListerLieuxResultat> {
-    return lire(listerLieuxResultatSchema, await this.appeler('GET', '/api/administration/lieux'));
-  }
-
-  /**
-   * Propose d'ajouter un créneau, depuis la page d'administration. Rien n'est écrit : le back fait vérifier
-   * l'ajout à blanc, puis rend la proposition à confirmer par `cliquer` (SPEC.md, « Sur les pages »).
-   */
-  async proposerAjout(parametres: AjouterCreneauParametres): Promise<ActionEnAttente> {
-    return lire(actionEnAttenteSchema, await this.appeler('POST', '/api/administration/creneaux/ajout', parametres));
-  }
-
-  /** Propose de modifier un créneau : seuls les champs donnés changent. Rien n'est écrit avant le clic. */
-  async proposerModification(parametres: ModifierCreneauParametres): Promise<ActionEnAttente> {
-    return lire(actionEnAttenteSchema, await this.appeler('POST', '/api/administration/creneaux/modification', parametres));
-  }
-
-  /** Propose d'annuler un créneau. Rien n'est écrit avant le clic. */
-  async proposerAnnulation(parametres: AnnulerCreneauParametres): Promise<ActionEnAttente> {
-    return lire(actionEnAttenteSchema, await this.appeler('POST', '/api/administration/creneaux/annulation', parametres));
   }
 
   /** Envoie la requête et rend le corps de la réponse, encore non vérifié. Tout échec devient une ErreurApi. */

@@ -2,7 +2,7 @@
 
 Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne touche jamais aux créneaux ni aux réservations : il passe par le serveur d'outils.
 
-**État actuel (sous-étape 2.7b)** : connexion, sessions et nouvelle conversation ; chat et agent (Claude, boucle d'outils, garde-fous, historique, limites) ; bouton « Confirmer » (actions en attente, empreinte, clic) ; réservations vues, annulées et modifiées depuis le chat ; lieux, membres et inscrits pour le responsable, et ses créneaux ajoutés, modifiés ou annulés avec le bouton ; page « Mes réservations » ; page d'administration (créneaux de la semaine, inscrits d'un créneau, créneaux ajoutés, modifiés ou annulés avec le même bouton que le chat) ; script des comptes de démonstration.
+**État actuel (sous-étape 2.7a)** : connexion, sessions et nouvelle conversation ; chat et agent (Claude, boucle d'outils, garde-fous, historique, limites) ; bouton « Confirmer » (actions en attente, empreinte, clic) ; réservations vues, annulées et modifiées depuis le chat ; lieux, membres et inscrits pour le responsable, et ses créneaux ajoutés, modifiés ou annulés avec le bouton ; page « Mes réservations » ; page d'administration en lecture (créneaux de la semaine, inscrits d'un créneau) ; script des comptes de démonstration.
 
 ## Contenu actuel
 
@@ -15,7 +15,7 @@ Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne
 | `src/api/chat.ts` | Route `POST /api/chat` : 200 (réponse), 400 (message refusé), 409 (le bot répond encore au message précédent), 429 (limite atteinte), 503 (Claude injoignable). Un seul message à la fois par membre |
 | `src/api/confirmation.ts` | Route `POST /api/confirmation` : 200 (effectué, abandonné ou refusé), 400 (demande mal formée), 404 (action inconnue), 503 (serveur d'outils injoignable) |
 | `src/api/mon-espace.ts` | Route `GET /api/mon-espace` de la page « Mes réservations » : `mes_reservations` appelé avec l'origine « page », sans paramètre ; 200, 401 sans session, 503 (serveur d'outils injoignable) |
-| `src/api/administration.ts` | Routes de la page d'administration, pour le responsable, avec l'origine « page ». Lectures : `GET /api/administration/creneaux?du=…&au=…` (`lister_creneaux`), `GET /api/administration/creneaux/:id/inscrits` (`liste_inscrits`), `GET /api/administration/lieux` (`lister_lieux`). Propositions : `POST /api/administration/creneaux/ajout`, `…/modification`, `…/annulation`, dont le corps est exactement les paramètres de l'outil ; l'outil vérifie à blanc, puis l'action attend le clic sur `POST /api/confirmation`, comme dans le chat. 200, 400, 401, 403 pour un membre, 422 (refus du serveur d'outils, avec son texte), 503 |
+| `src/api/administration.ts` | Routes de lecture de la page d'administration, pour le responsable : `GET /api/administration/creneaux?du=…&au=…` (`lister_creneaux`) et `GET /api/administration/creneaux/:id/inscrits` (`liste_inscrits`), avec l'origine « page » ; 200, 400, 401, 403 pour un membre, 422 (refus du serveur d'outils, avec son texte), 503 |
 | `src/confirmation/actions.ts` | Met une écriture vérifiée à blanc en attente : identifiant tiré au hasard, empreinte, 10 minutes ; la précédente est remplacée |
 | `src/confirmation/empreinte.ts` | Empreinte HMAC-SHA256 d'une action : personne, conversation, outil, paramètres |
 | `src/confirmation/clic.ts` | Traite le clic : propriétaire, délai, empreinte, liste blanche, prise de l'action, appel avec l'origine « confirmation », texte affiché |
@@ -54,8 +54,7 @@ Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne
 | `tests/reservations.test.ts` | Réservations dans le chat : cartes, annulation (la liste précise rejouée au clic), modification, responsable qui agit pour un membre |
 | `tests/creneaux.test.ts` | Créneaux du responsable dans le chat, du message au clic : ajout, modification, annulation, refus quand le créneau a changé entre-temps |
 | `tests/mon-espace.test.ts` | La page « Mes réservations » : ses seules réservations, séance en cours comprise, origine « page », paramètre glissé ignoré, 401, panne |
-| `tests/administration.test.ts` | La page d'administration, lectures : créneaux annulés compris, origine « page », période trop longue refusée par le serveur d'outils, demandes mal formées, inscrits, membre refusé (403), 401, panne |
-| `tests/administration-ecritures.test.ts` | La page d'administration, écritures : lieux, ajout, modification et annulation proposés puis écrits au clic seulement, e-mails aux inscrits, « Annuler », double clic, action en attente partagée avec le chat, refus du serveur d'outils (422), champ en trop (400), membre (403), autre site (403), panne |
+| `tests/administration.test.ts` | La page d'administration : créneaux annulés compris, origine « page », période trop longue refusée par le serveur d'outils, demandes mal formées, inscrits, membre refusé (403), 401, panne |
 | `tests/security/messages-simultanes.test.ts` | Tests à 100 % : un seul message à la fois par membre, même avec deux onglets ; garde libérée après une erreur |
 | `tests/security/confirmation.test.ts` | Tests à 100 % : aucune écriture sans clic, clics répétés ou simultanés, délai, auteur, empreinte, règles revérifiées, panne |
 | `tests/connexion.test.ts` | Connexion, blocage, sessions, nouvelle conversation et origine, en vrai HTTP, horloge figée |
@@ -130,7 +129,7 @@ Mot de passe commun : la valeur de `DEMO_PASSWORD` dans ton `.env`.
 
 ## Tests
 
-238 tests, sans appel au vrai modèle : un faux modèle joue Claude, y compris un Claude malveillant. Le serveur d'outils est le vrai, lancé dans les tests. Docker Desktop doit être lancé : ils utilisent la même base de test que le serveur d'outils (`127.0.0.1:55432`), et le même Mailpit de test pour les e-mails envoyés après un clic.
+217 tests, sans appel au vrai modèle : un faux modèle joue Claude, y compris un Claude malveillant. Le serveur d'outils est le vrai, lancé dans les tests. Docker Desktop doit être lancé : ils utilisent la même base de test que le serveur d'outils (`127.0.0.1:55432`), et le même Mailpit de test pour les e-mails envoyés après un clic.
 
 Pour vérifier que les tests servent vraiment, des protections ont été retirées une par une. À chaque fois, au moins un test a échoué :
 
@@ -144,8 +143,7 @@ Pour vérifier que les tests servent vraiment, des protections ont été retiré
 - lectures du responsable (1) : `liste_membres` présenté au modèle d'un membre ;
 - créneaux du responsable (2) : `annuler_creneau` permis au membre, `annuler_creneau` retiré des outils qui passent par le bouton ;
 - page « Mes réservations » (2) : origine « chat » au lieu de « page », paramètres de l'adresse transmis au serveur d'outils ;
-- page d'administration (5) : garde du responsable qui laisse passer un membre, origine « chat » au lieu de « page », paramètre en trop transmis, refus du serveur d'outils rendu comme une panne, numéro de créneau lu sans vérifier qu'il ne contient que des chiffres ;
-- écritures de la page d'administration (6) : origine « confirmation » au lieu de « page » (écriture sans clic), refus du serveur d'outils pris pour une proposition, action rendue sans passer par la table des actions en attente, champ en trop accepté en modification, puis en annulation, garde du responsable retirée.
+- page d'administration (5) : garde du responsable qui laisse passer un membre, origine « chat » au lieu de « page », paramètre en trop transmis, refus du serveur d'outils rendu comme une panne, numéro de créneau lu sans vérifier qu'il ne contient que des chiffres.
 
 Limites connues :
 

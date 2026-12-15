@@ -96,14 +96,7 @@ Elles viennent de `SPEC.md`. Chacune a un test qui la vérifie.
 | Fichier | Rôle |
 |---|---|
 | `SPEC.md` | La référence du projet |
-| `documents-club/reglement-interieur.pdf` | À indexer, après extraction et nettoyage |
-| `documents-club/consignes-securite.md` | À indexer |
-| `documents-club/fiches-sites.md` | À indexer |
-| `apps/tools-server/tests/fixtures/reglement-interieur.md` | Référence pour tester l'extraction du PDF. Ne jamais l'indexer |
-| `scripts/generer-reglement-pdf.py` | Petit outil Python, hors de l'application. Il régénère le PDF si le règlement change |
 | `.gitignore` | Écarte `.env` dès le premier commit |
-
-Ces documents sont fictifs. Ne modifie pas leur contenu sans accord : leurs valeurs doivent rester identiques aux réglages du code.
 
 ## 11. Quand t'arrêter et demander
 

@@ -1,5 +1,5 @@
 /**
- * Tests du verdict météo (SPEC.md, « Météo dans le chat », consignes CS-5).
+ * Tests du verdict météo (SPEC.md, « Météo dans le chat »).
  * Seuils et horizon viennent du jeu de réglages fixe des tests ; la météo est simulée.
  */
 import { describe, expect, it } from 'vitest';

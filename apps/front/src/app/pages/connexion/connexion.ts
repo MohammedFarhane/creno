@@ -6,7 +6,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { connexionDemandeSchema } from '@creno/shared';
-import { Api, ErreurApi, TEXTE_SERVICE_INJOIGNABLE } from '../../services/api';
+import { Api, ErreurApi, texteDeLEchec } from '../../services/api';
 import { Session } from '../../services/session';
 
 @Component({
@@ -54,7 +54,7 @@ export class Connexion {
       this.session.ouvrir(await this.api.connexion(demande.data));
       await this.routeur.navigateByUrl('/chat');
     } catch (echec) {
-      this.erreur.set(echec instanceof ErreurApi ? echec.message : TEXTE_SERVICE_INJOIGNABLE);
+      this.erreur.set(texteDeLEchec(echec));
     } finally {
       this.enCours.set(false);
     }

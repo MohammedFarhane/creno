@@ -1,23 +1,6 @@
-/* Carte d'un créneau : titre, horaires, puis une liste de détails sur deux colonnes. */
-.carte {
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--bordure);
-  border-radius: 0.5rem;
-  background: var(--fond-carte);
-}
-
+/* Carte d'un créneau : le bord rouge d'un créneau annulé, le statut, la météo. L'allure commune des cartes est dans styles.css. */
 .carte.annule {
   border-color: var(--erreur);
-}
-
-h3 {
-  margin: 0;
-  font-size: 1.0625rem;
-}
-
-.quand {
-  margin: 0 0 0.5rem;
-  color: var(--texte-doux);
 }
 
 .statut {
@@ -33,26 +16,6 @@ h3 {
 .statut.ouvert {
   background: var(--fond);
   color: var(--accent);
-}
-
-dl {
-  display: grid;
-  gap: 0.25rem;
-  margin: 0;
-}
-
-dl > div {
-  display: grid;
-  grid-template-columns: 9rem 1fr;
-  gap: 0.5rem;
-}
-
-dt {
-  color: var(--texte-doux);
-}
-
-dd {
-  margin: 0;
 }
 
 .meteo.risque dd {

@@ -45,6 +45,8 @@ describe('Page « Mes réservations »', () => {
     expect(page.querySelector('h1')!.textContent).toBe('Mes réservations');
     expect(page.querySelector('.niveau')!.textContent).toBe('Niveau : Intermédiaire');
     expect(page.querySelector('[role="status"]')!.textContent).toContain('Chargement');
+    // Le message d'erreur est déjà dans la page, vide : un lecteur d'écran annoncera son remplissage.
+    expect(page.querySelector('[role="alert"]')!.textContent).toBe('');
 
     const requete = back.expectOne('/api/mon-espace');
     expect(requete.request.method).toBe('GET');
@@ -85,6 +87,8 @@ describe('Page « Mes réservations »', () => {
     await attendre();
     expect(page.querySelector('[role="alert"]')!.textContent).toBe('Tes réservations ne peuvent pas être affichées pour le moment.');
     expect(page.querySelector('app-carte-reservation')).toBeNull();
+    // Une erreur remplace le chargement : les deux ne s'affichent jamais ensemble.
+    expect(page.querySelector('[role="status"]')).toBeNull();
   });
 
   it('réponse au mauvais format : refusée, message générique, aucune carte', async () => {

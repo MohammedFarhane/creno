@@ -94,6 +94,8 @@ describe('Page « Coûts »', () => {
     expect(page.querySelector('h1')!.textContent).toBe('Coûts du bot');
     expect(page.querySelector('.periode')!.textContent).toBe('Du lundi 14 décembre au dimanche 20 décembre');
     expect(page.querySelector('[role="status"]')!.textContent).toContain('Chargement des coûts');
+    // Le message d'erreur est déjà dans la page, vide : un lecteur d'écran annoncera son remplissage.
+    expect(page.querySelector('[role="alert"]')!.textContent).toBe('');
 
     back.expectOne(CETTE_SEMAINE).flush(REPONSE);
     await attendre();
@@ -160,6 +162,8 @@ describe('Page « Coûts »', () => {
     expect(page.querySelector('[role="alert"]')!.textContent).toBe('Une erreur est survenue. Réessaie dans un instant.');
     expect(page.querySelector('table')).toBeNull();
     expect(page.querySelector('.plafond')).toBeNull();
+    // Une erreur remplace le chargement : les deux ne s'affichent jamais ensemble.
+    expect(page.querySelector('[role="status"]')).toBeNull();
     expect(bouton('Semaine précédente').disabled).toBe(false);
   });
 

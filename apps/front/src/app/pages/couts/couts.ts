@@ -8,7 +8,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import type { CoutsReponse } from '@creno/shared';
 import { formaterDollars, formaterJour, formaterNombre } from '../../format';
 import { ajouterJours, aujourdhui, lundiDeLaSemaine } from '../../jours';
-import { Api, ErreurApi, TEXTE_SERVICE_INJOIGNABLE } from '../../services/api';
+import { Api, ErreurApi, texteDeLEchec } from '../../services/api';
 import { Session } from '../../services/session';
 
 @Component({
@@ -23,11 +23,11 @@ export class Couts {
   /** Le lundi de la semaine en cours, calculé une fois à l'ouverture. */
   private readonly lundiCourant = lundiDeLaSemaine(aujourdhui());
 
-  /** La semaine affichée : 0 pour la semaine en cours, 1 pour celle d'avant… jamais moins de 0. */
-  protected readonly semainesEnArriere = signal(0);
+  /** La semaine affichée : 0 pour la semaine en cours, -1 pour celle d'avant… jamais plus de 0. */
+  protected readonly semaine = signal(0);
 
   /** Premier jour (un lundi) et dernier jour (un dimanche) de la semaine affichée, au format AAAA-MM-JJ. */
-  private readonly du = computed(() => ajouterJours(this.lundiCourant, -7 * this.semainesEnArriere()));
+  private readonly du = computed(() => ajouterJours(this.lundiCourant, 7 * this.semaine()));
   private readonly au = computed(() => ajouterJours(this.du(), 6));
 
   /** « Du lundi 14 décembre au dimanche 20 décembre ». */
@@ -51,15 +51,12 @@ export class Couts {
     void this.charger();
   }
 
-  /** Recule d'une semaine dans le passé. */
-  protected async semainePrecedente(): Promise<void> {
-    this.semainesEnArriere.update((nombre) => nombre + 1);
-    await this.charger();
-  }
-
-  /** Avance d'une semaine. Le bouton est désactivé sur la semaine en cours : la page ne va jamais au-delà. */
-  protected async semaineSuivante(): Promise<void> {
-    this.semainesEnArriere.update((nombre) => nombre - 1);
+  /**
+   * Passe à la semaine suivante (+1) ou précédente (-1), comme sur la page d'administration. Les boutons s'en
+   * chargent : ils sont désactivés pendant la lecture, et « Semaine suivante » l'est sur la semaine en cours.
+   */
+  protected async changerSemaine(sens: 1 | -1): Promise<void> {
+    this.semaine.update((semaine) => semaine + sens);
     await this.charger();
   }
 
@@ -75,7 +72,7 @@ export class Couts {
         await this.session.terminer();
         return;
       }
-      this.erreur.set(echec instanceof ErreurApi ? echec.message : TEXTE_SERVICE_INJOIGNABLE);
+      this.erreur.set(texteDeLEchec(echec));
     }
   }
 }

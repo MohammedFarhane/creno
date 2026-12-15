@@ -96,6 +96,8 @@ describe('Page d’administration', () => {
       expect(page.querySelector('h1')!.textContent).toBe('Administration');
       expect(page.querySelector('.periode')!.textContent).toBe('Du lundi 14 décembre au dimanche 20 décembre');
       expect(page.querySelector('[role="status"]')!.textContent).toContain('Chargement des créneaux');
+      // Le message d'erreur est déjà dans la page, vide : un lecteur d'écran annoncera son remplissage.
+      expect(page.querySelector('[role="alert"]')!.textContent).toBe('');
 
       back.expectOne(PREMIERE_SEMAINE).flush(semaine([SORTIE_BEEZ, SALLE_NAMUR]));
       await attendre();
@@ -149,6 +151,8 @@ describe('Page d’administration', () => {
       await attendre();
       expect(page.querySelector('[role="alert"]')!.textContent).toBe('Ces informations ne peuvent pas être affichées pour le moment.');
       expect(page.querySelector('app-carte-creneau')).toBeNull();
+      // Une erreur remplace le chargement : les deux ne s'affichent jamais ensemble.
+      expect(page.querySelector('[role="status"]')).toBeNull();
       expect(bouton('Semaine suivante').disabled).toBe(false);
     });
 

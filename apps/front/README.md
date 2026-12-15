@@ -6,14 +6,14 @@ Front Angular de Créno. Il ne parle qu'au back, par l'API REST ; il n'appelle j
 
 | Fichier (`src/app/`) | Rôle |
 |---|---|
-| `services/api.ts` | Appels à l'API du back : connexion, session, déconnexion, nouvelle conversation, message, clic, réservations de la page « Mes réservations », créneaux et inscrits de la page d'administration, chiffres de la page « Coûts ». Chaque réponse est vérifiée avec les schémas partagés de `@creno/shared` ; chaque échec devient une `ErreurApi` avec le message du back |
+| `services/api.ts` | Appels à l'API du back : connexion, session, déconnexion, nouvelle conversation, message, clic, réservations de la page « Mes réservations », créneaux et inscrits de la page d'administration, chiffres de la page « Coûts ». Chaque réponse est vérifiée avec les schémas partagés de `@creno/shared` ; chaque échec devient une `ErreurApi` avec le message du back, que `texteDeLEchec` donne aux pages |
 | `services/session.ts` | Qui est connecté (un signal Angular), et les gardes des pages réservées : `exigerConnexion`, et `exigerResponsable` pour l'administration et les coûts (un membre revient au chat) |
 | `pages/connexion/` | Formulaire e-mail et mot de passe ; affiche le message d'erreur du back tel quel |
 | `pages/administration/` | Page d'administration, réservée au responsable : les créneaux d'une semaine du lundi au dimanche, à partir de la semaine en cours, statut compris, avec « Semaine précédente » et « Semaine suivante » (les séances déjà commencées n'apparaissent pas, et une phrase le dit), et « Voir les inscrits » sur chaque carte (nom et niveau) |
 | `pages/couts/` | Page « Coûts », réservée au responsable : « Aujourd'hui : X $ sur 2 $ » (conversations des membres seulement, comme le plafond), puis un tableau d'une semaine du lundi au dimanche (appels, tokens en entrée, tokens en sortie, coût) et son total, avec « Semaine précédente » et « Semaine suivante », jamais au-delà de la semaine en cours |
 | `pages/mon-espace/` | Page « Mes réservations », en lecture seule : le niveau, ou « Responsable », puis une carte par réservation dont la séance n'est pas terminée, sans rien sur l'annulation |
 | `pages/chat/` | Le fil de la conversation, la zone de saisie, « Nouvelle conversation ». Envoie les messages et les clics au back, affiche ses réponses, ses cartes et ses refus. Pour le responsable qui regarde les réservations d'un membre, le nom du membre précède les cartes |
-| `components/texte-progressif/` | Fait apparaître la réponse du bot lettre par lettre, en 1,5 s au plus |
+| `components/texte-progressif/` | Fait apparaître la réponse du bot lettre par lettre, en 1,5 s au plus ; le texte complet reste lisible par les lecteurs d'écran |
 | `components/carte-creneau/` | Carte d'un créneau : titre, horaires, type, lieu, niveau requis, places restantes, météo en extérieur ; statut pour le responsable seulement |
 | `components/carte-reservation/` | Carte d'une réservation : titre, horaires, type, lieu, inscription d'office, puis, dans le chat seulement, « Annulable » ou la raison écrite par le serveur d'outils. |
 | `components/boutons-confirmation/` | Proposition à confirmer : résumé et avertissements écrits par le code, heure limite, « Confirmer » et « Annuler ». Un résumé sur plusieurs lignes (annulation multiple, modification) garde ses lignes |
@@ -23,7 +23,7 @@ Front Angular de Créno. Il ne parle qu'au back, par l'API REST ; il n'appelle j
 | `app.routes.ts` | `/connexion` ouverte à tous, `/chat` et `/mon-espace` réservées, `/administration` et `/couts` réservées au responsable. L'accueil (`/`) mène au chat tant que sa page n'est pas définie ; toute autre adresse aussi |
 | `app.config.ts` | Réglages d'Angular : écoute des erreurs du navigateur, routes, client HTTP |
 
-Hors de `src/app/` : `styles.css` donne les couleurs, la police, les champs, les boutons (y compris désactivés) et les messages d'erreur communs à toutes les pages ; `Dockerfile` compile Angular puis le fait servir par nginx, sans droits d'administrateur ; `nginx.conf` sert les pages sur le port 8080 et relaie `/api` vers le back.
+Hors de `src/app/` : `styles.css` donne les couleurs, la police, les champs, les boutons (y compris désactivés) et les messages d'erreur communs à toutes les pages, ainsi que l'allure commune des deux cartes et la barre des semaines ; `Dockerfile` compile Angular puis le fait servir par nginx, sans droits d'administrateur ; `nginx.conf` sert les pages sur le port 8080 et relaie `/api` vers le back.
 
 Fichiers des tests, hors de l'application : `src/test-setup.ts` (ce que le navigateur simulé ne connaît pas : préférence d'animation, défilement) et `src/donnees-de-test.ts` (créneaux, réservations, proposition et personnes de test).
 
@@ -64,7 +64,8 @@ Non construits (développement arrêté à l'étape 2, décision du 15 décembre
 - Client HTTP d'Angular, qui utilise l'API `fetch` du navigateur (choix par défaut d'Angular 22).
 - Vérification stricte des gabarits HTML (`strictTemplates`) : une faute de frappe dans un gabarit fait échouer la compilation.
 - `zod` est déclaré dans les dépendances du front, à la même version que le paquet partagé, pour le type des schémas.
-- Tests unitaires avec Vitest, lancés par `ng test`, dans un navigateur simulé (jsdom). Le back est simulé par `HttpTestingController`, l'outil de test d'Angular. 119 tests, et 61 mutations du code (lien, garde, envoi, clic, « Nouvelle conversation » pendant un message ou un clic, refus, animation, fuseau, cartes des réservations, page « Mes réservations », page d'administration, page « Coûts »…) repérées chacune par au moins un test.
+- Tests unitaires avec Vitest, lancés par `ng test`, dans un navigateur simulé (jsdom). Le back est simulé par `HttpTestingController`, l'outil de test d'Angular. 121 tests, et 75 mutations du code (lien, garde, envoi, clic, « Nouvelle conversation » pendant un message ou un clic, refus, animation, fuseau, cartes des réservations, page « Mes réservations », page d'administration, page « Coûts », texte d'un échec, message d'erreur toujours présent…) repérées chacune par au moins un test.
+- Le CSS n'est pas vérifié par les tests : jsdom n'applique pas les styles. Un changement de style se vérifie à l'œil, dans le navigateur.
 - Dates et nombres mis en forme avec `Intl`, fourni par le navigateur : aucune bibliothèque de dates.
 - Le paquet partagé est importé compilé (`packages/shared/dist`) : compile-le avant le front.
 

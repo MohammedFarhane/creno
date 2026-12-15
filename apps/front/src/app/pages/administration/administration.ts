@@ -9,7 +9,7 @@ import { LIBELLES_NIVEAU, type CreneauAffiche, type Inscrit } from '@creno/share
 import { CarteCreneau } from '../../components/carte-creneau/carte-creneau';
 import { formaterJour } from '../../format';
 import { ajouterJours, aujourdhui, lundiDeLaSemaine } from '../../jours';
-import { Api, ErreurApi, TEXTE_SERVICE_INJOIGNABLE } from '../../services/api';
+import { Api, ErreurApi, texteDeLEchec } from '../../services/api';
 import { Session } from '../../services/session';
 
 /** Les inscrits du créneau ouvert : en cours de lecture (`inscrits` à `null`), lus, ou en échec (`erreur`). */
@@ -117,6 +117,6 @@ export class Administration {
       await this.session.terminer();
       return '';
     }
-    return echec instanceof ErreurApi ? echec.message : TEXTE_SERVICE_INJOIGNABLE;
+    return texteDeLEchec(echec);
   }
 }

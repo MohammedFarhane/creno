@@ -22,7 +22,8 @@ export function aujourdhui(): string {
 
 /**
  * Le jour situé `nombre` jours après `jour` (avant, si `nombre` est négatif), au format AAAA-MM-JJ.
- * Le calcul se fait en UTC, qui n'a pas de changement d'heure : il ne peut pas sauter ni répéter un jour.
+ * Le calcul se fait en UTC, qui n'a pas de changement d'heure : il ne peut pas sauter ni répéter un jour. Même
+ * principe qu'`ajouterJours` de `packages/server-kit/src/fuseau.ts`, côté serveurs : partir de midi UTC.
  */
 export function ajouterJours(jour: string, nombre: number): string {
   const date = new Date(`${jour}T12:00:00Z`);

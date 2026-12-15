@@ -6,7 +6,7 @@
  */
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { Api, ErreurApi, TEXTE_SERVICE_INJOIGNABLE } from './services/api';
+import { Api, ErreurApi, texteDeLEchec } from './services/api';
 import { Session } from './services/session';
 
 @Component({
@@ -35,7 +35,7 @@ export class App {
     } catch (echec) {
       if (!(echec instanceof ErreurApi && echec.statut === 401)) {
         this.erreurDeconnexion.set(
-          `La déconnexion a échoué. ${echec instanceof ErreurApi ? echec.message : TEXTE_SERVICE_INJOIGNABLE}`,
+          `La déconnexion a échoué. ${texteDeLEchec(echec)}`,
         );
         return;
       }

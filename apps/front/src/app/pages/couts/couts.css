@@ -1,7 +1,6 @@
 /* Page « Coûts » : le plafond en haut, la semaine entre ses deux boutons, puis un tableau aux chiffres alignés à droite. */
 h1 {
   margin: 0.5rem 0 0.75rem;
-  font-size: 1.5rem;
 }
 
 .plafond {
@@ -13,20 +12,6 @@ h1 {
   margin: 0.25rem 0 1rem;
   color: var(--texte-doux);
   font-size: 0.875rem;
-}
-
-.semaines {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-block-end: 1rem;
-}
-
-.periode {
-  margin: 0;
-  font-weight: 600;
 }
 
 table {

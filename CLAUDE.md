@@ -6,7 +6,7 @@ Créno est le nom du projet et de l'application. VerticalSquad Club est le nom d
 
 ## 1. À lire avant tout
 
-- Lis `SPEC.md` en entier avant d'écrire le moindre fichier. C'est la référence du projet.
+- Lis `SPEC.md` en entier avant d'écrire le moindre fichier. C'est la référence du projet. Elle reste sur le poste de l'auteur, hors de Git (décision du 15 décembre 2026) : mets-la à jour en local, ne la commite jamais.
 - Si ce fichier et `SPEC.md` se contredisent, `SPEC.md` l'emporte. Signale la contradiction.
 - Si `SPEC.md` est muet ou ambigu sur une règle métier, arrête-toi et pose la question. N'invente jamais un critère, un seuil, un délai ou un droit.
 
@@ -14,13 +14,14 @@ Créno est le nom du projet et de l'application. VerticalSquad Club est le nom d
 
 - Un apprenant en formation, seul sur le projet, qui devra relire tout le code, le tester et le présenter à un jury.
 - Il connaît JavaScript et TypeScript, et un peu Angular.
-- Son poste : Windows, Docker Desktop, Ollama installé hors Docker.
+- Son poste : Windows, Docker Desktop.
 - Écris-lui en français, avec des phrases courtes. Explique chaque terme technique la première fois.
 - Préfère toujours le code le plus simple à relire. Un code astucieux qu'il ne peut pas expliquer est un échec pour ce projet.
 
 ## 3. Méthode de travail
 
 - Avance une étape à la fois, dans l'ordre du tableau « Étapes et calendrier indicatif » de `SPEC.md`.
+- Le développement s'est arrêté à la fin de l'étape 2 (décision du 15 décembre 2026) : les étapes 3 à 6 ne sont pas construites. Corrections, tests et documentation restent possibles.
 - Avant chaque étape, propose un plan court : fichiers à écrire, ordre, tests prévus. Attends l'accord avant de coder.
 - Ne commence jamais l'étape suivante sans accord.
 - Ne construis rien de la section « Fonctionnalités à développer plus tard », même si cela semble utile.
@@ -40,8 +41,8 @@ Si une décision technique s'écarte de `SPEC.md`, propose d'abord la modificati
   - SDK Anthropic pour TypeScript
   - SDK MCP TypeScript, version 2 (`@modelcontextprotocol/server`, `@modelcontextprotocol/client`)
   - Zod 4
-  - Angular, Express, pgvector
-  - API d'Ollama pour l'indexation, API d'Open-Meteo
+  - Angular, Express
+  - API d'Open-Meteo
 - Fige la version exacte de chaque dépendance et l'identifiant exact du modèle. Note-les dans `SPEC.md`.
 - Si tu ne peux pas consulter une documentation, dis-le, et vérifie la version installée et son aide intégrée.
 
@@ -72,7 +73,7 @@ Elles viennent de `SPEC.md`. Chacune a un test qui la vérifie.
 
 - Les tests de sécurité à 100 % n'appellent pas le modèle. Ils simulent un modèle malveillant et vérifient que le code bloque.
 - Les tests utilisent une base de test, une horloge fixe, une météo simulée et Mailpit.
-- Le jeu de tests de référence appelle le vrai modèle, donc il coûte de l'argent. Annonce le coût estimé et attends l'accord avant de le lancer.
+- Tout test qui appelle le vrai modèle coûte de l'argent : annonce le coût estimé et attends l'accord avant de le lancer. Le jeu de tests de référence prévu par `SPEC.md` n'a pas été construit.
 - N'affaiblis jamais un test pour le faire passer.
 - Après trois cycles de correction sans succès, arrête-toi. Explique ce qui échoue, la cause probable et les options.
 
@@ -87,7 +88,6 @@ Elles viennent de `SPEC.md`. Chacune a un test qui la vérifie.
 ## 9. Environnement de l'utilisateur
 
 - Windows, Docker Desktop.
-- Ollama est installé hors Docker, sur le port 11434, avec le modèle `bge-m3` déjà présent.
 - Les ports 3000 et 5432 du poste sont pris par d'autres conteneurs, sans lien avec ce projet. N'y touche pas. Le front utilise le port 8080 et Mailpit le 8025.
 - La clé Anthropic est fournie par le centre de formation. L'utilisateur la place lui-même dans `.env`.
 
@@ -101,8 +101,7 @@ Elles viennent de `SPEC.md`. Chacune a un test qui la vérifie.
 ## 11. Quand t'arrêter et demander
 
 - Une règle métier manque, ou deux règles se contredisent.
-- Les documents du club et `SPEC.md` ne disent pas la même chose.
-- Tu as besoin d'un treizième outil, d'une nouvelle table ou d'une dépendance lourde.
+- Tu as besoin d'un nouvel outil (il y en a 11), d'une nouvelle table ou d'une dépendance lourde.
 - Le coût réel dépasse nettement l'estimation de `SPEC.md`.
 - Une action ne peut pas être annulée : suppression de fichiers, réécriture de l'historique Git, remise à zéro d'une base qui n'est pas celle de test.
 

@@ -30,7 +30,7 @@ Le développement s'est arrêté à la fin de l'étape 2 (décision du 15 décem
 - L'identité vient de la session, jamais d'un paramètre donné par le modèle.
 - La base ne supprime jamais rien : tout passe par des statuts.
 - Après une écriture, le code envoie lui-même les e-mails (confirmation, modification, annulation). Le modèle ne peut pas envoyer d'e-mail.
-- Un membre a droit à 20 messages par jour. Deux plafonds de coût arrêtent le bot : 0,10 $ par conversation et 2 $ par jour.
+- Un membre a droit à 20 messages par jour. Deux plafonds de coût arrêtent le bot : 0,10 $ par conversation et 2 $ par jour pour l'ensemble des membres (le responsable n'y entre pas).
 
 ## Architecture
 
@@ -61,7 +61,7 @@ Le développement s'est arrêté à la fin de l'étape 2 (décision du 15 décem
 | `apps/back` | API REST, sessions, agent et garde-fous, bouton « Confirmer » | [README](apps/back/README.md) |
 | `apps/tools-server` | Serveur MCP : outils, règles métier, météo, e-mails | [README](apps/tools-server/README.md) |
 | `packages/shared` | Formats des échanges (schémas Zod), communs au navigateur et aux serveurs | [README](packages/shared/README.md) |
-| `packages/server-kit` | Outillage des deux serveurs : journal, jeton, horloge, fuseau horaire, e-mails | [README](packages/server-kit/README.md) |
+| `packages/server-kit` | Outillage des deux serveurs : journal, jeton, horloge, fuseau horaire, e-mails, comptes de démonstration | [README](packages/server-kit/README.md) |
 | `database` | Migrations : tables, comptes et droits, lieux | [README](database/README.md) |
 
 La spécification du projet (`SPEC.md`) n'est pas publiée dans ce dépôt. Les commentaires du code y renvoient par le nom de ses sections.

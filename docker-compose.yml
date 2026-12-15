@@ -13,6 +13,8 @@ name: creno
 services:
   # Base de données de l'application. Ses données vivent dans un volume : elles survivent à un redémarrage.
   postgres:
+    # PostgreSQL 18. L'extension pgvector de cette image servait aux documents du club (étape 3, non construite) :
+    # elle n'est pas activée. L'image reste pour ne pas changer une version figée et vérifiée.
     image: pgvector/pgvector:1.0.0-pg18
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant dans .env}

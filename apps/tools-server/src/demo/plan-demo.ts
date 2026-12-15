@@ -7,7 +7,7 @@ import { ajouterJours, instantBruxelles, jourBruxelles, jourDeLaSemaine, joursEn
 import type { Espace, Niveau, TypeCreneau } from '@creno/shared';
 
 /** Un créneau prévu par le plan, prêt à être ajouté. */
-export interface CreneauPrevu {
+export interface CreneauDuPlan {
   readonly debut: Date;
   readonly fin: Date;
   readonly type: TypeCreneau;
@@ -94,7 +94,7 @@ const ATELIER_COMPLET: Modele = {
 const JOURS_AVANT_ATELIER = 2;
 
 /** Place une séance modèle un jour donné. */
-function prevoir(jour: string, modele: Modele, aRemplir = false): CreneauPrevu {
+function prevoir(jour: string, modele: Modele, aRemplir = false): CreneauDuPlan {
   return {
     ...modele,
     debut: instantBruxelles(jour, modele.debut),
@@ -118,9 +118,9 @@ function modeleDuJour(jour: string): Modele | undefined {
  *
  * @param semaines nombre de semaines couvertes, à partir d'aujourd'hui (réglage SEMAINES_DE_DEMONSTRATION).
  */
-export function planDeDemonstration(maintenant: Date, semaines: number): CreneauPrevu[] {
+export function planDeDemonstration(maintenant: Date, semaines: number): CreneauDuPlan[] {
   const aujourdhui = jourBruxelles(maintenant);
-  const prevus: CreneauPrevu[] = [];
+  const prevus: CreneauDuPlan[] = [];
 
   for (let decalage = 0; decalage < semaines * 7; decalage += 1) {
     const jour = ajouterJours(aujourdhui, decalage);

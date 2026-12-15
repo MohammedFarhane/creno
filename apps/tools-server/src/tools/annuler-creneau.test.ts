@@ -105,8 +105,8 @@ describe('vérification à blanc, puis écriture après le clic', () => {
     ]);
     expect({ creneaux: await nombreDeLignes('creneaux'), reservations: await nombreDeLignes('reservations') }).toEqual(lignes);
 
-    const recus = (await courriersRecus()).sort((a, b) => (a.a[0] ?? '').localeCompare(b.a[0] ?? ''));
-    expect(recus.map((courrier) => courrier.a)).toEqual([['lea@example.org'], ['tom@example.org']]);
+    const recus = (await courriersRecus()).sort((x, y) => (x.destinataires[0] ?? '').localeCompare(y.destinataires[0] ?? ''));
+    expect(recus.map((courrier) => courrier.destinataires)).toEqual([['lea@example.org'], ['tom@example.org']]);
     expect(recus[0]).toMatchObject({
       sujet: 'Séance annulée : Grimpe libre du dimanche',
       texte: `Bonjour Léa Martin,\n\nLe responsable du club a annulé cette séance, et donc ta réservation :\n${SALLE}.\n\nÀ bientôt,\nVerticalSquad Club`,
@@ -120,7 +120,7 @@ describe('vérification à blanc, puis écriture après le clic', () => {
     const resultat = await annuler(donnees.creneaux.pro, 'confirmation');
     expect(resultat.resume).toContain('2 réservations annulées.');
     expect(resultat.avertissements).toEqual([]);
-    const destinataires = (await courriersRecus()).map((courrier) => courrier.a[0]).sort();
+    const destinataires = (await courriersRecus()).map((courrier) => courrier.destinataires[0]).sort();
     expect(destinataires).toEqual(['chef@example.org', 'marc.petit@verticalsquad.example']);
   });
 

@@ -6,17 +6,17 @@ import { ajouterJours, jourBruxelles } from '@creno/server-kit';
 import { describe, expect, it } from 'vitest';
 import { seChevauchent } from '../rules/chevauchement.js';
 import { estExterieur, estTropLointaine } from '../rules/meteo.js';
-import { planDeDemonstration, type CreneauPrevu } from './plan-demo.js';
+import { planDeDemonstration, type CreneauDuPlan } from './plan-demo.js';
 
 const SEMAINES = 4;
 const HORIZON_JOURS = 7;
 const UNE_HEURE = 3_600_000;
 
-function plan(instant: string): CreneauPrevu[] {
+function plan(instant: string): CreneauDuPlan[] {
   return planDeDemonstration(new Date(instant), SEMAINES);
 }
 
-function cle(creneau: CreneauPrevu): string {
+function cle(creneau: CreneauDuPlan): string {
   return `${creneau.debut.toISOString()} ${creneau.site} ${creneau.espace} ${creneau.titre}`;
 }
 

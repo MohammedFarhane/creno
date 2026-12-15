@@ -9,10 +9,28 @@ import { LONGUEUR_MIN_SECRET } from '@creno/server-kit';
 
 const texteRequis = z.string().min(1);
 
-const envMigrationSchema = z.object({
+/** La base de données : commune aux trois lectures. */
+const champsBase = {
   DB_HOST: texteRequis,
   DB_PORT: z.coerce.number().int().positive().default(5432),
   DB_NAME: texteRequis,
+};
+
+/**
+ * Valide les variables avec un schéma. En cas d'erreur, le message cite seulement le nom des variables en cause,
+ * jamais leur valeur : il peut finir dans les journaux de Docker.
+ */
+function lire<T>(schema: z.ZodType<T>, source: NodeJS.ProcessEnv): T {
+  const resultat = schema.safeParse(source);
+  if (!resultat.success) {
+    const noms = [...new Set(resultat.error.issues.map((probleme) => probleme.path.join('.')))];
+    throw new Error(`Variables d'environnement manquantes ou invalides : ${noms.join(', ')} (voir .env.example).`);
+  }
+  return resultat.data;
+}
+
+const envMigrationSchema = z.object({
+  ...champsBase,
   POSTGRES_USER: texteRequis.default('postgres'),
   POSTGRES_PASSWORD: texteRequis,
   DB_BACK_PASSWORD: texteRequis,
@@ -23,25 +41,15 @@ export type EnvMigration = z.infer<typeof envMigrationSchema>;
 /**
  * Lit les variables nécessaires au programme de migration.
  *
- * En cas d'erreur, le message cite seulement le nom des variables en cause, jamais leur valeur :
- * il peut finir dans les journaux de Docker.
- *
  * @param source variables d'environnement (process.env par défaut ; les tests en passent d'autres).
  * @throws Error si une variable manque ou est invalide.
  */
 export function lireEnvMigration(source: NodeJS.ProcessEnv = process.env): EnvMigration {
-  const resultat = envMigrationSchema.safeParse(source);
-  if (!resultat.success) {
-    const noms = [...new Set(resultat.error.issues.map((probleme) => probleme.path.join('.')))];
-    throw new Error(`Variables d'environnement manquantes ou invalides : ${noms.join(', ')} (voir .env.example).`);
-  }
-  return resultat.data;
+  return lire(envMigrationSchema, source);
 }
 
 const envServeurSchema = z.object({
-  DB_HOST: texteRequis,
-  DB_PORT: z.coerce.number().int().positive().default(5432),
-  DB_NAME: texteRequis,
+  ...champsBase,
   DB_TOOLS_PASSWORD: texteRequis,
   TOKEN_SECRET: z.string().min(LONGUEUR_MIN_SECRET),
   /** Port d'écoute du serveur MCP, sur le réseau interne de Docker. */
@@ -62,18 +70,11 @@ export type EnvServeur = z.infer<typeof envServeurSchema>;
  * @throws Error qui nomme les variables en cause, jamais leur valeur.
  */
 export function lireEnvServeur(source: NodeJS.ProcessEnv = process.env): EnvServeur {
-  const resultat = envServeurSchema.safeParse(source);
-  if (!resultat.success) {
-    const noms = [...new Set(resultat.error.issues.map((probleme) => probleme.path.join('.')))];
-    throw new Error(`Variables d'environnement manquantes ou invalides : ${noms.join(', ')} (voir .env.example).`);
-  }
-  return resultat.data;
+  return lire(envServeurSchema, source);
 }
 
 const envDemoSchema = z.object({
-  DB_HOST: texteRequis,
-  DB_PORT: z.coerce.number().int().positive().default(5432),
-  DB_NAME: texteRequis,
+  ...champsBase,
   DB_TOOLS_PASSWORD: texteRequis,
 });
 export type EnvDemo = z.infer<typeof envDemoSchema>;
@@ -86,10 +87,5 @@ export type EnvDemo = z.infer<typeof envDemoSchema>;
  * @throws Error qui nomme les variables en cause, jamais leur valeur.
  */
 export function lireEnvDemo(source: NodeJS.ProcessEnv = process.env): EnvDemo {
-  const resultat = envDemoSchema.safeParse(source);
-  if (!resultat.success) {
-    const noms = [...new Set(resultat.error.issues.map((probleme) => probleme.path.join('.')))];
-    throw new Error(`Variables d'environnement manquantes ou invalides : ${noms.join(', ')} (voir .env.example).`);
-  }
-  return resultat.data;
+  return lire(envDemoSchema, source);
 }

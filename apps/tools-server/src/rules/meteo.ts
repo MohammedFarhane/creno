@@ -6,9 +6,8 @@
 import type { CritereMeteo, Espace, MeteoAffichee, Previsions } from '@creno/shared';
 import type { SeuilsMeteo } from '../config/settings.js';
 import type { Periode } from './chevauchement.js';
+import { MS_PAR_HEURE, MS_PAR_JOUR } from './delais.js';
 
-const MS_PAR_HEURE = 3_600_000;
-const MS_PAR_JOUR = 86_400_000;
 
 /** Prévision d'une heure pleine, telle qu'Open-Meteo la donne. Une valeur absente vaut null. */
 export interface HeureMeteo {

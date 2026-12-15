@@ -95,7 +95,7 @@ describe('un e-mail après chaque écriture confirmée', () => {
   it('le responsable qui réserve pour lui reçoit sa confirmation', async () => {
     await reserverPour('chef', donnees.creneaux.salleDemain, 'confirmation');
     const recus = await courriersRecus();
-    expect(recus.map((courrier) => courrier.a)).toEqual([['chef@example.org']]);
+    expect(recus.map((courrier) => courrier.destinataires)).toEqual([['chef@example.org']]);
   });
 
   it('modification : un seul e-mail, avec la nouvelle séance et celle qui est annulée', async () => {
@@ -124,7 +124,7 @@ describe('un e-mail après chaque écriture confirmée', () => {
     expect((await annulerPour('lea', { reservations: ids })).statut).toBe('annulees');
     const recus = await courriersRecus();
     expect(recus).toHaveLength(1);
-    expect(recus[0]?.a).toEqual(['lea@example.org']);
+    expect(recus[0]?.destinataires).toEqual(['lea@example.org']);
     expect(recus[0]?.sujet).toBe('2 réservations annulées');
     expect(recus[0]?.texte).toBe(`Bonjour Léa Martin,\n\nTes 2 réservations sont annulées :\n- ${SALLE}\n- ${FALAISE}${SIGNATURE}`);
   });

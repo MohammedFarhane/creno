@@ -103,8 +103,8 @@ describe('vérification à blanc, puis écriture après le clic', () => {
     });
     expect(await statutsDesReservations(reservations)).toEqual(['active', 'active']);
 
-    const recus = (await courriersRecus()).sort((a, b) => (a.a[0] ?? '').localeCompare(b.a[0] ?? ''));
-    expect(recus.map((courrier) => courrier.a)).toEqual([['lea@example.org'], ['tom@example.org']]);
+    const recus = (await courriersRecus()).sort((x, y) => (x.destinataires[0] ?? '').localeCompare(y.destinataires[0] ?? ''));
+    expect(recus.map((courrier) => courrier.destinataires)).toEqual([['lea@example.org'], ['tom@example.org']]);
     expect(recus[0]).toMatchObject({
       sujet: 'Séance modifiée : Grimpe libre du dimanche',
       texte:

@@ -39,8 +39,8 @@ const DESCRIPTION = OUTIL_MODIFIER_RESERVATION.description;
 async function lireSituation(db: Executeur, parametres: ModifierReservationParametres, membre: MembreLu): Promise<Situation> {
   const actives = await requetes.reservationsActivesDuMembre(db, membre.id);
   const creneau = await requetes.lireCreneau(db, parametres.creneauId);
-  const reservees = await requetes.seancesReservees(db, membre.id);
-  return { ancienne: actives.find((reservation) => reservation.id === parametres.reservationId), creneau, reservees };
+  // Les séances réservées sont celles des réservations actives : inutile de les relire.
+  return { ancienne: actives.find((reservation) => reservation.id === parametres.reservationId), creneau, reservees: actives };
 }
 
 /**

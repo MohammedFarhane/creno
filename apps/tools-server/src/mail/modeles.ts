@@ -3,7 +3,7 @@
  * Le modèle ne choisit ni le destinataire, ni un mot du texte (SPEC.md, « Par e-mail », et CLAUDE.md, règle n° 6).
  * Les avis aux inscrits d'un créneau annulé ou modifié par le responsable sont ici aussi.
  */
-import { decrireSeance, type SeanceADecrire } from '../tools/commun.js';
+import { decrireSeance, listerSeances, type SeanceADecrire } from '../tools/commun.js';
 
 /** Sujet et texte d'un e-mail, sans le destinataire : il est lu en base au moment de l'envoi. */
 export interface ModeleCourrier {
@@ -16,13 +16,6 @@ const SIGNATURE = 'À bientôt,\nVerticalSquad Club';
 /** Le corps commun : salutation, contenu, signature. Texte simple, sans HTML. */
 function rediger(nom: string, contenu: string): string {
   return `Bonjour ${nom},\n\n${contenu}\n\n${SIGNATURE}`;
-}
-
-/** Une séance sur une ligne ; plusieurs, une par ligne avec un tiret. */
-function listerSeances(seances: readonly SeanceADecrire[]): string {
-  return seances.length === 1
-    ? `${decrireSeance(seances[0] as SeanceADecrire)}.`
-    : seances.map((seance) => `- ${decrireSeance(seance)}`).join('\n');
 }
 
 /** Confirmation d'une réservation, envoyée après le clic (SPEC.md, « Par e-mail », étape 2). */

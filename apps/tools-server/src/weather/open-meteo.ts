@@ -5,6 +5,7 @@
  * « pas de prévision », et le verdict sera « météo inconnue ».
  */
 import * as z from 'zod';
+import { messageDErreur } from '@creno/server-kit';
 import type { HeureMeteo } from '../rules/meteo.js';
 
 /** Adresse de l'API de prévision d'Open-Meteo (https://open-meteo.com/en/docs). */
@@ -134,6 +135,6 @@ async function appelerUneFois(adresse: URL, options: OptionsOpenMeteo): Promise<
     return { type: 'reponse', resultat: lireReponse(await reponse.json()) };
   } catch (erreur) {
     // Réseau coupé, délai dépassé ou corps illisible.
-    return { type: 'passager', raison: erreur instanceof Error ? erreur.message : String(erreur) };
+    return { type: 'passager', raison: messageDErreur(erreur) };
   }
 }

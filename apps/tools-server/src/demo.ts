@@ -4,7 +4,7 @@
  * À lancer après le script des comptes du back, qui ajoute les figurants.
  */
 import { pathToFileURL } from 'node:url';
-import { creerJournal, maintenant } from '@creno/server-kit';
+import { creerJournal, maintenant, messageDErreur } from '@creno/server-kit';
 import { lireEnvDemo } from './config/env.js';
 import { SEMAINES_DE_DEMONSTRATION } from './config/settings.js';
 import { creerPoolOutils } from './db/pool.js';
@@ -29,7 +29,7 @@ async function main(): Promise<void> {
 // Lancé directement (node dist/demo.js) : on travaille. Importé (tests) : on ne fait rien.
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((erreur: unknown) => {
-    console.error(erreur instanceof Error ? erreur.message : erreur);
+    console.error(messageDErreur(erreur));
     process.exitCode = 1;
   });
 }

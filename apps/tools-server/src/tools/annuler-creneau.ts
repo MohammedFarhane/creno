@@ -83,7 +83,8 @@ async function annulerPourDeBon(parametres: AnnulerCreneauParametres, identite: 
       const inscrits = await requetes.inscritsDuCreneau(client, creneau.id);
       const membresAnnules = await requetes.annulerCreneau(client, creneau.id);
       if (membresAnnules === false) {
-        return { donnees: donneesRefus(creneau.id, { raison: 'creneau_annule', explication: 'Ce créneau est déjà annulé.' }), avis: null };
+        // Impossible sous le verrou du créneau, qui vient d'être relu ouvert ; si cela arrivait, la transaction est défaite.
+        throw new Error('Le créneau n’a pas pu être annulé : annulation abandonnée.');
       }
       const prevenus = inscrits.filter((inscrit) => membresAnnules.includes(inscrit.id));
       return { donnees: donnees('annule', creneau, membresAnnules.length), avis: avisAuxInscrits(creneau, prevenus) };

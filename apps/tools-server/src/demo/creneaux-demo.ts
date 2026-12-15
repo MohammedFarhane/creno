@@ -82,7 +82,7 @@ async function remplirAtelier(dependances: Dependances, atelierId: number): Prom
     const membreId = await requetes.idMembreParEmail(dependances.db, compte.email);
     if (membreId === undefined) {
       throw new Error(
-        `Figurant introuvable : ${compte.email}. Lancez d'abord le script des comptes (npm run demo:comptes -w @creno/back).`,
+        `Figurant introuvable : ${compte.email}. Lance d'abord le script des comptes (npm run demo:comptes -w @creno/back).`,
       );
     }
     // Identité construite par ce script, code de confiance lancé à la main : jamais par le modèle.

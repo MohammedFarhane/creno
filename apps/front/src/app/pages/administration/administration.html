@@ -1,38 +1,5 @@
-<!-- Page d'administration : la zone d'action, la semaine affichée, puis une carte par créneau et ses inscrits. -->
-<div class="haut">
-  <h1>Administration</h1>
-  <button type="button" (click)="ouvrirFormulaire(null)">Ajouter un créneau</button>
-</div>
-
-@if (zone() !== null || erreurAction() || envoiEnCours()) {
-  <section #zoneAction class="zone-action" tabindex="-1" aria-label="Action sur un créneau">
-    @if (formulaire(); as ouvert) {
-      @if (lieux(); as lieuxLus) {
-        <app-formulaire-creneau
-          [lieux]="lieuxLus"
-          [creneau]="ouvert.creneau"
-          [enCours]="envoiEnCours()"
-          (envoi)="proposerFormulaire($event)"
-          (fermeture)="fermerZone()"
-        />
-      } @else if (!erreurAction()) {
-        <p role="status">Chargement des lieux…</p>
-      }
-    } @else if (envoiEnCours()) {
-      <p role="status">Vérification en cours…</p>
-    }
-    @if (proposition(); as action) {
-      <app-boutons-confirmation [action]="action" [enCours]="clicEnCours()" (decision)="cliquer(action.id, $event)" />
-    }
-    @if (resultat(); as reponse) {
-      <p class="resultat" [class.refus]="reponse.resultat === 'refuse'">{{ reponse.texte }}</p>
-    }
-    <p class="erreur" role="alert">{{ erreurAction() }}</p>
-    @if (!formulaire()) {
-      <button type="button" class="secondaire" (click)="fermerZone()">Fermer</button>
-    }
-  </section>
-}
+<!-- Page d'administration, partie lecture : la semaine affichée, puis une carte par créneau et ses inscrits. -->
+<h1>Administration</h1>
 
 <nav class="semaines" aria-label="Semaines">
   <button type="button" class="secondaire" [disabled]="semaine() === 0 || chargement()" (click)="changerSemaine(-1)">
@@ -60,14 +27,6 @@
           >
             {{ ouverts()?.creneauId === creneau.id ? 'Masquer les inscrits' : 'Voir les inscrits' }}
           </button>
-          @if (creneau.statut === 'ouvert') {
-            <div class="actions">
-              <button type="button" class="secondaire" (click)="ouvrirFormulaire(creneau)">Modifier</button>
-              <button type="button" class="secondaire" [disabled]="envoiEnCours()" (click)="annulerCreneau(creneau.id)">
-                Annuler ce créneau
-              </button>
-            </div>
-          }
           @if (ouverts(); as ouvert) {
             @if (ouvert.creneauId === creneau.id) {
               <div class="inscrits">

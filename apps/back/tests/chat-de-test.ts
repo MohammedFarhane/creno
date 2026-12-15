@@ -42,8 +42,6 @@ export interface ChatDeTest {
   nouvelleConversation(cookie: string): Promise<Response>;
   /** Lit une page de l'API (`GET`), comme le front : par exemple `/api/mon-espace`. */
   lire(cookie: string | null, chemin: string): Promise<Response>;
-  /** Envoie un corps en `POST` à une route de l'API, avec l'origine du front par défaut. */
-  poster(cookie: string | null, chemin: string, corps: unknown, origine?: string): Promise<Response>;
   /**
    * Ajoute un créneau ouvert en salle (8 places par défaut, niveau débutant), sur une plage de 2 h jamais utilisée
    * par un autre créneau : entre le 19 et le 27 décembre 2026. Chaque test réserve ainsi sans chevauchement.
@@ -118,9 +116,6 @@ export async function demarrerChat(): Promise<ChatDeTest> {
     },
     lire(cookie, chemin) {
       return fetch(`${base}${chemin}`, { headers: cookie === null ? {} : { cookie } });
-    },
-    poster(cookie, chemin, corps, origine = ORIGINE_FRONT) {
-      return poster(chemin, cookie, corps, origine);
     },
     async creerCreneau(places = 8) {
       const jour = 19 + Math.floor(creneauxCrees / 6);

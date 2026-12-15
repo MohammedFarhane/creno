@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# Spécification : elle reste sur le poste de l'auteur, hors du dépôt (décision du 15 décembre 2026).
+SPEC.md
+
 # Dépendances et fichiers générés
 node_modules/
 dist/

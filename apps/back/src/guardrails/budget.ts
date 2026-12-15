@@ -64,6 +64,15 @@ function journeeDe(instant: Date): { debut: Date; fin: Date } {
 }
 
 /**
+ * Coût du jour de Bruxelles qui contient cet instant, pour les conversations des membres seulement :
+ * le chiffre que surveille le plafond journalier. La page « Coûts » du responsable affiche ce même chiffre.
+ */
+export async function coutDuJourDesMembres(db: pg.Pool, instant: Date): Promise<number> {
+  const { debut, fin } = journeeDe(instant);
+  return requetes.coutDesMembres(db, debut, fin);
+}
+
+/**
  * Plafonds de coût, vérifiés avant chaque appel au modèle :
  * 0,10 $ par conversation pour tous ; 2 $ par jour pour l'ensemble des conversations des membres.
  * Le responsable n'entre pas dans le plafond du jour et n'est pas arrêté par lui.
@@ -77,11 +86,8 @@ export async function limiteDeCout(db: pg.Pool, session: Session, instant: Date)
   if ((await requetes.coutDeLaConversation(db, session.conversationId)) >= PLAFOND_CONVERSATION_DOLLARS) {
     return 'cout_conversation';
   }
-  if (session.membre.profil === 'membre') {
-    const { debut, fin } = journeeDe(instant);
-    if ((await requetes.coutDesMembres(db, debut, fin)) >= PLAFOND_JOUR_DOLLARS) {
-      return 'cout_du_jour';
-    }
+  if (session.membre.profil === 'membre' && (await coutDuJourDesMembres(db, instant)) >= PLAFOND_JOUR_DOLLARS) {
+    return 'cout_du_jour';
   }
   return null;
 }

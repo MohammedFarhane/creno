@@ -10,6 +10,7 @@ import {
   confirmationDemandeSchema,
   connexionDemandeSchema,
   creneauAfficheSchema,
+  coutsParametresSchema,
   erreurReponseSchema,
   inscritSchema,
   listeInscritsParametresSchema,
@@ -231,5 +232,14 @@ describe('écritures des créneaux', () => {
     expect(modifierCreneauParametresSchema.safeParse({ creneauId: 8, nombrePlaces: 10 }).success).toBe(true);
     expect(modifierCreneauParametresSchema.safeParse({ nombrePlaces: 10 }).success).toBe(false);
     expect(modifierCreneauParametresSchema.safeParse({ creneauId: 8, statut: 'annule' }).success).toBe(false);
+  });
+});
+
+describe('page « Coûts »', () => {
+  it('deux jours au format AAAA-MM-JJ, et rien d’autre', () => {
+    expect(coutsParametresSchema.safeParse({ du: '2026-12-09', au: '2026-12-15' }).success).toBe(true);
+    expect(coutsParametresSchema.safeParse({ du: '09/12/2026', au: '2026-12-15' }).success).toBe(false);
+    expect(coutsParametresSchema.safeParse({ du: '2026-12-09' }).success).toBe(false);
+    expect(coutsParametresSchema.safeParse({ du: '2026-12-09', au: '2026-12-15', membreId: 3 }).success).toBe(false);
   });
 });

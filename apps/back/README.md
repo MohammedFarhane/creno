@@ -2,7 +2,7 @@
 
 Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne touche jamais aux créneaux ni aux réservations : il passe par le serveur d'outils.
 
-**État actuel (sous-étape 2.7a)** : connexion, sessions et nouvelle conversation ; chat et agent (Claude, boucle d'outils, garde-fous, historique, limites) ; bouton « Confirmer » (actions en attente, empreinte, clic) ; réservations vues, annulées et modifiées depuis le chat ; lieux, membres et inscrits pour le responsable, et ses créneaux ajoutés, modifiés ou annulés avec le bouton ; page « Mes réservations » ; page d'administration en lecture (créneaux de la semaine, inscrits d'un créneau) ; script des comptes de démonstration.
+**État actuel (sous-étape 2.8)** : connexion, sessions et nouvelle conversation ; chat et agent (Claude, boucle d'outils, garde-fous, historique, limites) ; bouton « Confirmer » (actions en attente, empreinte, clic) ; réservations vues, annulées et modifiées depuis le chat ; lieux, membres et inscrits pour le responsable, et ses créneaux ajoutés, modifiés ou annulés avec le bouton ; page « Mes réservations » ; page d'administration en lecture (créneaux de la semaine, inscrits d'un créneau) ; page « Coûts » du responsable (consommation du modèle jour par jour, coût du jour face au plafond) ; script des comptes de démonstration.
 
 ## Contenu actuel
 
@@ -16,6 +16,7 @@ Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne
 | `src/api/confirmation.ts` | Route `POST /api/confirmation` : 200 (effectué, abandonné ou refusé), 400 (demande mal formée), 404 (action inconnue), 503 (serveur d'outils injoignable) |
 | `src/api/mon-espace.ts` | Route `GET /api/mon-espace` de la page « Mes réservations » : `mes_reservations` appelé avec l'origine « page », sans paramètre ; 200, 401 sans session, 503 (serveur d'outils injoignable) |
 | `src/api/administration.ts` | Routes de lecture de la page d'administration, pour le responsable : `GET /api/administration/creneaux?du=…&au=…` (`lister_creneaux`) et `GET /api/administration/creneaux/:id/inscrits` (`liste_inscrits`), avec l'origine « page » ; 200, 400, 401, 403 pour un membre, 422 (refus du serveur d'outils, avec son texte), 503 |
+| `src/api/couts.ts` | Route de la page « Coûts », pour le responsable : `GET /api/administration/couts?du=…&au=…`. Lit le journal (lignes `appel_modele`) : appels, tokens et coût par jour de Bruxelles, jours vides à zéro, total, et coût du jour des membres face au plafond. Aucun outil appelé |
 | `src/confirmation/actions.ts` | Met une écriture vérifiée à blanc en attente : identifiant tiré au hasard, empreinte, 10 minutes ; la précédente est remplacée |
 | `src/confirmation/empreinte.ts` | Empreinte HMAC-SHA256 d'une action : personne, conversation, outil, paramètres |
 | `src/confirmation/clic.ts` | Traite le clic : propriétaire, délai, empreinte, liste blanche, prise de l'action, appel avec l'origine « confirmation », texte affiché |
@@ -29,19 +30,19 @@ Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne
 | `src/guardrails/input.ts` | Message reçu : 1 000 caractères au plus, aucune clé en trop |
 | `src/guardrails/tool-policy.ts` | Liste blanche des outils selon le profil, avec les paramètres permis à chaque profil, et vérification de chaque appel demandé par le modèle. Les outils du responsable n'ont de paramètres que pour lui |
 | `src/guardrails/isolation.ts` | Balises autour du message et des résultats d'outils ; leur contenu ne peut pas fermer la balise |
-| `src/guardrails/budget.ts` | Coût de chaque appel, plafonds (0,10 $ par conversation, 2 $ par jour pour les membres), 20 messages par jour, textes des limites |
+| `src/guardrails/budget.ts` | Coût de chaque appel, plafonds (0,10 $ par conversation, 2 $ par jour pour les membres), 20 messages par jour, textes des limites. `coutDuJourDesMembres` sert aussi à la page « Coûts » |
 | `src/tools-client/client-outils.ts` | Client MCP vers le serveur d'outils : une connexion, un jeton signé neuf à chaque appel |
 | `src/api/gardes.ts` | Gardes : origine vérifiée sur toute route qui écrit ; session exigée sur les routes réservées aux personnes connectées ; profil responsable exigé sur les routes de l'administration (403 pour un membre, sans appel au serveur d'outils) |
-| `src/api/commun.ts` | Commun aux routes : dépendances, lecture du cookie, journal, format des erreurs `{ erreur, message }` (schéma `erreurReponseSchema` de `@creno/shared`, que le front vérifie aussi) |
+| `src/api/commun.ts` | Commun aux routes : dépendances, lecture du cookie, journal, format des erreurs `{ erreur, message }` (schéma `erreurReponseSchema` de `@creno/shared`, que le front vérifie aussi), refus d'une demande mal formée (400, raison au journal) |
 | `src/auth/connexion.ts` | Vérification de l'e-mail et du mot de passe, compteur d'échecs et blocage |
 | `src/auth/sessions.ts` | Sessions : cookie tiré au hasard, empreinte SHA-256 en base, 8 h depuis la connexion, nouvelle conversation |
 | `src/auth/mot-de-passe.ts` | Hachage argon2id des mots de passe, et vérification |
 | `src/demo/comptes-demo.ts` | Ajoute les six comptes de démonstration, ou les remet à neuf à la relance |
 | `src/demo.ts` | Entrée du script des comptes de démonstration |
 | `src/db/pool.ts` | Connexion avec le compte `creno_back`, transactions |
-| `src/db/requetes.ts` | Requêtes écrites à l'avance : membres, connexion, sessions, journal (limites et historique) |
+| `src/db/requetes.ts` | Requêtes écrites à l'avance : membres, connexion, sessions, journal (limites, historique, consommation par jour) |
 | `src/config/env.ts` | Lit et vérifie les variables d'environnement. Une erreur cite le nom des variables, jamais leur valeur |
-| `src/config/settings.ts` | Réglages : mot de passe, session et blocage ; modèle, effort, tarifs, délais de Claude ; limites du chat et plafonds de coût ; durée du jeton ; numéro du responsable |
+| `src/config/settings.ts` | Réglages : mot de passe, session et blocage ; modèle, effort, tarifs, délais de Claude ; limites du chat et plafonds de coût ; période maximale de la page « Coûts » ; durée du jeton ; numéro du responsable |
 | `tests/back-de-test.ts` | Outils des tests : le back lancé sur un port libre avec la base de test, requêtes comme celles du front |
 | `tests/outils-de-test.ts` | Le vrai serveur d'outils lancé dans les tests, sur un port libre |
 | `tests/chat-de-test.ts` | Le back branché sur le vrai serveur d'outils, avec un faux modèle et un espion des appels d'outils |
@@ -55,6 +56,7 @@ Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne
 | `tests/creneaux.test.ts` | Créneaux du responsable dans le chat, du message au clic : ajout, modification, annulation, refus quand le créneau a changé entre-temps |
 | `tests/mon-espace.test.ts` | La page « Mes réservations » : ses seules réservations, séance en cours comprise, origine « page », paramètre glissé ignoré, 401, panne |
 | `tests/administration.test.ts` | La page d'administration : créneaux annulés compris, origine « page », période trop longue refusée par le serveur d'outils, demandes mal formées, inscrits, membre refusé (403), 401, panne |
+| `tests/couts.test.ts` | La page « Coûts » : une ligne par jour, jours vides à zéro, total ; jours de Bruxelles (appel à 0 h 30) ; appels du responsable comptés dans le tableau ; coût du jour des membres seulement, plafond de `settings.ts` ; membre refusé (403), 401 ; périodes mal formées, à l'envers ou trop longues (400) |
 | `tests/security/messages-simultanes.test.ts` | Tests à 100 % : un seul message à la fois par membre, même avec deux onglets ; garde libérée après une erreur |
 | `tests/security/confirmation.test.ts` | Tests à 100 % : aucune écriture sans clic, clics répétés ou simultanés, délai, auteur, empreinte, règles revérifiées, panne |
 | `tests/connexion.test.ts` | Connexion, blocage, sessions, nouvelle conversation et origine, en vrai HTTP, horloge figée |
@@ -108,6 +110,8 @@ Si le serveur d'outils ne répond pas, l'action redevient « en attente » et la
 
 **Coût.** Chaque appel au modèle est noté au journal avec ses tokens et son coût (0,10 $ par million de tokens en entrée, 0,50 $ en sortie ; le tarif long au-delà de 100 000 tokens en entrée). Les plafonds se lisent dans le journal. Toutes les écritures du chat au journal sont obligatoires : sans trace du coût, les plafonds ne seraient plus tenus.
 
+**Page « Coûts ».** Le back lit le journal avec son propre compte, qui a déjà le droit de le lire. Ce n'est pas une entorse à la porte unique : elle protège les créneaux et les réservations, pas le journal. La base additionne les appels jour par jour (`GROUP BY`) ; `AT TIME ZONE` range chaque appel dans son jour de Bruxelles, même s'il est déjà le lendemain en UTC. Le coût d'aujourd'hui vient de `coutDuJourDesMembres`, la fonction même que le plafond utilise : la page ne peut pas afficher un autre chiffre que celui qui arrête le bot. Le tableau, lui, compte aussi les appels du responsable.
+
 **Une seule connexion au serveur d'outils, une identité par appel.** Le SDK MCP lit le jeton au moment d'envoyer chaque requête. Chaque appel range le sien dans un `AsyncLocalStorage`, un outil de Node qui garde une valeur propre à un appel et à tout ce qu'il déclenche. Vingt appels simultanés de personnes différentes gardent chacun leur identité : un test le vérifie.
 
 **Comptes de démonstration.** Le script utilise le compte `creno_back`, seul autorisé à écrire dans la table des membres. Le mot de passe commun vient de `DEMO_PASSWORD` (12 caractères au moins) et n'est jamais affiché. À la relance, un compte absent est ajouté ; un compte présent reçoit le mot de passe actuel, et son blocage est levé. Rien n'est supprimé.
@@ -129,7 +133,7 @@ Mot de passe commun : la valeur de `DEMO_PASSWORD` dans ton `.env`.
 
 ## Tests
 
-216 tests, sans appel au vrai modèle : un faux modèle joue Claude, y compris un Claude malveillant. Le serveur d'outils est le vrai, lancé dans les tests. Docker Desktop doit être lancé : ils utilisent la même base de test que le serveur d'outils (`127.0.0.1:55432`), et le même Mailpit de test pour les e-mails envoyés après un clic.
+229 tests, sans appel au vrai modèle : un faux modèle joue Claude, y compris un Claude malveillant. Le serveur d'outils est le vrai, lancé dans les tests. Docker Desktop doit être lancé : ils utilisent la même base de test que le serveur d'outils (`127.0.0.1:55432`), et le même Mailpit de test pour les e-mails envoyés après un clic.
 
 Pour vérifier que les tests servent vraiment, des protections ont été retirées une par une. À chaque fois, au moins un test a échoué :
 
@@ -143,7 +147,8 @@ Pour vérifier que les tests servent vraiment, des protections ont été retiré
 - lectures du responsable (1) : `liste_membres` présenté au modèle d'un membre ;
 - créneaux du responsable (2) : `annuler_creneau` permis au membre, `annuler_creneau` retiré des outils qui passent par le bouton ;
 - page « Mes réservations » (2) : origine « chat » au lieu de « page », paramètres de l'adresse transmis au serveur d'outils ;
-- page d'administration (5) : garde du responsable qui laisse passer un membre, origine « chat » au lieu de « page », paramètre en trop transmis, refus du serveur d'outils rendu comme une panne, numéro de créneau lu sans vérifier qu'il ne contient que des chiffres.
+- page d'administration (5) : garde du responsable qui laisse passer un membre, origine « chat » au lieu de « page », paramètre en trop transmis, refus du serveur d'outils rendu comme une panne, numéro de créneau lu sans vérifier qu'il ne contient que des chiffres ;
+- page « Coûts » (9) : toutes les lignes du journal comptées au lieu des seuls appels au modèle, jours rangés en UTC, limite de la période décalée de un, période à l'envers acceptée, coût du jour qui compte le responsable, garde du responsable retirée, jours vides absents, tokens en sortie oubliés dans le total, plafond écrit en dur.
 
 Limites connues :
 

@@ -1,5 +1,5 @@
 /**
- * Tests de la page d'administration, partie lecture : la semaine à partir d'aujourd'hui, les boutons de semaine,
+ * Tests de la page d'administration, partie lecture : la semaine du lundi au dimanche, les boutons de semaine,
  * les cartes avec leur statut, les inscrits d'un créneau, les échecs du back.
  * SPEC.md, « Sur les pages » (décisions du 14 décembre 2026). Horloge fixée au lundi 14 décembre 2026.
  */
@@ -12,7 +12,7 @@ import { CLAIRE, SALLE_NAMUR, SORTIE_BEEZ } from '../../../donnees-de-test';
 import { Session } from '../../services/session';
 import { Administration } from './administration';
 
-/** Adresse lue pour la semaine qui commence aujourd'hui, lundi 14 décembre. */
+/** Adresse lue pour la semaine en cours, du lundi 14 au dimanche 20 décembre. */
 const PREMIERE_SEMAINE = '/api/administration/creneaux?du=2026-12-14&au=2026-12-20';
 const DEUXIEME_SEMAINE = '/api/administration/creneaux?du=2026-12-21&au=2026-12-27';
 
@@ -33,9 +33,12 @@ describe('Page d’administration', () => {
   let back: HttpTestingController;
   let navigation: ReturnType<typeof vi.spyOn>;
 
-  /** Ouvre la page pour le responsable. La lecture de la première semaine reste en attente : chaque test y répond. */
-  async function ouvrir(): Promise<void> {
-    vi.setSystemTime(new Date('2026-12-14T10:00:00+01:00'));
+  /**
+   * Ouvre la page pour le responsable, par défaut le lundi 14 décembre à 10 h.
+   * La lecture de la première semaine reste en attente : chaque test y répond.
+   */
+  async function ouvrir(instant = '2026-12-14T10:00:00+01:00'): Promise<void> {
+    vi.setSystemTime(new Date(instant));
     TestBed.configureTestingModule({
       imports: [Administration],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
@@ -102,7 +105,15 @@ describe('Page d’administration', () => {
       expect(ligne(SORTIE_BEEZ.titre).querySelector('.statut')!.textContent).toBe('Ouvert');
     });
 
-    it('« Semaine précédente » ne remonte jamais avant aujourd’hui', async () => {
+    it('ouverte un mercredi : la semaine part quand même du lundi, et la page dit que les séances commencées n’y sont pas', async () => {
+      await ouvrir('2026-12-16T10:00:00+01:00');
+      expect(page.querySelector('.periode')!.textContent).toBe('Du lundi 14 décembre au dimanche 20 décembre');
+      back.expectOne(PREMIERE_SEMAINE).flush(semaine([]));
+      await attendre();
+      expect(page.querySelector('.precision')!.textContent).toBe("Les séances déjà commencées n'apparaissent pas.");
+    });
+
+    it('« Semaine précédente » ne remonte jamais avant la semaine en cours', async () => {
       await ouvrirAvec([]);
       expect(bouton('Semaine précédente').disabled).toBe(true);
     });
@@ -118,6 +129,7 @@ describe('Page d’administration', () => {
       back.expectOne(DEUXIEME_SEMAINE).flush(semaine([]));
       await attendre();
       expect(page.querySelector('.vide')!.textContent).toBe('Aucun créneau cette semaine.');
+      expect(page.querySelector('.precision')).toBeNull(); // une semaine à venir n'a aucune séance commencée
 
       bouton('Semaine précédente').click();
       back.expectOne(PREMIERE_SEMAINE).flush(semaine([SORTIE_BEEZ]));

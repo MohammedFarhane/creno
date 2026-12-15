@@ -1,10 +1,11 @@
 <!-- En-tête commun à toutes les pages, puis la page affichée par le routeur. -->
 <header class="entete">
-  <a class="marque" routerLink="/">Créno <span>VerticalSquad Club</span></a>
+  <a class="marque" routerLink="/">Créno</a>
   @if (session.personne(); as personne) {
     <a class="lien" routerLink="/mon-espace" routerLinkActive="actif" ariaCurrentWhenActive="page">Mes réservations</a>
     @if (personne.profil === 'responsable') {
       <a class="lien" routerLink="/administration" routerLinkActive="actif" ariaCurrentWhenActive="page">Administration</a>
+      <a class="lien" routerLink="/couts" routerLinkActive="actif" ariaCurrentWhenActive="page">Coûts</a>
     }
     <p class="personne">{{ personne.nom }}</p>
     <button type="button" class="secondaire" (click)="seDeconnecter()">Se déconnecter</button>

@@ -7,6 +7,7 @@ import { routesChat } from './api/chat.js';
 import { routesConfirmation } from './api/confirmation.js';
 import { routesAdministration } from './api/administration.js';
 import { routesConnexion } from './api/connexion.js';
+import { routesCouts } from './api/couts.js';
 import { routesMonEspace } from './api/mon-espace.js';
 import { journaliser, repondreErreur, type Dependances } from './api/commun.js';
 import { exigerOrigine } from './api/gardes.js';
@@ -31,6 +32,7 @@ export function creerApplication(dependances: Dependances): Express {
   application.use('/api', routesConfirmation(dependances));
   application.use('/api', routesMonEspace(dependances));
   application.use('/api', routesAdministration(dependances));
+  application.use('/api', routesCouts(dependances));
 
   application.use('/api', (_requete, reponse) => {
     repondreErreur(reponse, 404, 'route_inconnue', 'Route inconnue.');

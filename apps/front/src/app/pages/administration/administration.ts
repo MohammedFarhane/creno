@@ -1,13 +1,14 @@
 /**
  * Page d'administration (`/administration`), réservée au responsable, partie lecture (sous-étape 2.7a) : les créneaux
- * d'une semaine, à partir d'aujourd'hui, statut compris, et les inscrits d'un créneau sur demande.
- * SPEC.md, « Sur les pages » (décisions du 14 décembre 2026). Ajouter, modifier et annuler arrivent à la 2.7b.
+ * d'une semaine du lundi au dimanche, à partir de la semaine en cours, statut compris, et les inscrits d'un créneau.
+ * SPEC.md, « Sur les pages » (décisions du 14 décembre 2026). La page est en lecture seule : le responsable écrit
+ * les créneaux par le chat.
  */
 import { Component, computed, inject, signal } from '@angular/core';
 import { LIBELLES_NIVEAU, type CreneauAffiche, type Inscrit } from '@creno/shared';
 import { CarteCreneau } from '../../components/carte-creneau/carte-creneau';
 import { formaterJour } from '../../format';
-import { ajouterJours, aujourdhui } from '../../jours';
+import { ajouterJours, aujourdhui, lundiDeLaSemaine } from '../../jours';
 import { Api, ErreurApi, TEXTE_SERVICE_INJOIGNABLE } from '../../services/api';
 import { Session } from '../../services/session';
 
@@ -28,14 +29,17 @@ export class Administration {
   private readonly api = inject(Api);
   private readonly session = inject(Session);
 
-  /** Le premier jour montré par la page : aujourd'hui, lu une fois à l'ouverture. */
-  private readonly premierJour = aujourdhui();
+  /**
+   * Le lundi de la semaine en cours, calculé une fois à l'ouverture. Les jours déjà passés de cette semaine restent
+   * vides : le serveur d'outils ne liste jamais une séance commencée.
+   */
+  private readonly lundiCourant = lundiDeLaSemaine(aujourdhui());
 
-  /** La semaine affichée : 0 pour celle qui commence aujourd'hui, 1 pour la suivante… jamais moins de 0. */
+  /** La semaine affichée : 0 pour la semaine en cours, 1 pour la suivante… jamais moins de 0. */
   protected readonly semaine = signal(0);
 
-  /** Premier et dernier jour de la semaine affichée, compris, au format AAAA-MM-JJ. */
-  private readonly du = computed(() => ajouterJours(this.premierJour, 7 * this.semaine()));
+  /** Premier jour (un lundi) et dernier jour (un dimanche) de la semaine affichée, au format AAAA-MM-JJ. */
+  private readonly du = computed(() => ajouterJours(this.lundiCourant, 7 * this.semaine()));
   private readonly au = computed(() => ajouterJours(this.du(), 6));
 
   /** « Du lundi 14 décembre au dimanche 20 décembre ». */
@@ -61,7 +65,7 @@ export class Administration {
 
   /**
    * Passe à la semaine suivante (+1) ou précédente (-1). Les boutons s'en chargent : ils sont désactivés pendant
-   * la lecture, et « Semaine précédente » l'est sur la semaine d'aujourd'hui.
+   * la lecture, et « Semaine précédente » l'est sur la semaine en cours.
    */
   protected async changerSemaine(sens: 1 | -1): Promise<void> {
     this.semaine.update((semaine) => semaine + sens);

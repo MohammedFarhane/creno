@@ -20,7 +20,8 @@ Le développement s'est arrêté à la fin de l'étape 2 (décision du 15 décem
 - réserve, modifie et annule ses propres réservations, par le chat ;
 - consulte la liste des membres et les inscrits d'un créneau ;
 - annule les réservations d'un membre ;
-- voit les créneaux de la semaine, annulés compris, et leurs inscrits sur la page « Administration », en lecture seule.
+- voit les créneaux de la semaine, annulés compris, et leurs inscrits sur la page « Administration », en lecture seule ;
+- suit la consommation du bot sur la page « Coûts » : appels au modèle, tokens et coût, jour par jour, et le coût du jour face au plafond de 2 $.
 
 **Garde-fous** :
 
@@ -56,7 +57,7 @@ Le développement s'est arrêté à la fin de l'étape 2 (décision du 15 décem
 
 | Partie | Rôle | Détails |
 |---|---|---|
-| `apps/front` | Pages : connexion, chat, « Mes réservations », administration | [README](apps/front/README.md) |
+| `apps/front` | Pages : connexion, chat, « Mes réservations », administration, coûts | [README](apps/front/README.md) |
 | `apps/back` | API REST, sessions, agent et garde-fous, bouton « Confirmer » | [README](apps/back/README.md) |
 | `apps/tools-server` | Serveur MCP : outils, règles métier, météo, e-mails | [README](apps/tools-server/README.md) |
 | `packages/shared` | Formats des échanges (schémas Zod), communs au navigateur et aux serveurs | [README](packages/shared/README.md) |
@@ -158,6 +159,8 @@ Le détail des tests de chaque partie, et des erreurs volontaires qu'ils repère
 ## Lire le journal et les coûts
 
 Chaque message, réponse du bot, appel au modèle, appel d'outil, clic, refus et erreur est noté dans la table `journal` de la base. Les secrets y sont masqués.
+
+Le plus simple : connecte-toi avec le compte du responsable et ouvre la page « Coûts » (http://localhost:8080/couts). Les requêtes ci-dessous lisent la même table directement.
 
 Coût des appels au modèle, jour par jour :
 

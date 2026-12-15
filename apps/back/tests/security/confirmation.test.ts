@@ -327,6 +327,7 @@ describe('demandes refusées avant tout traitement', () => {
 
     expect((await chat.cliquer(null, valide)).status).toBe(401);
     expect((await chat.cliquer(cookie, valide, 'http://site-pirate.example')).status).toBe(403);
+    const refusAvant = (await lignesDuJournal('refus_garde_fou')).length;
     for (const corps of [
       { actionId: action.id },
       { actionId: action.id, decision: 'oui' },
@@ -336,6 +337,10 @@ describe('demandes refusées avant tout traitement', () => {
     ]) {
       expect((await chat.cliquer(cookie, corps)).status).toBe(400);
     }
+    // Chaque corps invalide laisse au journal la raison du refus.
+    expect((await lignesDuJournal('refus_garde_fou')).slice(refusAvant)).toEqual(
+      Array(5).fill({ garde: 'entree', raison: 'confirmation_invalide' }),
+    );
     expect(chat.appelsOutils.length).toBe(avant);
     expect(await statutDe(chat, action.id)).toBe('en_attente');
   });

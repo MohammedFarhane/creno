@@ -1,7 +1,8 @@
 /**
  * Lecture et vérification des variables d'environnement du serveur d'outils.
  * Les secrets viennent de .env (par Docker Compose, ou par la configuration des tests) ; jamais du code.
- * Deux lectures : celle du programme de migration (compte administrateur) et celle du serveur MCP (compte creno_tools).
+ * Trois lectures : le programme de migration (compte administrateur), le serveur MCP et le script des créneaux de
+ * démonstration (compte creno_tools).
  */
 // Import en espace de noms, forme recommandée par Zod 4 (voir packages/shared).
 import * as z from 'zod';

@@ -1,5 +1,5 @@
 /**
- * Carte d'un créneau, affichée sous la réponse du bot (SPEC.md, « Sorties », « Dans le chat »).
+ * Carte d'un créneau, affichée sous la réponse du bot et sur la page d'administration (SPEC.md, « Sorties », « Dans le chat »).
  * Toutes les valeurs viennent du serveur d'outils, jamais du texte du modèle : places restantes et météo
  * sont celles calculées par le code. Le statut n'est montré qu'au responsable.
  */

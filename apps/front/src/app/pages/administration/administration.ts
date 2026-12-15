@@ -12,7 +12,7 @@ import { ajouterJours, aujourdhui, lundiDeLaSemaine } from '../../jours';
 import { Api, ErreurApi, TEXTE_SERVICE_INJOIGNABLE } from '../../services/api';
 import { Session } from '../../services/session';
 
-/** Les inscrits du créneau ouvert : en cours de lecture (`inscrits` vide), lus, ou en échec (`erreur`). */
+/** Les inscrits du créneau ouvert : en cours de lecture (`inscrits` à `null`), lus, ou en échec (`erreur`). */
 interface InscritsOuverts {
   readonly creneauId: number;
   readonly inscrits: readonly Inscrit[] | null;
@@ -57,7 +57,6 @@ export class Administration {
   /** Les inscrits du seul créneau ouvert, ou `null` si aucun ne l'est. */
   protected readonly ouverts = signal<InscritsOuverts | null>(null);
 
-  protected readonly libellesNiveau = LIBELLES_NIVEAU;
 
   constructor() {
     void this.charger();
@@ -91,7 +90,7 @@ export class Administration {
 
   /** Niveau d'un inscrit pour l'écran ; le responsable inscrit à sa propre séance n'en a pas. */
   protected niveau(inscrit: Inscrit): string {
-    return inscrit.niveau === null ? 'Responsable' : this.libellesNiveau[inscrit.niveau];
+    return inscrit.niveau === null ? 'Responsable' : LIBELLES_NIVEAU[inscrit.niveau];
   }
 
   /** Lit les créneaux de la semaine affichée. */

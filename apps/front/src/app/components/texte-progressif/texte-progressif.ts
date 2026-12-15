@@ -1,5 +1,5 @@
 /**
- * Fait apparaître la réponse du bot lettre par lettre, comme s'il l'écrivait (SPEC.md, « Le bot »).
+ * Fait apparaître la réponse du bot lettre par lettre, comme s'il l'écrivait (SPEC.md, « Sorties », « Dans le chat »).
  * La réponse est déjà arrivée en entier : l'effet est seulement visuel et dure 1,5 s au plus, même pour une
  * longue réponse. Si le système demande moins d'animations, le texte s'affiche d'un coup.
  */

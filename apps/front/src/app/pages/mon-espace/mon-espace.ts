@@ -1,7 +1,7 @@
 /**
  * Page « Mes réservations » (`/mon-espace`), en lecture seule : le niveau de la personne, ou « Responsable », puis
  * ses réservations dont la séance n'est pas terminée, en cartes, sans rien sur l'annulation.
- * SPEC.md, « Sur les pages » (décisions du 14 décembre 2026). Le changement de mot de passe arrive à l'étape 5.
+ * SPEC.md, « Sur les pages » (décisions du 14 décembre 2026).
  */
 import { Component, computed, inject, signal } from '@angular/core';
 import { LIBELLES_NIVEAU, type ReservationAffichee } from '@creno/shared';

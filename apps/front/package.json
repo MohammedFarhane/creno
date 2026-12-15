@@ -2,7 +2,7 @@
   "name": "@creno/front",
   "version": "0.1.0",
   "private": true,
-  "description": "Front Angular de Créno : connexion, activation, chat, page du membre, administration.",
+  "description": "Front Angular de Créno : connexion, chat, Mes réservations, administration en lecture seule, coûts.",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
@@ -14,7 +14,6 @@
     "@angular/common": "22.3.2",
     "@angular/compiler": "22.3.2",
     "@angular/core": "22.3.2",
-    "@angular/forms": "22.3.2",
     "@angular/platform-browser": "22.3.2",
     "@angular/router": "22.3.2",
     "@creno/shared": "0.1.0",

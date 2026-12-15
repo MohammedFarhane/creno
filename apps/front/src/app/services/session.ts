@@ -38,7 +38,7 @@ export class Session {
  * il le demande au back, qui lit le cookie, puis le retient. `null` si personne n'est connecté, ou si le back
  * ne répond pas.
  */
-async function personneConnectee(session: Session, api: Api): Promise<SessionInfo | null> {
+async function trouverPersonneConnectee(session: Session, api: Api): Promise<SessionInfo | null> {
   const connue = session.personne();
   if (connue !== null) {
     return connue;
@@ -61,7 +61,7 @@ export const exigerConnexion: CanActivateFn = async () => {
   const api = inject(Api);
   const routeur = inject(Router);
 
-  if ((await personneConnectee(session, api)) === null) {
+  if ((await trouverPersonneConnectee(session, api)) === null) {
     return routeur.parseUrl('/connexion');
   }
   return true;
@@ -77,7 +77,7 @@ export const exigerResponsable: CanActivateFn = async () => {
   const api = inject(Api);
   const routeur = inject(Router);
 
-  const personne = await personneConnectee(session, api);
+  const personne = await trouverPersonneConnectee(session, api);
   if (personne === null) {
     return routeur.parseUrl('/connexion');
   }

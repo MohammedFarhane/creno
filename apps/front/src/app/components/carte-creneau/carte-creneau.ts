@@ -40,15 +40,14 @@ export class CarteCreneau {
 
   /** Les prévisions en une ligne : « 5 à 8 °C · pluie 0 mm (0,4 mm les 24 h avant) · humidité 85 % au plus · vent 20 km/h au plus ». */
   protected readonly previsions = computed(() => {
-    const p = this.creneau().meteo?.previsions;
-    if (!p) {
+    const previsions = this.creneau().meteo?.previsions;
+    if (!previsions) {
       return null;
     }
-    const n = formaterNombre;
-    return (
-      `${n(p.temperatureMinC)} à ${n(p.temperatureMaxC)} °C · ` +
-      `pluie ${n(p.pluieSeanceMm)} mm (${n(p.pluie24hAvantMm)} mm les 24 h avant) · ` +
-      `humidité ${n(p.humiditeMaxPourcent)} % au plus · vent ${n(p.ventMaxKmh)} km/h au plus`
-    );
+    const temperature = `${formaterNombre(previsions.temperatureMinC)} à ${formaterNombre(previsions.temperatureMaxC)} °C`;
+    const pluie = `pluie ${formaterNombre(previsions.pluieSeanceMm)} mm (${formaterNombre(previsions.pluie24hAvantMm)} mm les 24 h avant)`;
+    const humidite = `humidité ${formaterNombre(previsions.humiditeMaxPourcent)} % au plus`;
+    const vent = `vent ${formaterNombre(previsions.ventMaxKmh)} km/h au plus`;
+    return `${temperature} · ${pluie} · ${humidite} · ${vent}`;
   });
 }

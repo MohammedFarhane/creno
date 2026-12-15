@@ -6,7 +6,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { LIBELLES_NIVEAU, type ReservationAffichee } from '@creno/shared';
 import { CarteReservation } from '../../components/carte-reservation/carte-reservation';
-import { Api, ErreurApi, TEXTE_SERVICE_INJOIGNABLE } from '../../services/api';
+import { Api, ErreurApi, texteDeLEchec } from '../../services/api';
 import { Session } from '../../services/session';
 
 @Component({
@@ -47,7 +47,7 @@ export class MonEspace {
         await this.session.terminer();
         return;
       }
-      this.erreur.set(echec instanceof ErreurApi ? echec.message : TEXTE_SERVICE_INJOIGNABLE);
+      this.erreur.set(texteDeLEchec(echec));
     }
   }
 }

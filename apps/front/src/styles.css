@@ -1,4 +1,4 @@
-/* Styles communs à toute l'application : couleurs, police, champs, boutons, messages d'erreur. Volontairement sobres. */
+/* Styles communs à toute l'application : couleurs, police, champs, boutons, messages d'erreur, semaines, cartes. Volontairement sobres. */
 :root {
   --texte: #1f2933;
   --texte-doux: #52606d;
@@ -82,8 +82,62 @@ button:disabled {
   margin: 0;
 }
 
+/* Les deux boutons de semaine et la période entre eux (pages d'administration et « Coûts »). */
+.semaines {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block-end: 1rem;
+}
+
+.periode {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* Cartes d'un créneau et d'une réservation : même allure ; chaque carte ajoute ses détails dans son propre fichier. */
+.carte {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--bordure);
+  border-radius: 0.5rem;
+  background: var(--fond-carte);
+}
+
+.carte h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.carte .quand {
+  margin: 0 0 0.5rem;
+  color: var(--texte-doux);
+}
+
+/* Les détails sur deux colonnes : le nom à gauche, la valeur à droite. */
+.carte dl {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+}
+
+.carte dl > div {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: 0.5rem;
+}
+
+.carte dt {
+  color: var(--texte-doux);
+}
+
+.carte dd {
+  margin: 0;
+}
+
 /* Cache un texte à l'écran tout en le laissant aux lecteurs d'écran. */
-.visuellement-cache:where(:not(:focus-within, :active)) {
+.visuellement-cache {
   position: absolute !important;
   clip-path: inset(50%) !important;
   overflow: hidden !important;

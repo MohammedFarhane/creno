@@ -5,7 +5,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Api, ErreurApi, TEXTE_REPONSE_INATTENDUE, TEXTE_SERVICE_INJOIGNABLE } from './api';
+import { Api, ErreurApi, TEXTE_REPONSE_INATTENDUE, TEXTE_SERVICE_INJOIGNABLE, texteDeLEchec } from './api';
 
 const LEA = { nom: 'Léa Martin', profil: 'membre', niveau: 'intermediaire' } as const;
 
@@ -133,5 +133,15 @@ describe('Api', () => {
     expect(requete.request.body).toBeNull();
     requete.flush(null, { status: 204, statusText: 'No Content' });
     await expect(promesse).resolves.toBeUndefined();
+  });
+});
+
+describe('texteDeLEchec', () => {
+  it('reprend le texte écrit par le back', () => {
+    expect(texteDeLEchec(new ErreurApi(503, 'service_indisponible', 'Réessaie plus tard.'))).toBe('Réessaie plus tard.');
+  });
+
+  it('donne le message générique pour tout autre échec, sans montrer son texte technique', () => {
+    expect(texteDeLEchec(new TypeError('fetch failed'))).toBe(TEXTE_SERVICE_INJOIGNABLE);
   });
 });

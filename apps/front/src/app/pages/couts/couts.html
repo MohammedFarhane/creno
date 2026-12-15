@@ -12,16 +12,15 @@
 }
 
 <nav class="semaines" aria-label="Semaines">
-  <button type="button" class="secondaire" [disabled]="chargement()" (click)="semainePrecedente()">Semaine précédente</button>
+  <button type="button" class="secondaire" [disabled]="chargement()" (click)="changerSemaine(-1)">Semaine précédente</button>
   <p class="periode">{{ periode() }}</p>
-  <button type="button" class="secondaire" [disabled]="semainesEnArriere() === 0 || chargement()" (click)="semaineSuivante()">
+  <button type="button" class="secondaire" [disabled]="semaine() === 0 || chargement()" (click)="changerSemaine(1)">
     Semaine suivante
   </button>
 </nav>
 
-@if (erreur()) {
-  <p class="erreur" role="alert">{{ erreur() }}</p>
-} @else if (couts(); as lus) {
+<p class="erreur" role="alert">{{ erreur() }}</p>
+@if (couts(); as lus) {
   <table>
     <caption>Appels au modèle, jour par jour</caption>
     <thead>
@@ -54,6 +53,6 @@
       </tr>
     </tfoot>
   </table>
-} @else {
+} @else if (!erreur()) {
   <p role="status">Chargement des coûts…</p>
 }

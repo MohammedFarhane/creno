@@ -1,0 +1,6 @@
+<!--
+  Deux copies du texte : la complète pour les lecteurs d'écran, lue une seule fois ;
+  la partie animée pour les yeux, cachée aux lecteurs d'écran pour qu'ils ne lisent pas chaque lettre.
+-->
+<span class="visuellement-cache">{{ texte() }}</span>
+<span class="anime" aria-hidden="true">{{ affiche() }}</span>

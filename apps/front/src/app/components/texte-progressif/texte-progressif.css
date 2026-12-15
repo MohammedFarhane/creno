@@ -1,0 +1,4 @@
+/* Texte progressif : les retours à la ligne de la réponse du bot restent visibles. */
+.anime {
+  white-space: pre-wrap;
+}

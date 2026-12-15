@@ -24,7 +24,7 @@ import { BoutonsConfirmation } from '../../components/boutons-confirmation/bouto
 import { CarteCreneau } from '../../components/carte-creneau/carte-creneau';
 import { CarteReservation } from '../../components/carte-reservation/carte-reservation';
 import { TexteProgressif } from '../../components/texte-progressif/texte-progressif';
-import { Api, ErreurApi, TEXTE_SERVICE_INJOIGNABLE } from '../../services/api';
+import { Api, ErreurApi, texteDeLEchec } from '../../services/api';
 import { Session } from '../../services/session';
 
 /**
@@ -188,7 +188,7 @@ export class Chat {
       await this.session.terminer();
       return;
     }
-    this.ajouter({ type: 'refus', texte: echec instanceof ErreurApi ? echec.message : TEXTE_SERVICE_INJOIGNABLE });
+    this.ajouter({ type: 'refus', texte: texteDeLEchec(echec) });
   }
 
   private ajouter(entree: Entree): void {

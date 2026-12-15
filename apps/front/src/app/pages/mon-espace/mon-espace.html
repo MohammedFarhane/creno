@@ -2,9 +2,8 @@
 <h1>Mes réservations</h1>
 <p class="niveau">{{ niveau() }}</p>
 
-@if (erreur()) {
-  <p class="erreur" role="alert">{{ erreur() }}</p>
-} @else if (reservations(); as liste) {
+<p class="erreur" role="alert">{{ erreur() }}</p>
+@if (reservations(); as liste) {
   @if (liste.length === 0) {
     <p class="vide">Tu n'as aucune réservation en cours ou à venir.</p>
   } @else {
@@ -14,6 +13,6 @@
       }
     </ul>
   }
-} @else {
+} @else if (!erreur()) {
   <p role="status">Chargement de tes réservations…</p>
 }

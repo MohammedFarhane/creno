@@ -51,6 +51,14 @@ export class ErreurApi extends Error {
   }
 }
 
+/**
+ * Le texte à montrer pour un échec d'appel : celui écrit par le back, ou le message générique quand le back n'a pas
+ * répondu (ou pas dans la forme commune des erreurs).
+ */
+export function texteDeLEchec(echec: unknown): string {
+  return echec instanceof ErreurApi ? echec.message : TEXTE_SERVICE_INJOIGNABLE;
+}
+
 /** Les appels à l'API, un par route du back. */
 @Injectable({ providedIn: 'root' })
 export class Api {

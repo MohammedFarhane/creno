@@ -16,15 +16,8 @@ const LETTRES_PAR_PAS_MIN = 2;
 
 @Component({
   selector: 'app-texte-progressif',
-  // Deux copies du texte : la complète pour les lecteurs d'écran, lue une seule fois ;
-  // la partie animée pour les yeux, cachée aux lecteurs d'écran pour qu'ils ne lisent pas chaque lettre.
-  template: `<span class="visuellement-cache">{{ texte() }}</span
-    ><span class="anime" aria-hidden="true">{{ affiche() }}</span>`,
-  styles: `
-    .anime {
-      white-space: pre-wrap;
-    }
-  `,
+  templateUrl: './texte-progressif.html',
+  styleUrl: './texte-progressif.css',
 })
 export class TexteProgressif {
   /** Le texte complet. */

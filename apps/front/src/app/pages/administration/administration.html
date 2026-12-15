@@ -12,9 +12,8 @@
   <p class="precision">Les séances déjà commencées n'apparaissent pas.</p>
 }
 
-@if (erreur()) {
-  <p class="erreur" role="alert">{{ erreur() }}</p>
-} @else if (creneaux(); as liste) {
+<p class="erreur" role="alert">{{ erreur() }}</p>
+@if (creneaux(); as liste) {
   @if (liste.length === 0) {
     <p class="vide">Aucun créneau cette semaine.</p>
   } @else {
@@ -55,6 +54,6 @@
       }
     </ul>
   }
-} @else {
+} @else if (!erreur()) {
   <p role="status">Chargement des créneaux…</p>
 }

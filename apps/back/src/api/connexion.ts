@@ -12,6 +12,7 @@ import {
   NOM_COOKIE_SESSION,
   nouvelleConversation,
   ouvrirSession,
+  type Session,
 } from '../auth/sessions.js';
 import { DUREE_BLOCAGE_MINUTES, ECHECS_AVANT_BLOCAGE } from '../config/settings.js';
 import * as requetes from '../db/requetes.js';
@@ -92,6 +93,6 @@ export function routesConnexion(dependances: Dependances): Router {
 }
 
 /** Ce que le front sait de la personne connectée : ni identifiant, ni e-mail, ni numéro de conversation. */
-function infoSession(session: ReturnType<typeof sessionDe>): SessionInfo {
+function infoSession(session: Session): SessionInfo {
   return { nom: session.membre.nom, profil: session.membre.profil, niveau: session.membre.niveau };
 }

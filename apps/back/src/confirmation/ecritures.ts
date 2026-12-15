@@ -38,106 +38,88 @@ export interface LectureEcriture {
 }
 
 /**
- * Lit le résultat d'un outil qui écrit. Rend `undefined` pour un outil qui n'écrit pas, `null` pour un résultat
- * qui ne respecte pas le format partagé (erreur à journaliser par l'appelant).
+ * Lit le résultat d'un outil qui écrit. Rend `null` pour un résultat qui ne respecte pas le format partagé (erreur
+ * à journaliser par l'appelant), ou pour un outil qui n'écrit pas : l'appelant vérifie d'abord `estUneEcriture`.
  *
  * @param parametres les paramètres validés de l'appel, tels que le back les a envoyés.
  */
-export function lireEcriture(outil: string, contenu: unknown, parametres: Record<string, unknown>): LectureEcriture | null | undefined {
+export function lireEcriture(outil: string, contenu: unknown, parametres: Record<string, unknown>): LectureEcriture | null {
   switch (outil) {
     case OUTIL_RESERVER.nom: {
       const lecture = reserverResultatSchema.safeParse(contenu);
-      if (!lecture.success) {
-        return null;
-      }
-      const { statut, resume, avertissements, raisonRefus } = lecture.data;
-      return {
-        statut: statut === 'reservee' ? 'ecrite' : statut,
-        statutOutil: statut,
-        resume,
-        avertissements,
-        raisonRefus,
-        texteRefus: `${resume} Rien n’a été réservé.`,
-        parametresDuClic: parametres,
-      };
+      return lecture.success ? versLecture(lecture.data, 'reservee', 'Rien n’a été réservé.', parametres) : null;
     }
     case OUTIL_MODIFIER_RESERVATION.nom: {
       const lecture = modifierReservationResultatSchema.safeParse(contenu);
-      if (!lecture.success) {
-        return null;
-      }
-      const { statut, resume, avertissements, raisonRefus } = lecture.data;
-      return {
-        statut: statut === 'modifiee' ? 'ecrite' : statut,
-        statutOutil: statut,
-        resume,
-        avertissements,
-        raisonRefus,
-        texteRefus: `${resume} Rien n’a été modifié : ta réservation actuelle est gardée.`,
-        parametresDuClic: parametres,
-      };
+      const rienFait = 'Rien n’a été modifié : ta réservation actuelle est gardée.';
+      return lecture.success ? versLecture(lecture.data, 'modifiee', rienFait, parametres) : null;
     }
     case OUTIL_ANNULER_RESERVATION.nom: {
       const lecture = annulerReservationResultatSchema.safeParse(contenu);
       if (!lecture.success) {
         return null;
       }
-      const { statut, resume, avertissements, raisonRefus, reservationIds, membreVise } = lecture.data;
-      return {
-        statut: statut === 'annulees' ? 'ecrite' : statut,
-        statutOutil: statut,
-        resume,
-        avertissements,
-        raisonRefus,
-        // Pour une réservation qui n'est plus active, le serveur écrit déjà « Rien n'est annulé. ».
-        texteRefus: raisonRefus === 'reservation_introuvable' ? resume : `${resume} Rien n’a été annulé.`,
-        parametresDuClic:
-          membreVise === null ? { reservations: reservationIds } : { reservations: reservationIds, membreViseId: membreVise.id },
-      };
+      const { reservationIds, membreVise, raisonRefus, resume } = lecture.data;
+      const parametresDuClic =
+        membreVise === null ? { reservations: reservationIds } : { reservations: reservationIds, membreViseId: membreVise.id };
+      const ecriture = versLecture(lecture.data, 'annulees', 'Rien n’a été annulé.', parametresDuClic);
+      // Pour une réservation qui n'est plus active, le serveur écrit déjà « Rien n'est annulé. ».
+      return raisonRefus === 'reservation_introuvable' ? { ...ecriture, texteRefus: resume } : ecriture;
     }
-    // Les trois écritures du responsable sur un créneau : le clic rejoue les paramètres vérifiés à blanc.
-    case OUTIL_AJOUTER_CRENEAU.nom:
-      return lireEcritureCreneau(ajouterCreneauResultatSchema.safeParse(contenu), 'ajoute', 'Rien n’a été ajouté.', parametres);
-    case OUTIL_MODIFIER_CRENEAU.nom:
-      return lireEcritureCreneau(modifierCreneauResultatSchema.safeParse(contenu), 'modifie', 'Rien n’a été modifié.', parametres);
-    case OUTIL_ANNULER_CRENEAU.nom:
-      return lireEcritureCreneau(annulerCreneauResultatSchema.safeParse(contenu), 'annule', 'Rien n’a été annulé.', parametres);
+    case OUTIL_AJOUTER_CRENEAU.nom: {
+      const lecture = ajouterCreneauResultatSchema.safeParse(contenu);
+      return lecture.success ? versLecture(lecture.data, 'ajoute', 'Rien n’a été ajouté.', parametres) : null;
+    }
+    case OUTIL_MODIFIER_CRENEAU.nom: {
+      const lecture = modifierCreneauResultatSchema.safeParse(contenu);
+      return lecture.success ? versLecture(lecture.data, 'modifie', 'Rien n’a été modifié.', parametres) : null;
+    }
+    case OUTIL_ANNULER_CRENEAU.nom: {
+      const lecture = annulerCreneauResultatSchema.safeParse(contenu);
+      return lecture.success ? versLecture(lecture.data, 'annule', 'Rien n’a été annulé.', parametres) : null;
+    }
     default:
-      return undefined;
+      return null;
   }
 }
 
-/** Le résultat commun aux trois écritures d'un créneau, tel que le schéma partagé l'a lu. */
-type LectureCreneau =
-  | {
-      readonly success: true;
-      readonly data: { statut: string; resume: string; avertissements: string[]; raisonRefus: string | null };
-    }
-  | { readonly success: false };
+/** Ce que les résultats des six outils qui écrivent ont en commun. */
+interface ResultatEcriture {
+  readonly statut: string;
+  readonly resume: string;
+  readonly avertissements: readonly string[];
+  readonly raisonRefus: string | null;
+}
 
 /**
- * Ramène le résultat d'une écriture de créneau à la forme commune.
- * @param statutEcrit le statut rendu après le clic : `ajoute`, `modifie` ou `annule`.
+ * Ramène le résultat d'une écriture à la forme commune.
+ *
+ * @param statutEcrit le statut que l'outil rend une fois l'écriture faite : `reservee`, `modifiee`, `annulees`,
+ *   `ajoute`, `modifie` ou `annule`. Les autres sont « à confirmer » (vérification à blanc) ou un refus.
  * @param rienFait la phrase ajoutée au résumé d'un refus après le clic.
+ * @param parametresDuClic les paramètres que le bouton rejouera.
  */
-function lireEcritureCreneau(
-  lecture: LectureCreneau,
+function versLecture(
+  resultat: ResultatEcriture,
   statutEcrit: string,
   rienFait: string,
-  parametres: Record<string, unknown>,
-): LectureEcriture | null {
-  if (!lecture.success) {
-    return null;
+  parametresDuClic: Record<string, unknown>,
+): LectureEcriture {
+  let statut: LectureEcriture['statut'] = 'a_confirmer';
+  if (resultat.statut === statutEcrit) {
+    statut = 'ecrite';
+  } else if (resultat.statut === 'refusee' || resultat.statut === 'refuse') {
+    // Les réservations rendent « refusee », les créneaux « refuse ».
+    statut = 'refusee';
   }
-  const { statut, resume, avertissements, raisonRefus } = lecture.data;
   return {
-    statut: statut === statutEcrit ? 'ecrite' : statut === 'refuse' ? 'refusee' : 'a_confirmer',
-    statutOutil: statut,
-    resume,
-    avertissements,
-    raisonRefus,
-    texteRefus: `${resume} ${rienFait}`,
-    parametresDuClic: parametres,
+    statut,
+    statutOutil: resultat.statut,
+    resume: resultat.resume,
+    avertissements: resultat.avertissements,
+    raisonRefus: resultat.raisonRefus,
+    texteRefus: `${resultat.resume} ${rienFait}`,
+    parametresDuClic,
   };
 }
 

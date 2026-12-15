@@ -119,7 +119,7 @@ describe('sans les comptes de démonstration', () => {
     ({ dependances, fermer } = ouvrirDependances(SANS_METEO));
     figerHorloge(MAINTENANT_TEST);
     await expect(ajouterCreneauxDemo(dependances, maintenant(), SEMAINES)).rejects.toThrow(
-      /Figurant introuvable : marc\.petit@verticalsquad\.example\. Lancez d'abord le script des comptes/,
+      /Figurant introuvable : marc\.petit@verticalsquad\.example\. Lance d'abord le script des comptes/,
     );
   });
 });

@@ -4,7 +4,7 @@
  * n'est encore inscrit. SPEC.md, « Le responsable et ses créneaux » (décisions du 14 décembre 2026).
  */
 import type { McpServer, CallToolResult } from '@modelcontextprotocol/server';
-import { instantBruxelles, maintenant, type Identite } from '@creno/server-kit';
+import { maintenant, type Identite } from '@creno/server-kit';
 import {
   ajouterCreneauParametresSchema,
   ajouterCreneauResultatSchema,
@@ -14,59 +14,23 @@ import {
   type AjouterCreneauResultat,
   type Niveau,
 } from '@creno/shared';
-import { dansUneTransaction, type Executeur } from '../db/pool.js';
+import { dansUneTransaction } from '../db/pool.js';
 import * as requetes from '../db/requetes.js';
-import type { ValeursCreneau } from '../db/requetes.js';
-import { verifierCreneauPrevu, type RefusCreneau } from '../rules/creneau.js';
-import { decrireSeance, proteger, resultat, verifierResponsable, type Dependances, type SeanceADecrire } from './commun.js';
+import type { RefusCreneau } from '../rules/creneau.js';
+import {
+  decrireSeance,
+  preparerCreneau,
+  proteger,
+  resultat,
+  verifierResponsable,
+  type CreneauPret,
+  type Dependances,
+} from './commun.js';
 
 export const NOM_OUTIL = OUTIL_AJOUTER_CRENEAU.nom;
 
-/** Les champs complets d'un créneau, tels que le responsable les donne : jour et heures de Bruxelles. */
-export type ChampsCreneau = AjouterCreneauParametres;
-
-/** Un créneau prêt à écrire : ses valeurs en base, et de quoi le décrire. */
-export interface CreneauPret {
-  readonly valeurs: ValeursCreneau;
-  readonly seance: SeanceADecrire;
-}
-
-/**
- * Prépare un créneau à partir de ses champs, puis applique les règles d'un créneau prévu (`rules/creneau.ts`).
- * Le décalage horaire est calculé ici, par le code, jamais par le modèle (SPEC.md, « Outils », décision du
- * 14 décembre 2026). Sert aussi à `modifier_creneau` : un créneau modifié suit les mêmes règles qu'un créneau ajouté.
- *
- * @param reservationsActives 0 pour un ajout ; pour une modification, les réservations actives du créneau.
- * @returns le créneau prêt, ou le premier refus.
- */
-export async function preparerCreneau(
-  champs: ChampsCreneau,
-  db: Executeur,
-  instant: Date,
-  reservationsActives: number,
-): Promise<{ readonly ok: true; readonly pret: CreneauPret } | { readonly ok: false; readonly refus: RefusCreneau }> {
-  const lieu = await requetes.lireLieu(db, champs.lieuId);
-  if (lieu === undefined) {
-    return { ok: false, refus: { raison: 'lieu_introuvable', explication: 'Ce lieu n’existe pas : choisis-en un dans la liste des lieux.' } };
-  }
-  const valeurs: ValeursCreneau = {
-    debut: instantBruxelles(champs.jour, champs.heureDebut),
-    fin: instantBruxelles(champs.jour, champs.heureFin),
-    type: champs.type,
-    titre: champs.titre,
-    lieuId: lieu.id,
-    niveauRequis: champs.niveauRequis,
-    nombrePlaces: champs.nombrePlaces,
-  };
-  const refus = verifierCreneauPrevu({ ...valeurs, espace: lieu.espace }, instant, reservationsActives);
-  if (refus !== null) {
-    return { ok: false, refus };
-  }
-  return { ok: true, pret: { valeurs, seance: { ...valeurs, site: lieu.site, espace: lieu.espace } } };
-}
-
 /** « niveau Débutant, 8 places » : la fin de la description d'un créneau dans un résumé. */
-export function decrireNiveauEtPlaces(niveauRequis: Niveau, nombrePlaces: number): string {
+function decrireNiveauEtPlaces(niveauRequis: Niveau, nombrePlaces: number): string {
   return `niveau ${LIBELLES_NIVEAU[niveauRequis]}, ${nombrePlaces} ${nombrePlaces === 1 ? 'place' : 'places'}`;
 }
 

@@ -9,7 +9,7 @@ import nodemailer from 'nodemailer';
 /** Un e-mail prêt à partir, en texte simple. */
 export interface Courrier {
   /** Adresse du destinataire, lue en base par l'appelant : jamais fournie par le modèle. */
-  readonly a: string;
+  readonly destinataire: string;
   readonly sujet: string;
   readonly texte: string;
 }
@@ -97,7 +97,7 @@ export function creerPoste(reglages: ReglagesPoste): Poste {
         async () => {
           await transport.sendMail({
             from: reglages.expediteur,
-            to: courrier.a,
+            to: courrier.destinataire,
             subject: courrier.sujet,
             text: courrier.texte,
             signal: AbortSignal.timeout(reglages.delaiMaxMs),

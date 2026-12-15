@@ -36,9 +36,17 @@ export function coutAppel(
   const tokensEntree = usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0);
   const tokensSortie = usage.output_tokens;
   const tarif = tokensEntree > TARIFS_MODELE.seuilTokensEntree ? TARIFS_MODELE.long : TARIFS_MODELE.normal;
+  // Les tarifs sont donnés par million de tokens.
   const dollars = (tokensEntree * tarif.entree + tokensSortie * tarif.sortie) / 1_000_000;
-  // Six décimales, comme la colonne cout_dollars du journal.
-  return { tokensEntree, tokensSortie, coutDollars: Math.round(dollars * 1_000_000) / 1_000_000 };
+  return { tokensEntree, tokensSortie, coutDollars: arrondirDollars(dollars) };
+}
+
+/**
+ * Arrondit un montant à six décimales, comme la colonne `cout_dollars` du journal. Additionner des nombres à
+ * virgule laisse des restes (0,1 + 0,2 = 0,30000000000000004) : l'arrondi les efface.
+ */
+export function arrondirDollars(dollars: number): number {
+  return Math.round(dollars * 1_000_000) / 1_000_000;
 }
 
 /** Limites qui arrêtent le bot (SPEC.md, « Gestion des erreurs et limites d'exécution »). */

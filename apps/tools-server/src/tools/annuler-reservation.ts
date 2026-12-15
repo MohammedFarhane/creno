@@ -22,8 +22,8 @@ import { repondreApresEcriture, TEXTES_ECHEC_EMAIL, type Avis } from '../mail/en
 import { modeleAnnulation, modeleAvisAnnulation } from '../mail/modeles.js';
 import { deciderAnnulation, type Bloquee, type Choix, type DecisionAnnulation } from '../rules/annulation.js';
 import {
-  decrireSeance,
   lirePersonnes,
+  listerSeances,
   proteger,
   resultat,
   TEXTES_NON_ANNULABLE,
@@ -177,9 +177,8 @@ function resumer(statut: 'a_confirmer' | 'annulees', reservations: readonly Rese
     const pour = membreVise === null ? '' : ` pour ${membreVise.nom}`;
     debut = nombre === 1 ? `Annulé${pour}` : `${nombre} réservations annulées${pour}`;
   }
-  return nombre === 1
-    ? `${debut} : ${decrireSeance(reservations[0] as ReservationLue)}.`
-    : `${debut} :\n${reservations.map((reservation) => `- ${decrireSeance(reservation)}`).join('\n')}`;
+  // Une séance reste sur la ligne du début ; plusieurs vont à la ligne, une par ligne.
+  return `${debut} :${nombre === 1 ? ' ' : '\n'}${listerSeances(reservations)}`;
 }
 
 /** Une réservation demandée qui reste : « « Mur du samedi soir », samedi 12 décembre 2026, de 18:00 à 20:00 : … ». */

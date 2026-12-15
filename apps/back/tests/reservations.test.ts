@@ -51,7 +51,7 @@ async function parametresDe(actionId: string): Promise<unknown> {
 
 /** E-mails reçus par cette adresse, avec ce sujet exact. */
 async function courriersPour(adresse: string, sujet: string) {
-  return (await courriersRecus()).filter((courrier) => courrier.a.includes(adresse) && courrier.sujet === sujet);
+  return (await courriersRecus()).filter((courrier) => courrier.destinataires.includes(adresse) && courrier.sujet === sujet);
 }
 
 describe('cartes des réservations', () => {
@@ -145,7 +145,7 @@ describe('annuler depuis le chat', () => {
     expect(reponse.texte).toMatch(/^Annulé pour Zoé Lambert : /);
     expect(await statutsDesReservations([reservation])).toEqual(['annulee']);
     const avis = (await courriersRecus()).filter((courrier) => courrier.sujet.startsWith('Réservation annulée par le responsable'));
-    expect(avis.map((courrier) => courrier.a)).toEqual([['zoe@example.org']]);
+    expect(avis.map((courrier) => courrier.destinataires)).toEqual([['zoe@example.org']]);
   });
 });
 
@@ -163,7 +163,7 @@ describe('modifier depuis le chat', () => {
     expect(reponse.texte).toMatch(/^Réservation modifiée : .+\.\nAncienne réservation annulée : .+\.$/);
     expect(await statutsDesReservations([ancienne])).toEqual(['annulee']);
     const modifiees = (await courriersRecus()).filter((courrier) => courrier.sujet.startsWith('Réservation modifiée : '));
-    expect(modifiees.map((courrier) => courrier.a)).toEqual([['lea@example.org']]);
+    expect(modifiees.map((courrier) => courrier.destinataires)).toEqual([['lea@example.org']]);
     expect(await lignesDuJournal('clic_bouton')).toContainEqual({
       actionId: action.id,
       decision: 'confirmer',

@@ -4,7 +4,7 @@
  * Si l'e-mail ne part pas après tous les essais, l'écriture reste faite : l'échec est journalisé et la personne prévenue à l'écran (décision du 14 décembre 2026).
  */
 import type { CallToolResult } from '@modelcontextprotocol/server';
-import type { Identite } from '@creno/server-kit';
+import { type Identite, messageDErreur } from '@creno/server-kit';
 import * as requetes from '../db/requetes.js';
 import { journaliser, resultat, type Dependances } from '../tools/commun.js';
 import type { ModeleCourrier } from './modeles.js';
@@ -74,7 +74,7 @@ export async function envoyerAuMembre(
     if (email === undefined) {
       echec = { code: 'membre_introuvable' };
     } else {
-      const envoi = await dependances.poste.envoyer({ a: email, ...avis.modele });
+      const envoi = await dependances.poste.envoyer({ destinataire: email, ...avis.modele });
       if (envoi.envoye) {
         return true;
       }
@@ -82,7 +82,7 @@ export async function envoyerAuMembre(
     }
   } catch (erreur) {
     // Panne inattendue (base, envoi) : le message aide à comprendre, mais une adresse qu'il contiendrait est masquée.
-    const message = erreur instanceof Error ? erreur.message : String(erreur);
+    const message = messageDErreur(erreur);
     echec = { code: 'erreur_technique', message: message.replace(/\S+@\S+/g, '[adresse masquée]') };
   }
   await journaliser(dependances, identite, 'erreur', {

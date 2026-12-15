@@ -48,6 +48,10 @@ export type ContenuAppelOutil = z.infer<typeof contenuAppelOutilSchema>;
 export async function relireHistorique(db: pg.Pool, conversationId: string, maxMessages: number): Promise<Anthropic.MessageParam[]> {
   const lignes = await requetes.lireConversation(db, conversationId);
 
+  // On garde les `maxMessages` derniers messages (reçus et réponses ; les appels d'outils ne comptent pas), puis on
+  // avance jusqu'au premier message reçu : l'historique commence toujours par la personne. Exemple avec maxMessages = 2
+  // et les lignes [reçu, réponse, reçu, outil, réponse] : les messages sont aux positions 0, 1, 2 et 4 ; les deux
+  // derniers commencent à la position 2, un message reçu : l'historique part de là.
   const positionsDesMessages = lignes.flatMap((ligne, position) => (ligne.type === 'appel_outil' ? [] : [position]));
   let debut = positionsDesMessages[Math.max(0, positionsDesMessages.length - maxMessages)] ?? lignes.length;
   while (debut < lignes.length && lignes[debut]?.type !== 'message_recu') {

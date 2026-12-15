@@ -21,8 +21,7 @@ import type { CreneauLu, MembreListeLu } from '../db/requetes.js';
 import { repondreApresAvisAuxInscrits, TEXTES_ECHEC_EMAIL, type AvisInscrits } from '../mail/envoyer.js';
 import { modeleAvisCreneauModifie } from '../mail/modeles.js';
 import { avertissementsInscrits, verifierCreneauModifiable, type InscritAVerifier, type RefusCreneau } from '../rules/creneau.js';
-import { preparerCreneau, type CreneauPret } from './ajouter-creneau.js';
-import { decrireSeance, proteger, resultat, verifierResponsable, type Dependances } from './commun.js';
+import { decrireSeance, preparerCreneau, proteger, resultat, verifierResponsable, type CreneauPret, type Dependances } from './commun.js';
 
 export const NOM_OUTIL = OUTIL_MODIFIER_CRENEAU.nom;
 
@@ -134,8 +133,11 @@ async function modifierPourDeBon(parametres: ModifierCreneauParametres, identite
       if (!decision.ok) {
         return { donnees: donneesRefus(parametres.creneauId, decision.refus), avis: null };
       }
-      // Le créneau est verrouillé et vient d'être relu ouvert : la modification ne peut pas manquer sa ligne.
-      await requetes.modifierCreneau(client, decision.avant.id, decision.apres.valeurs);
+      const modifie = await requetes.modifierCreneau(client, decision.avant.id, decision.apres.valeurs);
+      if (!modifie) {
+        // Impossible sous le verrou du créneau, qui vient d'être relu ouvert ; si cela arrivait, la transaction est défaite.
+        throw new Error('Le créneau n’a pas pu être modifié : modification abandonnée.');
+      }
       return { donnees: donnees('modifie', decision), avis: avisAuxInscrits(decision) };
     },
   );

@@ -12,7 +12,7 @@ Ce paquet n'est jamais importé par le front : il dépend de Node.js.
 | `src/fuseau.ts` | Heure de Bruxelles : dates au format ISO avec décalage pour le modèle, minuit d'un jour local, instant d'une heure locale un jour donné et heure locale d'un instant, jour de la semaine, horaires en français pour les résumés. Juste aux changements d'heure ; jour de Bruxelles d'un instant, jour plus tard, nombre de jours entre deux dates. |
 | `src/horloge.ts` | Le seul endroit où le code serveur lit l'heure (`maintenant()`). Les tests la figent (`figerHorloge`) et l'avancent (`avancerHorloge`) |
 | `src/jeton.ts` | Jeton signé que le back joint à chaque appel du serveur d'outils : identité, profil, origine (`chat`, `page` ou `confirmation`), durée courte |
-| `src/journal.ts` | Ajout d'une ligne dans la table `journal`, par une requête paramétrée, après masquage des secrets |
+| `src/journal.ts` | Ajout d'une ligne dans la table `journal`, par une requête paramétrée, après masquage des secrets ; `messageDErreur`, le texte d'une erreur attrapée |
 | `src/courrier.ts` | Envoi d'un e-mail déjà écrit, par SMTP (bibliothèque `nodemailer`), en plusieurs essais avec un délai maximal. Aucun texte métier |
 | `src/index.ts` | Point d'entrée : réexporte les six fichiers |
 
@@ -41,7 +41,7 @@ La durée (60 secondes selon la SPEC) n'est pas écrite ici : chaque serveur la 
 
 ## Tests
 
-51 tests. Ceux du jeton jouent le rôle d'un attaquant : chaque jeton falsifié doit être refusé. Ceux de l'envoi d'e-mail vérifient le nombre d'essais, la pause et le code d'erreur gardé sans le message ; l'envoi réussi vers Mailpit est vérifié par les tests du serveur d'outils.
+53 tests. Ceux du jeton jouent le rôle d'un attaquant : chaque jeton falsifié doit être refusé. Ceux de l'envoi d'e-mail vérifient le nombre d'essais, la pause et le code d'erreur gardé sans le message ; l'envoi réussi vers Mailpit est vérifié par les tests du serveur d'outils.
 
 Pour vérifier que ces tests servent vraiment, chaque protection a été retirée une fois du code ; à chaque fois, au moins un test a échoué. La vérification contre la vraie table `journal` se trouve dans les tests du serveur d'outils (`tests/security/droits-base.test.ts`).
 

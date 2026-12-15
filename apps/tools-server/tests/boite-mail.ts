@@ -5,7 +5,7 @@
 
 /** Un e-mail tel que Mailpit l'a reçu. */
 export interface CourrierRecu {
-  readonly a: string[];
+  readonly destinataires: string[];
   readonly de: string;
   readonly sujet: string;
   readonly texte: string;
@@ -57,7 +57,7 @@ export async function courriersRecus(): Promise<CourrierRecu[]> {
   for (const id of ids) {
     const message = await lireJson<MessageMailpit>(`/message/${id}`);
     courriers.push({
-      a: message.To.map((destinataire) => destinataire.Address),
+      destinataires: message.To.map((destinataire) => destinataire.Address),
       de: message.From.Address,
       sujet: message.Subject,
       texte: message.Text.replaceAll('\r\n', '\n').trimEnd(),

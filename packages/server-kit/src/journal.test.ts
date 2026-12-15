@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { figerHorloge, retablirHorloge } from './horloge.js';
-import { creerJournal, masquerSecrets, type Requeteur } from './journal.js';
+import { creerJournal, masquerSecrets, messageDErreur, type Requeteur } from './journal.js';
 
 interface Appel {
   texte: string;
@@ -119,6 +119,8 @@ describe('masquerSecrets', () => {
     expect(
       masquerSecrets({
         motDePasse: 'Grimpe-2026!',
+        password: 'p',
+        DB_BACK_PASSWORD: 'q',
         mot_de_passe_hache: 'x',
         jeton_activation: 'y',
         TOKEN_SECRET: 'z',
@@ -127,6 +129,8 @@ describe('masquerSecrets', () => {
       }),
     ).toEqual({
       motDePasse: '[masqué]',
+      password: '[masqué]',
+      DB_BACK_PASSWORD: '[masqué]',
       mot_de_passe_hache: '[masqué]',
       jeton_activation: '[masqué]',
       TOKEN_SECRET: '[masqué]',
@@ -166,5 +170,16 @@ describe('masquerSecrets', () => {
     const origine = { motDePasse: 'Grimpe-2026!' };
     masquerSecrets(origine);
     expect(origine.motDePasse).toBe('Grimpe-2026!');
+  });
+});
+
+describe('messageDErreur', () => {
+  it('rend le message d’une Error, sans le préfixe « Error: »', () => {
+    expect(messageDErreur(new Error('connexion refusée'))).toBe('connexion refusée');
+  });
+
+  it('rend le texte de tout autre objet lancé', () => {
+    expect(messageDErreur('délai dépassé')).toBe('délai dépassé');
+    expect(messageDErreur(404)).toBe('404');
   });
 });

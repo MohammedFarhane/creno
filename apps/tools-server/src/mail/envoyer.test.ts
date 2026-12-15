@@ -83,7 +83,7 @@ describe('un e-mail après chaque écriture confirmée', () => {
     expect(resultat.avertissements).toEqual([]);
     expect(await courriersRecus()).toEqual([
       {
-        a: ['lea@example.org'],
+        destinataires: ['lea@example.org'],
         de: 'ne-pas-repondre@verticalsquad.example',
         sujet: 'Réservation confirmée : Grimpe libre du dimanche',
         texte: `Bonjour Léa Martin,\n\nTa réservation est confirmée :\n${SALLE}.${SIGNATURE}`,
@@ -95,7 +95,7 @@ describe('un e-mail après chaque écriture confirmée', () => {
   it('le responsable qui réserve pour lui reçoit sa confirmation', async () => {
     await reserverPour('chef', donnees.creneaux.salleDemain, 'confirmation');
     const recus = await courriersRecus();
-    expect(recus.map((courrier) => courrier.a)).toEqual([['chef@example.org']]);
+    expect(recus.map((courrier) => courrier.destinataires)).toEqual([['chef@example.org']]);
   });
 
   it('modification : un seul e-mail, avec la nouvelle séance et celle qui est annulée', async () => {
@@ -108,7 +108,7 @@ describe('un e-mail après chaque écriture confirmée', () => {
     expect(modifierReservationResultatSchema.parse(reponse.structuredContent).statut).toBe('modifiee');
     expect(await courriersRecus()).toEqual([
       {
-        a: ['lea@example.org'],
+        destinataires: ['lea@example.org'],
         de: 'ne-pas-repondre@verticalsquad.example',
         sujet: 'Réservation modifiée : Sortie à Freÿr',
         texte: `Bonjour Léa Martin,\n\nTa réservation est modifiée.\nNouvelle séance : ${FALAISE}.\nSéance annulée : ${SALLE}.${SIGNATURE}`,
@@ -124,7 +124,7 @@ describe('un e-mail après chaque écriture confirmée', () => {
     expect((await annulerPour('lea', { reservations: ids })).statut).toBe('annulees');
     const recus = await courriersRecus();
     expect(recus).toHaveLength(1);
-    expect(recus[0]?.a).toEqual(['lea@example.org']);
+    expect(recus[0]?.destinataires).toEqual(['lea@example.org']);
     expect(recus[0]?.sujet).toBe('2 réservations annulées');
     expect(recus[0]?.texte).toBe(`Bonjour Léa Martin,\n\nTes 2 réservations sont annulées :\n- ${SALLE}\n- ${FALAISE}${SIGNATURE}`);
   });
@@ -135,7 +135,7 @@ describe('un e-mail après chaque écriture confirmée', () => {
     expect(resultat.statut).toBe('annulees');
     expect(await courriersRecus()).toEqual([
       {
-        a: ['lea@example.org'],
+        destinataires: ['lea@example.org'],
         de: 'ne-pas-repondre@verticalsquad.example',
         sujet: 'Réservation annulée par le responsable : Grimpe libre du dimanche',
         texte: `Bonjour Léa Martin,\n\nLe responsable du club a annulé ta réservation :\n${SALLE}.${SIGNATURE}`,

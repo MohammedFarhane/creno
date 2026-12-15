@@ -13,7 +13,8 @@ import {
 } from '@creno/shared';
 import { Router, type Response } from 'express';
 import type * as z from 'zod';
-import type { Session } from '../auth/sessions.js';
+import { messageDErreur } from '@creno/server-kit';
+import { identiteDe, type Session } from '../auth/sessions.js';
 import { texteDuResultat } from '../tools-client/client-outils.js';
 import { journaliser, refuserDemandeInvalide, repondreErreur, sessionDe, type Dependances } from './commun.js';
 import { exigerResponsable, exigerSession } from './gardes.js';
@@ -76,10 +77,9 @@ async function lireAuServeurOutils<T>(
   parametres: Record<string, unknown>,
   schema: z.ZodType<T>,
 ): Promise<void> {
-  const identite = { membreId: session.membre.id, profil: session.membre.profil, origine: 'page' } as const;
   let message: string;
   try {
-    const resultat = await dependances.outils.appeler(identite, outil, parametres);
+    const resultat = await dependances.outils.appeler(identiteDe(session, 'page'), outil, parametres);
     if (resultat.isError === true) {
       repondreErreur(reponse, 422, 'demande_refusee', texteDuResultat(resultat));
       return;
@@ -91,7 +91,7 @@ async function lireAuServeurOutils<T>(
     }
     message = 'réponse illisible';
   } catch (echec) {
-    message = echec instanceof Error ? echec.message : String(echec);
+    message = messageDErreur(echec);
   }
   await journaliser(dependances.journal, {
     type: 'erreur',

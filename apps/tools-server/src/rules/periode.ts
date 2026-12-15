@@ -3,8 +3,8 @@
  * Sans période : 7 jours à partir de maintenant. Au plus 31 jours par demande. Réglages dans settings.ts.
  */
 import { ajouterJours, debutDuJourBruxelles, jourBruxelles, joursEntre } from '@creno/server-kit';
+import { MS_PAR_JOUR } from './delais.js';
 
-const MS_PAR_JOUR = 86_400_000;
 
 /** Durées lues dans les réglages (`PERIODE_LISTER_CRENEAUX`). */
 export interface ReglagePeriode {

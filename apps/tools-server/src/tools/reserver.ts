@@ -20,10 +20,10 @@ import { modeleReservation } from '../mail/modeles.js';
 import { CRENEAU_INTROUVABLE, deciderReservation, type RefusReservation } from '../rules/reservation.js';
 import {
   avertissementsReservation,
+  lirePersonnes,
   decrireSeance,
   meteoDeLaSeance,
   proteger,
-  refuserMembreInconnu,
   resultat,
   verifierProfil,
   type Dependances,
@@ -67,11 +67,12 @@ export async function reserver(
   if (interdit !== null) {
     return interdit;
   }
-  const membre = await requetes.lireMembre(dependances.db, identite.membreId);
-  // Le profil lu en base doit être celui du jeton : un jeton ancien ne donne pas un profil qui a changé.
-  if (membre === undefined || membre.profil !== identite.profil) {
-    return refuserMembreInconnu(NOM_OUTIL, identite, membre !== undefined, dependances);
+  // La personne du jeton, relue en base. `reserver` n'a pas de membre visé : on réserve toujours pour soi.
+  const personnes = await lirePersonnes(NOM_OUTIL, identite, undefined, dependances);
+  if (!personnes.ok) {
+    return personnes.refus;
   }
+  const membre = personnes.acteur;
   return identite.origine === 'confirmation'
     ? reserverPourDeBon(parametres.creneauId, membre, identite, dependances)
     : verifierABlanc(parametres.creneauId, membre, identite, dependances);

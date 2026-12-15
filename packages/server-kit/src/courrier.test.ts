@@ -75,7 +75,7 @@ describe('creerPoste', () => {
       essaisMax: 3,
       pauseMs: 0,
     });
-    const envoi = await poste.envoyer({ a: 'lea.martin@example.org', sujet: 'Essai', texte: 'Essai' });
+    const envoi = await poste.envoyer({ destinataire: 'lea.martin@example.org', sujet: 'Essai', texte: 'Essai' });
     expect(envoi.envoye).toBe(false);
     expect(envoi.essais).toBe(3);
   });

@@ -4,6 +4,7 @@
  * rappelé à chaque message (SPEC.md, « Gestion des erreurs et limites d'exécution »).
  */
 import { maintenant } from '@creno/server-kit';
+import { MS_PAR_MINUTE } from '../rules/delais.js';
 import type { HeureMeteo } from '../rules/meteo.js';
 import type { Coordonnees, ResultatPrevisions } from './open-meteo.js';
 
@@ -31,7 +32,7 @@ export function creerMemoireMeteo(
       const cle = `${coordonnees.latitude.toFixed(5)},${coordonnees.longitude.toFixed(5)}`;
       const instant = maintenant().getTime();
       const gardee = memoire.get(cle);
-      if (gardee !== undefined && instant - gardee.chargeeA < dureeMinutes * 60_000) {
+      if (gardee !== undefined && instant - gardee.chargeeA < dureeMinutes * MS_PAR_MINUTE) {
         return { ok: true, heures: gardee.heures };
       }
       const resultat = await charger(coordonnees);

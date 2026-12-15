@@ -3,11 +3,12 @@
  * la vérification du profil et de la personne concernée, et la protection contre les erreurs techniques.
  */
 import type { CallToolResult } from '@modelcontextprotocol/server';
-import { decrireHoraire, type Identite, type Journal, type Poste } from '@creno/server-kit';
+import { decrireHoraire, instantBruxelles, type Identite, type Journal, messageDErreur, type Poste } from '@creno/server-kit';
 import {
   LIBELLES_CRITERE_METEO,
   LIBELLES_ESPACE,
   LIBELLES_TYPE_CRENEAU,
+  type AjouterCreneauParametres,
   type Espace,
   type MeteoAffichee,
   type Profil,
@@ -15,9 +16,11 @@ import {
 } from '@creno/shared';
 import type pg from 'pg';
 import { DELAI_ANNULATION_HEURES } from '../config/settings.js';
+import type { Executeur } from '../db/pool.js';
 import * as requetes from '../db/requetes.js';
-import type { CreneauLu, MembreLu } from '../db/requetes.js';
+import type { CreneauLu, MembreLu, ValeursCreneau } from '../db/requetes.js';
 import type { RaisonNonAnnulable } from '../rules/annulation.js';
+import { verifierCreneauPrevu, type RefusCreneau } from '../rules/creneau.js';
 import { commenceDansMoinsDe } from '../rules/delais.js';
 import { estExterieur } from '../rules/meteo.js';
 import type { SourceMeteo } from '../weather/memoire.js';
@@ -78,7 +81,7 @@ export async function proteger(
   } catch (erreur) {
     await journaliser(dependances, identite, 'erreur', {
       outil,
-      message: erreur instanceof Error ? erreur.message : String(erreur),
+      message: messageDErreur(erreur),
     });
     return refus('Erreur technique du serveur d’outils. Réessaie dans un moment.');
   }
@@ -111,7 +114,7 @@ export async function journaliser(
  *
  * @param existe vrai si un membre porte bien l'identifiant du jeton.
  */
-export async function refuserMembreInconnu(
+async function refuserMembreInconnu(
   outil: string,
   identite: Identite,
   existe: boolean,
@@ -207,6 +210,57 @@ export function decrireSeance(seance: SeanceADecrire): string {
     `« ${seance.titre} » (${LIBELLES_TYPE_CRENEAU[seance.type].toLowerCase()}), ` +
     `${decrireHoraire(seance.debut, seance.fin)}, ${seance.site}, ${LIBELLES_ESPACE[seance.espace].toLowerCase()}`
   );
+}
+
+/**
+ * Une ou plusieurs séances, pour un résumé ou un e-mail : une séance sur une ligne, terminée par un point ;
+ * plusieurs, une par ligne avec un tiret.
+ */
+export function listerSeances(seances: readonly SeanceADecrire[]): string {
+  return seances.length === 1
+    ? `${decrireSeance(seances[0] as SeanceADecrire)}.`
+    : seances.map((seance) => `- ${decrireSeance(seance)}`).join('\n');
+}
+
+/** Un créneau prêt à écrire : ses valeurs en base, et de quoi le décrire. */
+export interface CreneauPret {
+  readonly valeurs: ValeursCreneau;
+  readonly seance: SeanceADecrire;
+}
+
+/**
+ * Prépare un créneau à partir de ses champs, puis applique les règles d'un créneau prévu (`rules/creneau.ts`).
+ * Le décalage horaire est calculé ici, par le code, jamais par le modèle (SPEC.md, « Outils », décision du
+ * 14 décembre 2026). Sert à `ajouter_creneau` et à `modifier_creneau` : un créneau modifié suit les mêmes règles
+ * qu'un créneau ajouté. Les champs sont ceux que le responsable donne : jour et heures de Bruxelles.
+ *
+ * @param reservationsActives 0 pour un ajout ; pour une modification, les réservations actives du créneau.
+ * @returns le créneau prêt, ou le premier refus.
+ */
+export async function preparerCreneau(
+  champs: AjouterCreneauParametres,
+  db: Executeur,
+  instant: Date,
+  reservationsActives: number,
+): Promise<{ readonly ok: true; readonly pret: CreneauPret } | { readonly ok: false; readonly refus: RefusCreneau }> {
+  const lieu = await requetes.lireLieu(db, champs.lieuId);
+  if (lieu === undefined) {
+    return { ok: false, refus: { raison: 'lieu_introuvable', explication: 'Ce lieu n’existe pas : choisis-en un dans la liste des lieux.' } };
+  }
+  const valeurs: ValeursCreneau = {
+    debut: instantBruxelles(champs.jour, champs.heureDebut),
+    fin: instantBruxelles(champs.jour, champs.heureFin),
+    type: champs.type,
+    titre: champs.titre,
+    lieuId: lieu.id,
+    niveauRequis: champs.niveauRequis,
+    nombrePlaces: champs.nombrePlaces,
+  };
+  const refus = verifierCreneauPrevu({ ...valeurs, espace: lieu.espace }, instant, reservationsActives);
+  if (refus !== null) {
+    return { ok: false, refus };
+  }
+  return { ok: true, pret: { valeurs, seance: { ...valeurs, site: lieu.site, espace: lieu.espace } } };
 }
 
 /** Pourquoi une réservation ne peut plus être annulée, en clair (SPEC.md, « Annuler et modifier »). */

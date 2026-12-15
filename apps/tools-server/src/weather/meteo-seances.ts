@@ -40,16 +40,16 @@ export async function meteoDesSeances(
     }
   }
 
-  const previsions = new Map<string, HeureMeteo[] | null>(
-    await Promise.all(
-      [...aCharger].map(async ([cleLieu, coordonnees]) => {
-        const resultat = await source.previsions(coordonnees);
-        if (!resultat.ok) {
-          await signalerPanne(resultat.raison, coordonnees);
-        }
-        return [cleLieu, resultat.ok ? resultat.heures : null] as const;
-      }),
-    ),
+  // Une demande par lieu, toutes en même temps : Promise.all attend la dernière. Un échec donne null.
+  const previsions = new Map<string, HeureMeteo[] | null>();
+  await Promise.all(
+    [...aCharger].map(async ([cleLieu, coordonnees]) => {
+      const resultat = await source.previsions(coordonnees);
+      if (!resultat.ok) {
+        await signalerPanne(resultat.raison, coordonnees);
+      }
+      previsions.set(cleLieu, resultat.ok ? resultat.heures : null);
+    }),
   );
 
   const meteo = new Map<number, MeteoAffichee | null>();

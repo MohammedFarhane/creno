@@ -25,14 +25,14 @@ Non construits (développement arrêté à l'étape 2, décision du 15 décembre
 | `src/security/identite.ts` | Vérifie le jeton signé (avec `server-kit`) avant toute requête MCP ; refus 401 et ligne au journal |
 | `src/tools/lister-creneaux.ts` | Outil `lister_creneaux` : créneaux non commencés de la période, places restantes, météo ; annulés visibles du responsable seulement |
 | `src/tools/reserver.ts` | Outil `reserver`, pour un membre ou le responsable (pour lui-même) : vérification à blanc, ou écriture si l'origine est `confirmation`, toutes les règles revérifiées dans une transaction |
-| `src/tools/commun.ts` | Commun aux outils : dépendances, forme des réponses, vérification du profil (et du responsable, d'après le jeton puis la base), personne qui agit et membre visé par le responsable, description d'une séance, erreurs techniques journalisées |
+| `src/tools/commun.ts` | Commun aux outils : dépendances, forme des réponses, vérification du profil (et du responsable, d'après le jeton puis la base), personne qui agit et membre visé par le responsable, description d'une ou plusieurs séances, préparation d'un créneau du responsable (jour et heures de Bruxelles convertis par le code, règles d'un créneau prévu), erreurs techniques journalisées |
 | `src/tools/mes-reservations.ts` | Outil `mes_reservations` : réservations actives dont la séance n'est pas terminée (une séance en cours reste jusqu'à sa fin, non annulable), pour la personne ou, pour le responsable, pour un membre ; pour chacune, annulable ou non. Sert au chat et à la page « Mes réservations » |
 | `src/tools/annuler-reservation.ts` | Outil `annuler_reservation` : une, plusieurs ou toutes les réservations à venir ; vérification à blanc, ou écriture si l'origine est `confirmation`, règles revérifiées dans une transaction |
 | `src/tools/modifier-reservation.ts` | Outil `modifier_reservation` : remplace une réservation par une autre séance ; après le clic, nouvelle réservation et annulation de l'ancienne dans une seule transaction |
 | `src/tools/lister-lieux.ts` | Outil `lister_lieux`, réservé au responsable : les 7 lieux, avec leur numéro, pour placer un créneau |
 | `src/tools/liste-membres.ts` | Outil `liste_membres`, réservé au responsable : numéro, nom et niveau des membres, jamais l'e-mail |
 | `src/tools/liste-inscrits.ts` | Outil `liste_inscrits`, réservé au responsable : numéro, nom et niveau des inscrits d'un créneau (réservations actives) |
-| `src/tools/ajouter-creneau.ts` | Outil `ajouter_creneau`, réservé au responsable : jour et heures de Bruxelles convertis par le code, règles d'un créneau prévu, écriture après le clic. Prépare aussi le créneau final de `modifier_creneau` |
+| `src/tools/ajouter-creneau.ts` | Outil `ajouter_creneau`, réservé au responsable : jour et heures de Bruxelles convertis par le code, règles d'un créneau prévu, écriture après le clic. |
 | `src/tools/modifier-creneau.ts` | Outil `modifier_creneau`, réservé au responsable : seulement ce qui change ; réservations gardées, avertissement pour les inscrits rendus non conformes ; après le clic, écriture sous le verrou du créneau, puis e-mail à chaque inscrit |
 | `src/tools/annuler-creneau.ts` | Outil `annuler_creneau`, réservé au responsable : créneau et réservations actives passés en « annulé » dans une transaction, puis e-mail à chaque inscrit |
 | `src/rules/creneau.ts` | Règles d'un créneau du responsable : sortie en falaise, fin après le début, début à venir, places au moins égales aux réservations ; créneau ouvert et pas commencé ; inscrits rendus non conformes |
@@ -126,7 +126,7 @@ docker compose --profile test run --rm --build tests
 
 ## Tests
 
-361 tests, sans appel au modèle ni à Internet (348 dans le conteneur Linux, où `docker.test.ts` ne tourne pas). **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes les conteneurs de la base de test et du Mailpit de test.
+365 tests, sans appel au modèle ni à Internet (352 dans le conteneur Linux, où `docker.test.ts` ne tourne pas). **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes les conteneurs de la base de test et du Mailpit de test.
 
 Pour vérifier que les tests de droits servent vraiment, cinq droits interdits ont été ajoutés un par un à `002_comptes_et_droits.sql` (lire toute la table des membres, supprimer des réservations, accès du back aux réservations, modification du journal, création de bases). À chaque fois, au moins un test a échoué.
 
@@ -151,6 +151,8 @@ Pour le conteneur des tests (SPEC 1.24), sept erreurs introduites une par une : 
 Pour les données de démonstration, sept protections retirées une par une : gestionnaire de connexion perdue, séance de dernière minute à 18:00 le lendemain, séances passées gardées, falaise unique, relance sans contrôle de doublon, figurants sans clic, décalage horaire d'hiver figé. À chaque fois, au moins un test a échoué.
 
 Pour les corrections du 15 décembre (SPEC 1.35), quatre erreurs introduites une par une : responsable tenu par les 24 h, séances commencées gardées dans « toutes », ancienne séance comptée comme un chevauchement dans une modification, refus d'une fin passée qui parle d'une date de début absente. Les décisions d'annulation et de modification vivent maintenant dans `src/rules`, testées sans base. Deux tests renforcés ensuite (SPEC 1.36) : l'horizon des prévisions du jeu fixe est comparé à `settings.ts`, et le test de l'horloge échoue sur un dossier mal nommé au lieu de l'ignorer ; une erreur introduite dans chacun a été repérée.
+
+Pour la relecture du 15 décembre (SPEC 1.37), onze erreurs introduites une par une : une seule séance listée comme plusieurs, retour à la ligne inversé dans le résumé d'une annulation, personne du jeton non relue par `reserver`, réservations actives oubliées par `modifier_reservation`, modification d'un créneau manquée sans erreur, heure de 30 minutes, minute de 6 secondes, variables d'environnement invalides acceptées, météo jamais gardée, destinataire d'un e-mail remplacé (dans l'outil, puis dans `courrier.ts`). À chaque fois, au moins un test a échoué. Le test de `src/config/env.ts` a été écrit à cette occasion : avant, rien ne vérifiait les variables du serveur d'outils.
 
 Limite : les tests des clics simultanés dépendent de l'ordre réel des requêtes. Sans le verrou du membre, la série a échoué à chacun des trois essais ; un test de concurrence qui passe ne prouve pourtant pas l'absence de toute course.
 

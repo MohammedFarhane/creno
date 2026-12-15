@@ -7,7 +7,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import pg from 'pg';
-import { maintenant } from '@creno/server-kit';
+import { maintenant, messageDErreur } from '@creno/server-kit';
 import { lireEnvMigration } from './config/env.js';
 
 /** Dossier des fichiers SQL, à la racine du dépôt (même profondeur depuis src/ et depuis dist/). */
@@ -63,7 +63,7 @@ export async function appliquerMigrations(
       await client.query('COMMIT');
     } catch (erreur) {
       await client.query('ROLLBACK');
-      const message = erreur instanceof Error ? erreur.message : String(erreur);
+      const message = messageDErreur(erreur);
       throw new Error(`Migration ${fichier} échouée : ${message}`, { cause: erreur });
     }
     appliquees.push(fichier);
@@ -129,7 +129,7 @@ async function main(): Promise<void> {
 // Lancé directement (node dist/migrate.js) : on exécute le programme. Importé (tests) : on ne fait rien.
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((erreur: unknown) => {
-    console.error(`Échec des migrations : ${erreur instanceof Error ? erreur.message : String(erreur)}`);
+    console.error(`Échec des migrations : ${messageDErreur(erreur)}`);
     process.exitCode = 1;
   });
 }

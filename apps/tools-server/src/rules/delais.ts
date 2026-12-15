@@ -5,7 +5,10 @@
  * et toutes les règles d'une même demande jugent donc le même instant.
  */
 
-const MS_PAR_HEURE = 3_600_000;
+/** Durées en millisecondes, l'unité des dates de JavaScript. */
+export const MS_PAR_MINUTE = 60_000;
+export const MS_PAR_HEURE = 60 * MS_PAR_MINUTE;
+export const MS_PAR_JOUR = 24 * MS_PAR_HEURE;
 
 /**
  * Dit si une séance a commencé. Une séance commencée ne se réserve plus.

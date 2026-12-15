@@ -19,7 +19,7 @@ Front Angular de Créno. Il ne parle qu'au back, par l'API REST ; il n'appelle j
 | `components/boutons-confirmation/` | Proposition à confirmer : résumé et avertissements écrits par le code, heure limite, « Confirmer » et « Annuler ». Un résumé sur plusieurs lignes (annulation multiple, modification) garde ses lignes |
 | `format.ts` | Dates, heures (toujours celles de Bruxelles), nombres et dollars, en français |
 | `jours.ts` | Aujourd'hui à Bruxelles, le calcul d'un jour plus tard, et le lundi d'une semaine. Seul endroit du front qui lit l'heure |
-| `app.ts`, `app.html` | En-tête commun : le nom « Créno », qui mène à l'accueil ; lien fixe « Mes réservations », liens « Administration » et « Coûts » pour le responsable seulement, prénom et nom de la personne connectée, bouton « Se déconnecter » |
+| `app.ts`, `app.html` | En-tête commun : le nom « Créno », qui mène à l'accueil ; lien fixe « Mes réservations », liens « Administration » et « Coûts » pour le responsable seulement, prénom et nom de la personne connectée, bouton « Se déconnecter ». L'en-tête reste visible en haut de l'écran pendant le défilement |
 | `app.routes.ts` | `/connexion` ouverte à tous, `/chat` et `/mon-espace` réservées, `/administration` et `/couts` réservées au responsable. L'accueil (`/`) mène au chat tant que sa page n'est pas définie ; toute autre adresse aussi |
 | `app.config.ts` | Réglages d'Angular : écoute des erreurs du navigateur, routes, client HTTP |
 

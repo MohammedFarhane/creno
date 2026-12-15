@@ -10,6 +10,9 @@
   --erreur: #b42318;
   --fond-erreur: #fef3f2;
   color-scheme: light;
+  /* L'en-tête reste en haut de l'écran : un élément amené à l'écran (nouveau message du chat, champ atteint au
+     clavier) s'arrête sous lui, pas derrière. 5rem : la hauteur de l'en-tête sur une ligne, plus une marge. */
+  scroll-padding-top: 5rem;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
   color: var(--texte);

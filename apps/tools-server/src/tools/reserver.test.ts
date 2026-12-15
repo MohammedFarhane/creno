@@ -159,7 +159,7 @@ describe('avertissements avant la confirmation', () => {
   it('séance trop lointaine pour une prévision', async () => {
     const resultat = await reserverPour('lea', 'lointain');
     expect(resultat.avertissements).toEqual([
-      'Trop tôt pour une prévision : la séance peut changer selon la météo, et tu seras prévenu.',
+      'Trop tôt pour une prévision : la séance peut changer selon la météo. Si elle change, tu recevras un e-mail.',
     ]);
   });
 

@@ -146,11 +146,13 @@ Les tests n'appellent jamais le vrai modèle : un faux modèle joue Claude, y co
 
 ```powershell
 npm ci                                                   # une seule fois : installe les dépendances
+npm run build                                            # compile tout : les tests importent shared et server-kit compilés
 npm run test                                             # tous les tests, partie par partie
 docker compose --profile test run --rm --build tests     # tests du serveur d'outils et du back, dans Linux
 npm run typecheck                                        # vérification des types
-npm run build                                            # compilation
 ```
+
+`SPEC.md` reste sur le poste de l'auteur, hors de Git. Sur une copie neuve du dépôt, et dans le conteneur des tests, le seul test qui la lit (le modèle du back est celui de la SPEC) est sauté.
 
 Sous Windows, le processus des tests s'arrête parfois brutalement (code 3221226505), sur un fichier différent à chaque fois. Aucun test n'échoue : relance le fichier ou la série. Dans le conteneur Linux, 10 lancements complets n'ont donné aucun arrêt.
 

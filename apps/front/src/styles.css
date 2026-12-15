@@ -45,7 +45,8 @@ button {
   cursor: pointer;
 }
 
-button:hover {
+/* Le survol ne change que les boutons actifs : un bouton désactivé ne doit pas sembler répondre. */
+button:enabled:hover {
   background: var(--accent-fonce);
 }
 
@@ -54,8 +55,13 @@ button.secondaire {
   color: var(--accent);
 }
 
-button.secondaire:hover {
+button.secondaire:enabled:hover {
   background: var(--fond);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 :focus-visible {

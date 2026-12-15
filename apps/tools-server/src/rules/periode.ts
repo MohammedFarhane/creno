@@ -46,7 +46,12 @@ export function periodeDeRecherche(
   const premierJour = demande.du ?? jourBruxelles(maintenant);
   const nombreDeJours = joursEntre(premierJour, demande.au) + 1;
   if (nombreDeJours < 1) {
-    return { ok: false, explication: 'La date de fin (au) est avant la date de début (du).' };
+    // Sans « du », la période commence aujourd'hui : le refus ne parle pas d'une date que le modèle n'a pas donnée.
+    const explication =
+      demande.du === undefined
+        ? 'La date de fin (au) est déjà passée.'
+        : 'La date de fin (au) est avant la date de début (du).';
+    return { ok: false, explication };
   }
   if (nombreDeJours > reglage.maxJours) {
     return {

@@ -249,6 +249,30 @@ describe('Page du chat', () => {
     expect(bulles()).toEqual([]);
   });
 
+  it('« Nouvelle conversation » attend la fin d’un clic : son résultat n’arrive pas dans un nouveau fil', async () => {
+    await ouvrir();
+    await echanger('Réserve la sortie', { texte: 'Préparé.', creneaux: [], reservations: null, actionEnAttente: PROPOSITION });
+    bouton('Confirmer')!.click();
+    await fixture.whenStable();
+    expect(bouton('Nouvelle conversation')!.disabled).toBe(true);
+    back.expectOne('/api/confirmation').flush({ resultat: 'effectue', texte: 'Réservé.' });
+    await attendre();
+    expect(bouton('Nouvelle conversation')!.disabled).toBe(false);
+  });
+
+  it('pendant « Nouvelle conversation », aucun message ne part : il serait effacé avec l’ancien fil', async () => {
+    await ouvrir();
+    bouton('Nouvelle conversation')!.click();
+    await fixture.whenStable();
+    const requete = back.expectOne('/api/conversation');
+    await taper('Bonjour');
+    back.expectNone('/api/chat');
+    expect(bouton('Nouvelle conversation')!.disabled).toBe(true);
+    requete.flush(null, VIDE);
+    await attendre();
+    expect(bouton('Nouvelle conversation')!.disabled).toBe(false);
+  });
+
   it('pour le responsable, les cartes montrent le statut', async () => {
     await ouvrir(CLAIRE);
     await echanger('Créneaux annulés ?', { texte: 'En voici un.', creneaux: [SALLE_NAMUR], reservations: null, actionEnAttente: null });

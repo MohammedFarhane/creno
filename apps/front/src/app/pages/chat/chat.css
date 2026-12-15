@@ -104,8 +104,3 @@ textarea {
 .pied button {
   margin-inline-start: auto;
 }
-
-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}

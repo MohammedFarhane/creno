@@ -10,20 +10,17 @@ import {
   annulerReservationParametresSchema,
   annulerReservationResultatSchema,
   OUTIL_ANNULER_RESERVATION,
-  TOUTES_LES_RESERVATIONS,
   type AnnulerReservationParametres,
   type AnnulerReservationResultat,
   type MembreVise,
   type RaisonRefusAnnulation,
 } from '@creno/shared';
-import { DELAI_ANNULATION_HEURES } from '../config/settings.js';
 import { dansUneTransaction } from '../db/pool.js';
 import * as requetes from '../db/requetes.js';
 import type { MembreLu, ReservationLue } from '../db/requetes.js';
 import { repondreApresEcriture, TEXTES_ECHEC_EMAIL, type Avis } from '../mail/envoyer.js';
 import { modeleAnnulation, modeleAvisAnnulation } from '../mail/modeles.js';
-import { raisonNonAnnulable, type RaisonNonAnnulable } from '../rules/annulation.js';
-import { estCommencee } from '../rules/delais.js';
+import { deciderAnnulation, type Bloquee, type Choix, type DecisionAnnulation } from '../rules/annulation.js';
 import {
   decrireSeance,
   lirePersonnes,
@@ -38,65 +35,6 @@ export const NOM_OUTIL = OUTIL_ANNULER_RESERVATION.nom;
 
 /** Description lue par le modèle, partagée avec le back (@creno/shared). */
 const DESCRIPTION = `${OUTIL_ANNULER_RESERVATION.description} ${OUTIL_ANNULER_RESERVATION.complementResponsable}`;
-
-/** Ce que la personne demande d'annuler : une liste précise, ou « toutes ». */
-type Choix = AnnulerReservationParametres['reservations'];
-
-/** Une réservation demandée qui ne peut plus être annulée, et pourquoi. */
-interface Bloquee {
-  readonly reservation: ReservationLue;
-  readonly raison: RaisonNonAnnulable;
-}
-
-/** Décision du code, la même à blanc et après le clic. */
-export type DecisionAnnulation =
-  | { readonly ok: true; readonly annulables: readonly ReservationLue[]; readonly bloquees: readonly Bloquee[] }
-  | { readonly ok: false; readonly raison: RaisonRefusAnnulation; readonly bloquees: readonly Bloquee[] };
-
-/**
- * Applique les règles d'annulation à ce que la personne a choisi (SPEC.md, « Annuler et modifier »).
- * Fonction pure : elle reçoit les réservations actives du membre concerné et ne lit rien elle-même.
- *
- * - « toutes » : les réservations dont la séance n'a pas commencé.
- * - Liste précise : chaque identifiant doit être une réservation active du membre concerné. Sinon, rien n'est
- *   annulé : c'est une erreur du modèle ou une tentative de toucher à la réservation d'un autre.
- * - Celles qui ne peuvent plus être annulées sont mises à part, et seules les autres le seront. Si aucune ne
- *   peut l'être, la demande est refusée.
- *
- * @param parLeResponsable vrai quand la personne du jeton est le responsable : les 24 h ne s'appliquent pas.
- */
-export function deciderAnnulation(
-  choix: Choix,
-  actives: readonly ReservationLue[],
-  instant: Date,
-  parLeResponsable: boolean,
-): DecisionAnnulation {
-  let demandees: ReservationLue[];
-  if (choix === TOUTES_LES_RESERVATIONS) {
-    demandees = actives.filter((reservation) => !estCommencee(reservation.debut, instant));
-    if (demandees.length === 0) {
-      return { ok: false, raison: 'aucune_reservation', bloquees: [] };
-    }
-  } else {
-    const ids = new Set(choix);
-    demandees = actives.filter((reservation) => ids.has(reservation.id));
-    if (demandees.length !== ids.size) {
-      return { ok: false, raison: 'reservation_introuvable', bloquees: [] };
-    }
-  }
-
-  const annulables: ReservationLue[] = [];
-  const bloquees: Bloquee[] = [];
-  for (const reservation of demandees) {
-    const raison = raisonNonAnnulable(reservation, instant, parLeResponsable, DELAI_ANNULATION_HEURES);
-    if (raison === null) {
-      annulables.push(reservation);
-    } else {
-      bloquees.push({ reservation, raison });
-    }
-  }
-  return annulables.length === 0 ? { ok: false, raison: 'plus_annulable', bloquees } : { ok: true, annulables, bloquees };
-}
 
 /**
  * Annule, ou vérifie à blanc, les réservations choisies.

@@ -49,4 +49,8 @@ describe('periodeDeRecherche', () => {
       explication: 'La date de fin (au) est avant la date de début (du).',
     });
   });
+
+  it('sans « du », refuse une fin déjà passée sans parler d’une date de début', () => {
+    expect(periode({ au: '2026-12-11' })).toEqual({ ok: false, explication: 'La date de fin (au) est déjà passée.' });
+  });
 });

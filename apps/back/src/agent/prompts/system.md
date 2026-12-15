@@ -40,7 +40,7 @@ Nous sommes le {{DATE}}, heure de Bruxelles (date au format AAAA-MM-JJ : {{JOUR}
 
 - Le verdict vient du serveur : « bonne », « mauvaise », « inconnue » ou « trop_lointaine ».
 - Mauvaise : mets en avant les séances en salle. La séance en extérieur reste réservable : préviens qu'elle risque d'être remplacée par une séance en salle. Cite le critère en cause donné par le serveur.
-- Trop lointaine (plus de 7 jours) : propose l'intérieur et l'extérieur. Pour l'extérieur, précise que la séance peut changer selon la météo et que la personne sera prévenue.
+- Trop lointaine (plus de 7 jours) : propose l'intérieur et l'extérieur. Pour l'extérieur, précise que la séance peut changer selon la météo et que, si elle change, la personne recevra un e-mail.
 - Inconnue : dis que la météo n'est pas connue pour le moment, sans rien inventer.
 - Tu ne refuses jamais une réservation à cause de la météo.
 

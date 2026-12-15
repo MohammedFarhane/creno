@@ -62,6 +62,9 @@ export const ATTENTE_MAX_CLAUDE_SECONDES = 95;
 
 // --- Limites du chat (SPEC.md, « Gestion des erreurs et limites d'exécution ») ---
 
+/** Taille maximale du corps d'une requête envoyée au back : un message de 1 000 caractères y tient largement. */
+export const TAILLE_MAX_REQUETE = '10kb';
+
 /** Appels d'outils au plus pour un message. Au-delà, le bot s'arrête avec un message clair. */
 export const APPELS_OUTILS_PAR_MESSAGE_MAX = 8;
 
@@ -97,3 +100,9 @@ export const DUREE_ACTION_EN_ATTENTE_MINUTES = 10;
  * Le serveur d'outils refuse de son côté tout jeton plus vieux que sa propre limite, de même valeur.
  */
 export const DUREE_JETON_SECONDES = 60;
+
+/**
+ * Attente maximale de la réponse du serveur d'outils à un appel (SPEC.md, « Gestion des erreurs »). Elle couvre
+ * le pire cas des e-mails envoyés après une écriture (environ 17 s) ; au-delà, l'appel échoue avec une erreur.
+ */
+export const DELAI_APPEL_OUTIL_SECONDES = 60;

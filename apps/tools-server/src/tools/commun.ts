@@ -256,7 +256,9 @@ export function avertissementsReservation(
     liste.push(`Météo à risque${critere} : la séance pourrait être remplacée par une séance en salle.`);
   }
   if (meteo?.verdict === 'trop_lointaine') {
-    liste.push('Trop tôt pour une prévision : la séance peut changer selon la météo, et tu seras prévenu.');
+    // Promesse tenue par l'e-mail que reçoit chaque inscrit quand le responsable modifie ou annule le créneau.
+    // Il n'y a pas d'e-mail 24 h avant la séance (étape 4 non construite, décision du 15 décembre 2026).
+    liste.push('Trop tôt pour une prévision : la séance peut changer selon la météo. Si elle change, tu recevras un e-mail.');
   }
   if (meteo?.verdict === 'inconnue') {
     liste.push('La météo n’est pas connue pour le moment.');

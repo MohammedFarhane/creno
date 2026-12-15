@@ -67,10 +67,13 @@ export class Chat {
   /** Vrai pendant l'envoi d'un clic : les boutons sont bloqués. Le back, lui, n'écrit qu'une fois même sur un double clic. */
   protected readonly clicEnCours = signal(false);
 
+  /** Vrai pendant « Nouvelle conversation » : ni message ni clic ne part avant la réponse du back. */
+  protected readonly remiseAZero = signal(false);
+
   /** Le statut des créneaux n'est montré qu'au responsable (SPEC.md, « Sorties »). */
   protected readonly estResponsable = computed(() => this.session.personne()?.profil === 'responsable');
 
-  protected readonly peutEnvoyer = computed(() => !this.attente() && this.brouillon().trim() !== '');
+  protected readonly peutEnvoyer = computed(() => !this.attente() && !this.remiseAZero() && this.brouillon().trim() !== '');
 
   /** Les bulles du fil, pour faire défiler la page jusqu'à la dernière. */
   private readonly bulles = viewChildren<ElementRef<HTMLElement>>('bulle');
@@ -91,7 +94,7 @@ export class Chat {
     // Sans cette ligne, le navigateur rechargerait la page.
     evenement.preventDefault();
     const message = this.brouillon().trim();
-    if (message === '' || this.attente()) {
+    if (message === '' || this.attente() || this.remiseAZero()) {
       return;
     }
     this.ajouter({ type: 'personne', texte: message });
@@ -129,7 +132,7 @@ export class Chat {
    * Si le serveur d'outils n'a pas répondu (503), l'action est restée en attente : les boutons restent, un nouveau clic la retente.
    */
   protected async cliquer(actionId: string, decision: ConfirmationDemande['decision']): Promise<void> {
-    if (this.clicEnCours()) {
+    if (this.clicEnCours() || this.remiseAZero()) {
       return;
     }
     this.clicEnCours.set(true);
@@ -147,17 +150,23 @@ export class Chat {
     }
   }
 
-  /** « Nouvelle conversation » : le bot oublie tout, le fil se vide, l'ancienne proposition devient caduque. */
+  /**
+   * « Nouvelle conversation » : le bot oublie tout, le fil se vide, l'ancienne proposition devient caduque.
+   * Le bouton attend la fin d'un message ou d'un clic : sinon leur réponse arriverait dans le nouveau fil.
+   */
   protected async recommencer(): Promise<void> {
-    if (this.attente()) {
+    if (this.attente() || this.clicEnCours() || this.remiseAZero()) {
       return;
     }
+    this.remiseAZero.set(true);
     try {
       await this.api.nouvelleConversation();
       this.fil.set([]);
       this.actionCliquable.set(null);
     } catch (echec) {
       await this.signalerEchec(echec);
+    } finally {
+      this.remiseAZero.set(false);
     }
   }
 

@@ -5,7 +5,7 @@
 <section class="chat" aria-labelledby="titre-chat">
   <div class="barre">
     <h1 id="titre-chat">Chat</h1>
-    <button type="button" class="secondaire" [disabled]="attente()" (click)="recommencer()">Nouvelle conversation</button>
+    <button type="button" class="secondaire" [disabled]="attente() || clicEnCours() || remiseAZero()" (click)="recommencer()">Nouvelle conversation</button>
   </div>
 
   <!-- role="log" : les lecteurs d'écran annoncent chaque nouvelle bulle, sans interrompre. -->

@@ -655,3 +655,47 @@ export const monEspaceReponseSchema = z.strictObject({
   reservations: z.array(reservationAfficheeSchema),
 });
 export type MonEspaceReponse = z.infer<typeof monEspaceReponseSchema>;
+
+// --- Page « Coûts » du responsable (sous-étape 2.8) ------------------------------------------
+// SPEC.md, « Sur les pages » (décisions du 15 décembre 2026). Les chiffres viennent du journal.
+
+/** Paramètres de `GET /api/administration/couts` : premier et dernier jour, compris, au format AAAA-MM-JJ (Bruxelles). */
+export const coutsParametresSchema = z.strictObject({
+  du: z.iso.date(),
+  au: z.iso.date(),
+});
+export type CoutsParametres = z.infer<typeof coutsParametresSchema>;
+
+/** Ce que les appels au modèle ont consommé : nombre d'appels, tokens en entrée et en sortie, coût en dollars. */
+export const consommationSchema = z.strictObject({
+  appels: z.int().nonnegative(),
+  tokensEntree: z.int().nonnegative(),
+  tokensSortie: z.int().nonnegative(),
+  coutDollars: z.number().nonnegative(),
+});
+export type Consommation = z.infer<typeof consommationSchema>;
+
+/** La consommation d'un jour de Bruxelles : une ligne du tableau de la page « Coûts ». */
+export const consommationDuJourSchema = z.strictObject({
+  jour: z.iso.date(),
+  ...consommationSchema.shape,
+});
+export type ConsommationDuJour = z.infer<typeof consommationDuJourSchema>;
+
+/**
+ * Réponse de `GET /api/administration/couts`.
+ *
+ * - `jours` : un élément par jour de la période, dans l'ordre, jours sans appel compris (à zéro) ;
+ * - `total` : la somme de ces jours ;
+ * - `aujourdhui` : le coût du jour face au plafond journalier. Comme le plafond, ce coût ne compte que les
+ *   conversations des membres ; `jours` et `total` comptent aussi celles du responsable.
+ */
+export const coutsReponseSchema = z.strictObject({
+  jours: z.array(consommationDuJourSchema),
+  total: consommationSchema,
+  aujourdhui: z.strictObject({
+    coutMembresDollars: z.number().nonnegative(),
+    plafondDollars: z.number().positive(),
+  }),
+});
+export type CoutsReponse = z.infer<typeof coutsReponseSchema>;

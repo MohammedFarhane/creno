@@ -8,6 +8,9 @@
   <p class="periode">{{ periode() }}</p>
   <button type="button" class="secondaire" [disabled]="chargement()" (click)="changerSemaine(1)">Semaine suivante</button>
 </nav>
+@if (semaine() === 0) {
+  <p class="precision">Les séances déjà commencées n'apparaissent pas.</p>
+}
 
 @if (erreur()) {
   <p class="erreur" role="alert">{{ erreur() }}</p>

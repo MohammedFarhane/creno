@@ -18,6 +18,12 @@ h1 {
   font-weight: 600;
 }
 
+.precision {
+  margin: -0.5rem 0 1rem;
+  color: var(--texte-doux);
+  font-size: 0.875rem;
+}
+
 .creneaux {
   display: grid;
   gap: 1rem;

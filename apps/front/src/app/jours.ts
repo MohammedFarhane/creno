@@ -1,5 +1,6 @@
 /**
- * Jours du calendrier, heure de Bruxelles, au format AAAA-MM-JJ : aujourd'hui, et un jour plus tôt ou plus tard.
+ * Jours du calendrier, heure de Bruxelles, au format AAAA-MM-JJ : aujourd'hui, un jour plus tôt ou plus tard, et le
+ * lundi d'une semaine.
  * C'est le seul endroit du front qui lit l'heure (CLAUDE.md, « Horloge ») : les tests la fixent avec `vi.setSystemTime`.
  */
 import { FUSEAU_HORAIRE } from '@creno/shared';
@@ -27,4 +28,14 @@ export function ajouterJours(jour: string, nombre: number): string {
   const date = new Date(`${jour}T12:00:00Z`);
   date.setUTCDate(date.getUTCDate() + nombre);
   return date.toISOString().slice(0, 10);
+}
+
+/**
+ * Le lundi de la semaine qui contient `jour`, au format AAAA-MM-JJ. Les semaines des pages vont du lundi au
+ * dimanche (décision du 15 décembre 2026) : un dimanche appartient à la semaine qui a commencé six jours plus tôt.
+ */
+export function lundiDeLaSemaine(jour: string): string {
+  const numero = new Date(`${jour}T12:00:00Z`).getUTCDay(); // 0 = dimanche, 1 = lundi, …, 6 = samedi
+  const joursDepuisLundi = numero === 0 ? 6 : numero - 1;
+  return ajouterJours(jour, -joursDepuisLundi);
 }

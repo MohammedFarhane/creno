@@ -1,7 +1,7 @@
 /**
  * Tests de la page « Coûts » : le coût du jour face au plafond, le tableau jour par jour et son total, les boutons
- * de semaine vers le passé, les échecs du back. SPEC.md, « Sur les pages » (décisions du 15 décembre 2026).
- * Horloge fixée au mardi 15 décembre 2026.
+ * de semaine (du lundi au dimanche) vers le passé, les échecs du back. SPEC.md, « Sur les pages » (décisions du
+ * 15 décembre 2026). Horloge fixée au mardi 15 décembre 2026.
  */
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -12,25 +12,25 @@ import { CLAIRE } from '../../../donnees-de-test';
 import { Session } from '../../services/session';
 import { Couts } from './couts';
 
-/** Adresses lues pour la semaine qui finit aujourd'hui, puis pour celle d'avant. */
-const CETTE_SEMAINE = '/api/administration/couts?du=2026-12-09&au=2026-12-15';
-const SEMAINE_D_AVANT = '/api/administration/couts?du=2026-12-02&au=2026-12-08';
+/** Adresses lues pour la semaine en cours (du lundi 14 au dimanche 20 décembre), puis pour celle d'avant. */
+const CETTE_SEMAINE = '/api/administration/couts?du=2026-12-14&au=2026-12-20';
+const SEMAINE_D_AVANT = '/api/administration/couts?du=2026-12-07&au=2026-12-13';
 
 /** Un jour sans appel. */
 function jourVide(jour: string): ConsommationDuJour {
   return { jour, appels: 0, tokensEntree: 0, tokensSortie: 0, coutDollars: 0 };
 }
 
-/** Réponse du back pour la semaine du 9 au 15 décembre : deux jours avec des appels, les autres à zéro. */
+/** Réponse du back pour la semaine du 14 au 20 décembre : deux jours avec des appels ; les autres, à venir compris, à zéro. */
 const REPONSE: CoutsReponse = {
   jours: [
-    { jour: '2026-12-09', appels: 31, tokensEntree: 156227, tokensSortie: 7649, coutDollars: 0.019451 },
-    jourVide('2026-12-10'),
-    jourVide('2026-12-11'),
-    jourVide('2026-12-12'),
-    jourVide('2026-12-13'),
-    jourVide('2026-12-14'),
+    { jour: '2026-12-14', appels: 31, tokensEntree: 156227, tokensSortie: 7649, coutDollars: 0.019451 },
     { jour: '2026-12-15', appels: 4, tokensEntree: 20000, tokensSortie: 800, coutDollars: 0.0024 },
+    jourVide('2026-12-16'),
+    jourVide('2026-12-17'),
+    jourVide('2026-12-18'),
+    jourVide('2026-12-19'),
+    jourVide('2026-12-20'),
   ],
   total: { appels: 35, tokensEntree: 176227, tokensSortie: 8449, coutDollars: 0.021851 },
   aujourdhui: { coutMembresDollars: 0.0018, plafondDollars: 2 },
@@ -45,9 +45,12 @@ describe('Page « Coûts »', () => {
   let back: HttpTestingController;
   let navigation: ReturnType<typeof vi.spyOn>;
 
-  /** Ouvre la page pour le responsable. La lecture de la semaine reste en attente : chaque test y répond. */
-  async function ouvrir(): Promise<void> {
-    vi.setSystemTime(new Date('2026-12-15T10:00:00+01:00'));
+  /**
+   * Ouvre la page pour le responsable, par défaut le mardi 15 décembre à 10 h.
+   * La lecture de la semaine reste en attente : chaque test y répond.
+   */
+  async function ouvrir(instant = '2026-12-15T10:00:00+01:00'): Promise<void> {
+    vi.setSystemTime(new Date(instant));
     TestBed.configureTestingModule({
       imports: [Couts],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
@@ -86,10 +89,10 @@ describe('Page « Coûts »', () => {
     back.verify();
   });
 
-  it('à l’ouverture : la semaine qui finit aujourd’hui, puis le coût du jour face au plafond', async () => {
+  it('à l’ouverture : la semaine en cours, du lundi au dimanche, puis le coût du jour face au plafond', async () => {
     await ouvrir();
     expect(page.querySelector('h1')!.textContent).toBe('Coûts du bot');
-    expect(page.querySelector('.periode')!.textContent).toBe('Du mercredi 9 décembre au mardi 15 décembre');
+    expect(page.querySelector('.periode')!.textContent).toBe('Du lundi 14 décembre au dimanche 20 décembre');
     expect(page.querySelector('[role="status"]')!.textContent).toContain('Chargement des coûts');
 
     back.expectOne(CETTE_SEMAINE).flush(REPONSE);
@@ -104,12 +107,19 @@ describe('Page « Coûts »', () => {
     await attendre();
     const lignes = page.querySelectorAll('tbody tr');
     expect(lignes).toHaveLength(7);
-    expect(cases(lignes[0]!)).toEqual(['mercredi 9 décembre', '31', `156${ESPACE}227`, `7${ESPACE}649`, '0,0195 $']);
-    expect(cases(lignes[1]!)).toEqual(['jeudi 10 décembre', '0', '0', '0', '0,00 $']);
+    expect(cases(lignes[0]!)).toEqual(['lundi 14 décembre', '31', `156${ESPACE}227`, `7${ESPACE}649`, '0,0195 $']);
+    expect(cases(lignes[2]!)).toEqual(['mercredi 16 décembre', '0', '0', '0', '0,00 $']);
     expect(cases(page.querySelector('tfoot tr')!)).toEqual(['Total', '35', `176${ESPACE}227`, `8${ESPACE}449`, '0,0219 $']);
   });
 
-  it('« Semaine suivante » est désactivé sur la semaine d’aujourd’hui : la page ne va jamais dans le futur', async () => {
+  it('ouverte un dimanche : c’est encore la semaine qui a commencé le lundi d’avant', async () => {
+    await ouvrir('2026-12-20T18:00:00+01:00');
+    expect(page.querySelector('.periode')!.textContent).toBe('Du lundi 14 décembre au dimanche 20 décembre');
+    back.expectOne(CETTE_SEMAINE).flush(REPONSE);
+    await attendre();
+  });
+
+  it('« Semaine suivante » est désactivé sur la semaine en cours : la page ne va jamais au-delà', async () => {
     await ouvrir();
     back.expectOne(CETTE_SEMAINE).flush(REPONSE);
     await attendre();
@@ -124,7 +134,7 @@ describe('Page « Coûts »', () => {
 
     bouton('Semaine précédente').click();
     await fixture.whenStable();
-    expect(page.querySelector('.periode')!.textContent).toBe('Du mercredi 2 décembre au mardi 8 décembre');
+    expect(page.querySelector('.periode')!.textContent).toBe('Du lundi 7 décembre au dimanche 13 décembre');
     // Pendant la lecture, les deux boutons attendent : une réponse lente n'en écrase pas une autre.
     expect(bouton('Semaine précédente').disabled).toBe(true);
     expect(bouton('Semaine suivante').disabled).toBe(true);
@@ -135,7 +145,7 @@ describe('Page « Coûts »', () => {
     bouton('Semaine suivante').click();
     back.expectOne(CETTE_SEMAINE).flush(REPONSE);
     await attendre();
-    expect(page.querySelector('.periode')!.textContent).toBe('Du mercredi 9 décembre au mardi 15 décembre');
+    expect(page.querySelector('.periode')!.textContent).toBe('Du lundi 14 décembre au dimanche 20 décembre');
   });
 
   it('échec du back : son texte s’affiche, sans tableau ni plafond', async () => {

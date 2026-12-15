@@ -51,7 +51,7 @@ Il a quatre entrées :
 | `src/mail/envoyer.test.ts` | Les e-mails reçus par Mailpit après chaque écriture ; aucun e-mail sans écriture ; serveur d'e-mails en panne |
 | `tests/security/droits-base.test.ts` | Tests de sécurité sur la vraie base : droits de chaque compte, aucune suppression, journal en ajout seul |
 | `src/migrate.test.ts` | Tests du programme de migration : ordre, pas de double application, annulation d'un fichier en échec |
-| `tests/fixtures/` | Données des tests : réglages figés, météo simulée, règlement de référence (`reglement-interieur.md`, à ne jamais indexer) |
+| `tests/fixtures/` | Données des tests : réglages figés, météo simulée |
 | `tests/security/horloge-unique.test.ts` | Vérifie qu'aucun fichier serveur ne lit l'heure ailleurs que dans l'horloge de `server-kit` |
 | `tests/tutoiement.test.ts` | Vérifie que les textes des outils, des règles et des e-mails tutoient, comme le bot : aucun « vous », « votre » ni « vos » hors commentaires |
 | `tests/manuel/open-meteo-reel.test.ts` | Appel réel à Open-Meteo, lancé à part (il demande Internet) |

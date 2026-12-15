@@ -54,15 +54,11 @@ const MASQUE = '[masqué]';
  * (« mot_de_passe », « motDePasse » et « MOT-DE-PASSE » donnent tous « motdepasse »).
  */
 const CHAMPS_SENSIBLES = new Set([
-  'motdepasse',
   'motdepassehache',
-  'password',
   'passwd',
   'jeton',
   'jetonactivation',
   'token',
-  'secret',
-  'apikey',
   'cle',
   'cleapi',
   'authorization',
@@ -82,6 +78,7 @@ const LONGUEUR_MIN_SECRET_CONNU = 8;
 
 function estChampSensible(nom: string): boolean {
   const normalise = nom.toLowerCase().replace(/[^a-z0-9]/g, '');
+  // Les fins de nom couvrent le nom seul (« password ») et ses variantes (« dbPassword », « ancienMotDePasse »).
   return (
     CHAMPS_SENSIBLES.has(normalise) ||
     normalise.endsWith('password') ||
@@ -111,7 +108,8 @@ function masquerTexte(texte: string, secretsConnus: readonly string[]): string {
  * exactes des secrets de `.env`, et les formes reconnaissables (clé Anthropic, JWT, hachage argon2).
  * Le journal garde les conversations un an : aucun secret ne doit y entrer (SPEC.md, « Règles de la table journal »).
  *
- * @param valeur texte, nombre, tableau ou objet, à n'importe quelle profondeur.
+ * @param valeur texte, nombre, tableau ou objet simple, à n'importe quelle profondeur. Une `Date` ou une `Error`
+ *   deviendrait `{}` : passer leur texte (par exemple avec `messageDErreur`).
  * @param secretsConnus valeurs des secrets de `.env` (clé d'API, secret du jeton, mots de passe de la base).
  */
 export function masquerSecrets(valeur: unknown, secretsConnus: readonly string[] = []): unknown {
@@ -129,6 +127,14 @@ export function masquerSecrets(valeur: unknown, secretsConnus: readonly string[]
     return copie;
   }
   return valeur;
+}
+
+/**
+ * Le texte d'une erreur attrapée, pour le journal ou la console : son message si c'est une `Error`, sinon sa valeur
+ * écrite en texte (en JavaScript, on peut lancer n'importe quoi, pas seulement une `Error`).
+ */
+export function messageDErreur(erreur: unknown): string {
+  return erreur instanceof Error ? erreur.message : String(erreur);
 }
 
 const REQUETE_AJOUT = `

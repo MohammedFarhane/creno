@@ -5,14 +5,15 @@
  * Aucune ne lit l'heure : l'instant présent vient toujours de l'horloge.
  */
 
+// Fuseau horaire de toutes les dates de Créno, défini dans @creno/shared pour que le front l'utilise aussi.
 import { FUSEAU_HORAIRE } from '@creno/shared';
-
-/** Fuseau horaire de toutes les dates de Créno, défini dans @creno/shared pour que le front l'utilise aussi. */
-export { FUSEAU_HORAIRE };
 
 const MS_PAR_JOUR = 86_400_000;
 
-/** Découpe un instant en date et heure de Bruxelles, avec le décalage (« GMT+01:00 »). */
+/**
+ * Découpe un instant en date et heure de Bruxelles, avec le décalage (« GMT+01:00 »). La langue « en-CA » donne
+ * des chiffres latins et des nombres sur deux chiffres ; toute langue qui fait de même conviendrait.
+ */
 const formatParties = new Intl.DateTimeFormat('en-CA', {
   timeZone: FUSEAU_HORAIRE,
   year: 'numeric',
@@ -41,7 +42,7 @@ function parties(instant: Date): Record<string, string> {
 /** Décalage de Bruxelles à cet instant : « +01:00 » en hiver, « +02:00 » en été. */
 export function decalageBruxelles(instant: Date): string {
   const nom = parties(instant).timeZoneName ?? 'GMT';
-  return nom === 'GMT' ? '+00:00' : nom.slice(3);
+  return nom === 'GMT' ? '+00:00' : nom.replace('GMT', '');
 }
 
 /**
@@ -69,10 +70,7 @@ export function heureBruxelles(instant: Date): string {
 }
 
 /**
- * Instant de minuit, heure de Bruxelles, au début du jour donné.
- *
- * Le changement d'heure a lieu la nuit, à 2 h ou 3 h : à minuit, le décalage est donc encore celui
- * de la veille au soir. On le lit à « minuit en heure d'hiver », puis on construit le bon minuit.
+ * Instant de minuit, heure de Bruxelles, au début du jour donné : un raccourci d'`instantBruxelles(jour, '00:00')`.
  *
  * @param jour date au format « AAAA-MM-JJ ».
  */
@@ -89,6 +87,8 @@ export function debutDuJourBruxelles(jour: string): Date {
  * @param heure au format « HH:MM », sur 24 heures.
  */
 export function instantBruxelles(jour: string, heure: string): Date {
+  // On essaie d'abord l'heure d'hiver (+01:00), puis on relit le vrai décalage de Bruxelles à ce moment-là.
+  // Le changement d'heure a lieu la nuit, à 2 h ou 3 h : l'essai tombe donc du bon côté du changement.
   const essai = new Date(`${jour}T${heure}:00+01:00`);
   return new Date(`${jour}T${heure}:00${decalageBruxelles(essai)}`);
 }
@@ -113,9 +113,5 @@ export function joursEntre(de: string, a: string): number {
  * Sert aux résumés écrits par le code, que la personne confirme.
  */
 export function decrireHoraire(debut: Date, fin: Date): string {
-  const heure = (instant: Date) => {
-    const p = parties(instant);
-    return `${p.hour}:${p.minute}`;
-  };
-  return `${formatJour.format(debut)}, de ${heure(debut)} à ${heure(fin)}`;
+  return `${formatJour.format(debut)}, de ${heureBruxelles(debut)} à ${heureBruxelles(fin)}`;
 }

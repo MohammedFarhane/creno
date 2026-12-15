@@ -5,6 +5,7 @@
  */
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type pg from 'pg';
+import type { Identite } from '@creno/server-kit';
 import { DUREE_SESSION_HEURES } from '../config/settings.js';
 import * as requetes from '../db/requetes.js';
 
@@ -15,6 +16,26 @@ export const NOM_COOKIE_SESSION = 'creno_session';
 export const DUREE_SESSION_MS = DUREE_SESSION_HEURES * 60 * 60 * 1000;
 
 export type Session = requetes.SessionLue;
+
+/**
+ * L'identité envoyée au serveur d'outils avec chaque appel, dans le jeton signé. Elle vient toujours de la session,
+ * jamais d'un paramètre du modèle (CLAUDE.md, règle n° 3) : l'appelant ne choisit que l'origine de la demande,
+ * le chat, une page ou le clic sur « Confirmer ».
+ */
+export function identiteDe(session: Session, origine: Identite['origine']): Identite {
+  return { membreId: session.membre.id, profil: session.membre.profil, origine };
+}
+
+/** Ce qui accompagne chaque ligne du journal écrite pendant une session : la conversation en cours et la personne. */
+export interface Trace {
+  readonly conversationId: string;
+  readonly membreId: number;
+}
+
+/** La trace d'une session, à joindre aux lignes du journal. */
+export function traceDe(session: Session): Trace {
+  return { conversationId: session.conversationId, membreId: session.membre.id };
+}
 
 /** Empreinte SHA-256 d'un cookie de session, en hexadécimal : c'est elle qui est stockée et cherchée. */
 export function empreinteCookie(cookie: string): string {

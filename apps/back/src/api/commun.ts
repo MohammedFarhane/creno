@@ -2,7 +2,7 @@
  * Outils communs aux routes de l'API : dépendances, lecture du cookie, journal qui ne fait jamais échouer
  * une requête, réponses d'erreur. Toutes les erreurs ont la même forme : { erreur, message }.
  */
-import type { Journal, EntreeJournal } from '@creno/server-kit';
+import { type EntreeJournal, type Journal, messageDErreur } from '@creno/server-kit';
 import type { ErreurReponse } from '@creno/shared';
 import type { Response } from 'express';
 import type pg from 'pg';
@@ -47,7 +47,7 @@ export function lireCookie(entete: string | undefined, nom: string): string | un
 /** Ajoute une ligne au journal. Un journal indisponible est signalé dans la console, sans faire échouer la requête. */
 export async function journaliser(journal: Journal, entree: EntreeJournal): Promise<void> {
   await journal.ecrire(entree).catch((echec: unknown) => {
-    console.error(`Journal indisponible : ${echec instanceof Error ? echec.message : String(echec)}`);
+    console.error(`Journal indisponible : ${messageDErreur(echec)}`);
   });
 }
 
@@ -58,7 +58,7 @@ export function repondreErreur(reponse: Response, statut: number, erreur: string
 }
 
 /**
- * Refuse une demande mal formée d'une page : 400 « Demande invalide. », et la raison va au journal.
+ * Refuse une demande mal formée d'une route : 400 « Demande invalide. », et la raison va au journal.
  * Rien d'autre n'est fait : ni appel au serveur d'outils, ni lecture des données demandées.
  */
 export async function refuserDemandeInvalide(

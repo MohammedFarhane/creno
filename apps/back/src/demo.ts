@@ -4,6 +4,7 @@
  * Le mot de passe vient de DEMO_PASSWORD et n'est jamais affiché.
  */
 import { pathToFileURL } from 'node:url';
+import { messageDErreur } from '@creno/server-kit';
 import { lireEnvDemo } from './config/env.js';
 import { creerPoolBack } from './db/pool.js';
 import { ajouterComptesDemo } from './demo/comptes-demo.js';
@@ -26,7 +27,7 @@ async function main(): Promise<void> {
 // Lancé directement (node dist/demo.js) : on travaille. Importé (tests) : on ne fait rien.
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((erreur: unknown) => {
-    console.error(erreur instanceof Error ? erreur.message : erreur);
+    console.error(messageDErreur(erreur));
     process.exitCode = 1;
   });
 }

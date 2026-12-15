@@ -5,7 +5,9 @@
  */
 import { mesReservationsResultatSchema, OUTIL_MES_RESERVATIONS, type MonEspaceReponse } from '@creno/shared';
 import { Router } from 'express';
+import { messageDErreur } from '@creno/server-kit';
 import { avecContact } from '../agent/contact.js';
+import { identiteDe } from '../auth/sessions.js';
 import { journaliser, repondreErreur, sessionDe, type Dependances } from './commun.js';
 import { exigerSession } from './gardes.js';
 
@@ -28,10 +30,9 @@ export function routesMonEspace(dependances: Dependances): Router {
 
   routes.get('/mon-espace', exigerSession(dependances), async (_requete, reponse) => {
     const session = sessionDe(reponse);
-    const identite = { membreId: session.membre.id, profil: session.membre.profil, origine: 'page' } as const;
     let message: string;
     try {
-      const resultat = await dependances.outils.appeler(identite, OUTIL_MES_RESERVATIONS.nom, {});
+      const resultat = await dependances.outils.appeler(identiteDe(session, 'page'), OUTIL_MES_RESERVATIONS.nom, {});
       const lecture = mesReservationsResultatSchema.safeParse(resultat.structuredContent);
       if (resultat.isError !== true && lecture.success) {
         const corps: MonEspaceReponse = { reservations: lecture.data.reservations };
@@ -40,7 +41,7 @@ export function routesMonEspace(dependances: Dependances): Router {
       }
       message = 'réponse illisible ou refusée';
     } catch (echec) {
-      message = echec instanceof Error ? echec.message : String(echec);
+      message = messageDErreur(echec);
     }
     await journaliser(dependances.journal, {
       type: 'erreur',

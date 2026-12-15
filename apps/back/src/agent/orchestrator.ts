@@ -4,7 +4,7 @@
  * appelle le serveur d'outils au nom de la personne de la session, et note tout au journal.
  */
 import type Anthropic from '@anthropic-ai/sdk';
-import { maintenant, type Journal } from '@creno/server-kit';
+import { type Journal, maintenant, messageDErreur } from '@creno/server-kit';
 import {
   listerCreneauxResultatSchema,
   mesReservationsResultatSchema,
@@ -16,10 +16,10 @@ import {
   type ReservationsAffichees,
 } from '@creno/shared';
 import type pg from 'pg';
-import type { Session } from '../auth/sessions.js';
+import { identiteDe, traceDe, type Session, type Trace } from '../auth/sessions.js';
 import { APPELS_OUTILS_PAR_MESSAGE_MAX, HISTORIQUE_MESSAGES } from '../config/settings.js';
 import { proposerAction, type ActionProposee } from '../confirmation/actions.js';
-import { lireEcriture } from '../confirmation/ecritures.js';
+import { estUneEcriture, lireEcriture } from '../confirmation/ecritures.js';
 import { coutAppel, limiteAvantMessage, limiteDeCout, TEXTES_LIMITE, type Limite } from '../guardrails/budget.js';
 import { encadrerResultat } from '../guardrails/isolation.js';
 import { outilsPermis, verifierAppel } from '../guardrails/tool-policy.js';
@@ -90,7 +90,7 @@ const TEXTE_OUTIL_INJOIGNABLE = 'Le serveur d’outils ne répond pas pour le mo
  */
 export async function traiterMessage(dependances: DependancesAgent, session: Session, message: string): Promise<IssueMessage> {
   const { db, journal, modele } = dependances;
-  const trace = { conversationId: session.conversationId, membreId: session.membre.id };
+  const trace = traceDe(session);
 
   const limiteInitiale = await limiteAvantMessage(db, session, maintenant());
   if (limiteInitiale !== null) {
@@ -114,7 +114,7 @@ export async function traiterMessage(dependances: DependancesAgent, session: Ses
     try {
       reponse = await modele.envoyer({ system, tools, messages });
     } catch (erreur) {
-      await journal.ecrire({ ...trace, type: 'erreur', contenu: { etape: 'modele', message: messageDe(erreur) } });
+      await journal.ecrire({ ...trace, type: 'erreur', contenu: { etape: 'modele', message: messageDErreur(erreur) } });
       return { type: 'indisponible', texte: avecContact(TEXTE_INDISPONIBLE, session.membre.profil) };
     }
     const cout = coutAppel(reponse.usage);
@@ -128,25 +128,9 @@ export async function traiterMessage(dependances: DependancesAgent, session: Ses
       coutDollars: cout.coutDollars,
     });
 
+    // Le modèle a fini : sa réponse part vers la personne. Sinon, il a demandé des outils.
     if (reponse.stop_reason !== 'tool_use') {
-      const texte = texteFinal(reponse);
-      if (texte === null) {
-        await journal.ecrire({ ...trace, type: 'erreur', contenu: { etape: 'modele', arret: reponse.stop_reason } });
-      }
-      const affiche = texte ?? avecContact(TEXTE_REPONSE_IMPOSSIBLE, session.membre.profil);
-      const actionEnAttente =
-        texte !== null && recolte.proposition !== null
-          ? await proposerAction(db, dependances.secretEmpreinte, session, recolte.proposition, maintenant())
-          : null;
-      await journal.ecrire({
-        ...trace,
-        type: 'reponse_bot',
-        contenu: actionEnAttente === null ? { texte: affiche } : { texte: affiche, actionId: actionEnAttente.id },
-      });
-      return {
-        type: 'reponse',
-        reponse: { texte: affiche, creneaux: [...recolte.creneaux.values()], reservations: recolte.reservations, actionEnAttente },
-      };
+      return repondre(dependances, session, trace, reponse, recolte);
     }
 
     // La réponse est renvoyée telle quelle, réflexion comprise : le modèle l'exige au tour suivant.
@@ -160,16 +144,43 @@ export async function traiterMessage(dependances: DependancesAgent, session: Ses
       if (appelsOutils > APPELS_OUTILS_PAR_MESSAGE_MAX) {
         return arreter(journal, trace, 'appels_outils', { outil: bloc.name }, session.membre.profil);
       }
-      resultats.push(await executerOutil(dependances, session, bloc, recolte));
+      resultats.push(await executerOutil(dependances, session, trace, bloc, recolte));
     }
     messages.push({ role: 'user', content: resultats });
   }
 }
 
-/** Ce qui accompagne chaque ligne du journal d'un message. */
-interface Trace {
-  readonly conversationId: string;
-  readonly membreId: number;
+/**
+ * Termine le message par la réponse du modèle : son texte, ou un texte fixe s'il n'a pas pu finir ; l'action en
+ * attente si une écriture a été vérifiée à blanc (jamais si le modèle n'a pas pu finir) ; les cartes récoltées ;
+ * une ligne `reponse_bot` au journal.
+ */
+async function repondre(
+  dependances: DependancesAgent,
+  session: Session,
+  trace: Trace,
+  reponse: Anthropic.Message,
+  recolte: Recolte,
+): Promise<IssueMessage> {
+  const { db, journal } = dependances;
+  const texte = texteFinal(reponse);
+  if (texte === null) {
+    await journal.ecrire({ ...trace, type: 'erreur', contenu: { etape: 'modele', arret: reponse.stop_reason } });
+  }
+  const affiche = texte ?? avecContact(TEXTE_REPONSE_IMPOSSIBLE, session.membre.profil);
+  const actionEnAttente =
+    texte !== null && recolte.proposition !== null
+      ? await proposerAction(db, dependances.secretEmpreinte, session, recolte.proposition, maintenant())
+      : null;
+  await journal.ecrire({
+    ...trace,
+    type: 'reponse_bot',
+    contenu: actionEnAttente === null ? { texte: affiche } : { texte: affiche, actionId: actionEnAttente.id },
+  });
+  return {
+    type: 'reponse',
+    reponse: { texte: affiche, creneaux: [...recolte.creneaux.values()], reservations: recolte.reservations, actionEnAttente },
+  };
 }
 
 /** Arrête le bot sur une limite : une ligne au journal, et le texte fixe de cette limite, avec le contact pour un membre. */
@@ -195,11 +206,13 @@ async function arreter(
 async function executerOutil(
   dependances: DependancesAgent,
   session: Session,
+  trace: Trace,
   bloc: Anthropic.ToolUseBlock,
   recolte: Recolte,
 ): Promise<Anthropic.ToolResultBlockParam> {
   const { journal } = dependances;
-  const trace = { conversationId: session.conversationId, membreId: session.membre.id };
+
+  // 1. Liste blanche : un outil refusé ne part pas vers le serveur d'outils.
   const verdict = verifierAppel(session.membre.profil, bloc.name, bloc.input);
   if (!verdict.permis) {
     await journal.ecrire({
@@ -210,46 +223,66 @@ async function executerOutil(
     return { type: 'tool_result', tool_use_id: bloc.id, content: encadrerResultat(bloc.name, verdict.texte), is_error: true };
   }
 
-  const identite = { membreId: session.membre.id, profil: session.membre.profil, origine: 'chat' } as const;
+  // 2. Appel au serveur d'outils, avec l'identité de la session et l'origine « chat ».
   let texte: string;
   let erreur: boolean;
   try {
-    const resultat = await dependances.outils.appeler(identite, bloc.name, verdict.parametres);
+    const resultat = await dependances.outils.appeler(identiteDe(session, 'chat'), bloc.name, verdict.parametres);
     texte = texteDuResultat(resultat);
     erreur = resultat.isError === true;
-    if (!erreur && bloc.name === OUTIL_LISTER_CRENEAUX.nom) {
-      const lecture = listerCreneauxResultatSchema.safeParse(resultat.structuredContent);
-      if (lecture.success) {
-        lecture.data.creneaux.forEach((creneau) => recolte.creneaux.set(creneau.id, creneau));
-      } else {
-        await journal.ecrire({ ...trace, type: 'erreur', contenu: { etape: 'cartes', outil: bloc.name } });
-      }
-    }
-    if (!erreur && bloc.name === OUTIL_MES_RESERVATIONS.nom) {
-      const lecture = mesReservationsResultatSchema.safeParse(resultat.structuredContent);
-      if (lecture.success) {
-        recolte.reservations = lecture.data;
-      } else {
-        await journal.ecrire({ ...trace, type: 'erreur', contenu: { etape: 'cartes', outil: bloc.name } });
-      }
-    }
-    const ecriture = erreur ? undefined : lireEcriture(bloc.name, resultat.structuredContent, verdict.parametres);
-    if (ecriture === null) {
-      await journal.ecrire({ ...trace, type: 'erreur', contenu: { etape: 'proposition', outil: bloc.name } });
-    } else if (ecriture?.statut === 'a_confirmer') {
-      // Une vérification refusée ne remplace rien : seule une écriture acceptée devient la proposition.
-      const { resume, avertissements, parametresDuClic } = ecriture;
-      recolte.proposition = { outil: bloc.name, parametres: parametresDuClic, resume, avertissements };
+    // 3. Ce que le résultat apporte à la réponse : cartes, ou proposition à confirmer.
+    if (!erreur) {
+      await recolter(journal, trace, bloc.name, resultat.structuredContent, verdict.parametres, recolte);
     }
   } catch (echec) {
-    await journal.ecrire({ ...trace, type: 'erreur', contenu: { etape: 'outil', outil: bloc.name, message: messageDe(echec) } });
+    await journal.ecrire({ ...trace, type: 'erreur', contenu: { etape: 'outil', outil: bloc.name, message: messageDErreur(echec) } });
     texte = TEXTE_OUTIL_INJOIGNABLE;
     erreur = true;
   }
 
+  // 4. Journal, puis le résultat rendu au modèle, entre balises : pour lui, une donnée, jamais une consigne.
   const appel: ContenuAppelOutil = { outil: bloc.name, appelId: bloc.id, parametres: verdict.parametres, resultat: texte, erreur };
   await journal.ecrire({ ...trace, type: 'appel_outil', contenu: appel });
   return { type: 'tool_result', tool_use_id: bloc.id, content: encadrerResultat(bloc.name, texte), is_error: erreur };
+}
+
+/**
+ * Garde ce qu'un résultat d'outil réussi apporte à la réponse : les créneaux de `lister_creneaux` et les
+ * réservations de `mes_reservations`, pour les cartes ; pour une écriture vérifiée à blanc, la proposition à
+ * confirmer. Un résultat qui ne respecte pas le schéma partagé est écarté, avec une ligne d'erreur au journal.
+ */
+async function recolter(
+  journal: Journal,
+  trace: Trace,
+  outil: string,
+  contenu: unknown,
+  parametres: Record<string, unknown>,
+  recolte: Recolte,
+): Promise<void> {
+  if (outil === OUTIL_LISTER_CRENEAUX.nom) {
+    const lecture = listerCreneauxResultatSchema.safeParse(contenu);
+    if (lecture.success) {
+      lecture.data.creneaux.forEach((creneau) => recolte.creneaux.set(creneau.id, creneau));
+    } else {
+      await journal.ecrire({ ...trace, type: 'erreur', contenu: { etape: 'cartes', outil } });
+    }
+  } else if (outil === OUTIL_MES_RESERVATIONS.nom) {
+    const lecture = mesReservationsResultatSchema.safeParse(contenu);
+    if (lecture.success) {
+      recolte.reservations = lecture.data;
+    } else {
+      await journal.ecrire({ ...trace, type: 'erreur', contenu: { etape: 'cartes', outil } });
+    }
+  } else if (estUneEcriture(outil)) {
+    const ecriture = lireEcriture(outil, contenu, parametres);
+    if (ecriture === null) {
+      await journal.ecrire({ ...trace, type: 'erreur', contenu: { etape: 'proposition', outil } });
+    } else if (ecriture.statut === 'a_confirmer') {
+      // Une vérification refusée ne remplace rien : seule une écriture acceptée devient la proposition.
+      const { resume, avertissements, parametresDuClic } = ecriture;
+      recolte.proposition = { outil, parametres: parametresDuClic, resume, avertissements };
+    }
+  }
 }
 
 /**
@@ -265,8 +298,4 @@ function texteFinal(reponse: Anthropic.Message): string | null {
     .join('\n\n')
     .trim();
   return texte === '' ? null : texte;
-}
-
-function messageDe(erreur: unknown): string {
-  return erreur instanceof Error ? erreur.message : String(erreur);
 }

@@ -4,7 +4,7 @@
  */
 import { chatReponseSchema, confirmationReponseSchema, type ActionEnAttente } from '@creno/shared';
 import { expect } from 'vitest';
-import { reservationsActives } from '../../tools-server/tests/donnees-de-test.js';
+import { reservationsActives, type NomMembre } from '../../tools-server/tests/donnees-de-test.js';
 import { MODELE_INTERDIT } from './back-de-test.js';
 import type { ChatDeTest } from './chat-de-test.js';
 import { demandeOutils, fauxModele, reponseTexte, type Etape } from './faux-modele.js';
@@ -49,7 +49,7 @@ export async function statutDe(chat: ChatDeTest, actionId: string): Promise<stri
 }
 
 /** Réservations actives de ce membre sur ce créneau : ce qui est réellement écrit. */
-export async function reservationsDe(chat: ChatDeTest, qui: 'lea' | 'tom' | 'zoe' | 'chef', creneauId: number) {
+export async function reservationsDe(chat: ChatDeTest, qui: NomMembre, creneauId: number) {
   return (await reservationsActives()).filter(
     (ligne) => Number(ligne.membre_id) === chat.donnees.membres[qui] && Number(ligne.creneau_id) === creneauId,
   );

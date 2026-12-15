@@ -8,7 +8,7 @@ import { coutsParametresSchema, FUSEAU_HORAIRE, type Consommation, type Consomma
 import { Router } from 'express';
 import { COUTS_PERIODE_MAX_JOURS, PLAFOND_JOUR_DOLLARS } from '../config/settings.js';
 import * as requetes from '../db/requetes.js';
-import { coutDuJourDesMembres } from '../guardrails/budget.js';
+import { arrondirDollars, coutDuJourDesMembres } from '../guardrails/budget.js';
 import { refuserDemandeInvalide, sessionDe, type Dependances } from './commun.js';
 import { exigerResponsable, exigerSession } from './gardes.js';
 
@@ -62,9 +62,8 @@ export function routesCouts(dependances: Dependances): Router {
       total.tokensSortie += jour.tokensSortie;
       total.coutDollars += jour.coutDollars;
     }
-    // Additionner des nombres à virgule laisse des restes (0,1 + 0,2 = 0,30000000000000004) :
-    // le total est arrondi à six décimales, comme la colonne cout_dollars du journal.
-    total.coutDollars = Math.round(total.coutDollars * 1_000_000) / 1_000_000;
+    // Additionner des nombres à virgule laisse des restes : le total est arrondi comme la colonne du journal.
+    total.coutDollars = arrondirDollars(total.coutDollars);
 
     // 5. Le coût d'aujourd'hui face au plafond journalier : le même calcul que le plafond lui-même,
     //    donc les conversations des membres seulement.

@@ -6,7 +6,7 @@ import { maintenant } from '@creno/server-kit';
 import { confirmationDemandeSchema } from '@creno/shared';
 import { Router } from 'express';
 import { traiterClic } from '../confirmation/clic.js';
-import { journaliser, repondreErreur, sessionDe, type Dependances } from './commun.js';
+import { refuserDemandeInvalide, repondreErreur, sessionDe, type Dependances } from './commun.js';
 import { exigerSession } from './gardes.js';
 
 /**
@@ -26,13 +26,7 @@ export function routesConfirmation(dependances: Dependances): Router {
     const session = sessionDe(reponse);
     const lecture = confirmationDemandeSchema.safeParse(requete.body);
     if (!lecture.success) {
-      await journaliser(dependances.journal, {
-        type: 'refus_garde_fou',
-        conversationId: session.conversationId,
-        membreId: session.membre.id,
-        contenu: { garde: 'entree', raison: 'confirmation_invalide' },
-      });
-      repondreErreur(reponse, 400, 'demande_invalide', 'Demande invalide.');
+      await refuserDemandeInvalide(dependances, session, reponse, 'confirmation_invalide');
       return;
     }
 

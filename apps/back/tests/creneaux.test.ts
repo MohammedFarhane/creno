@@ -46,7 +46,7 @@ async function proposerPourLeResponsable(cookie: string, nom: string, parametres
 
 /** E-mails reçus par cette adresse dont le sujet commence ainsi. */
 async function courriersPour(adresse: string, debutSujet: string) {
-  return (await courriersRecus()).filter((courrier) => courrier.a.includes(adresse) && courrier.sujet.startsWith(debutSujet));
+  return (await courriersRecus()).filter((courrier) => courrier.destinataires.includes(adresse) && courrier.sujet.startsWith(debutSujet));
 }
 
 describe('ajouter un créneau', () => {

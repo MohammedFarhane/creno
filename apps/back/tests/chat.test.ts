@@ -6,7 +6,7 @@
 import { creerJournal, figerHorloge, retablirHorloge, type TypeEvenement } from '@creno/server-kit';
 import { chatReponseSchema, type ChatReponse } from '@creno/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { MAINTENANT_TEST } from '../../tools-server/tests/donnees-de-test.js';
+import { MAINTENANT_TEST, type NomMembre } from '../../tools-server/tests/donnees-de-test.js';
 import { PHRASE_CONTACT } from '../src/agent/contact.js';
 import { TEXTE_INDISPONIBLE, TEXTE_REPONSE_IMPOSSIBLE } from '../src/agent/orchestrator.js';
 import { TELEPHONE_RESPONSABLE } from '../src/config/settings.js';
@@ -54,7 +54,7 @@ async function journalDe(conversationId: string) {
 
 /** Ajoute des lignes au journal à l'heure de l'horloge, comme si des messages avaient déjà eu lieu. */
 async function simulerJournal(
-  qui: 'lea' | 'tom' | 'zoe' | 'chef',
+  qui: NomMembre,
   conversationId: string,
   lignes: Array<{ type: TypeEvenement; contenu?: unknown; coutDollars?: number }>,
 ) {

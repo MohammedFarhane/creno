@@ -3,6 +3,7 @@
  * avec la base de test et une horloge figée. L'origine est vérifiée avant tout le reste.
  */
 import express, { type ErrorRequestHandler, type Express } from 'express';
+import { messageDErreur } from '@creno/server-kit';
 import { routesChat } from './api/chat.js';
 import { routesConfirmation } from './api/confirmation.js';
 import { routesAdministration } from './api/administration.js';
@@ -47,7 +48,7 @@ export function creerApplication(dependances: Dependances): Express {
       type: 'erreur',
       conversationId: null,
       membreId: reponse.locals.session?.membre.id ?? null,
-      contenu: { route: requete.path, message: erreur instanceof Error ? erreur.message : String(erreur) },
+      contenu: { route: requete.path, message: messageDErreur(erreur) },
     });
     repondreErreur(reponse, 500, 'erreur_interne', 'Une erreur est survenue. Réessaie dans un instant.');
   };

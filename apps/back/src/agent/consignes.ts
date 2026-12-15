@@ -4,8 +4,8 @@
  * et « Données personnelles minimales »).
  */
 import { readFileSync } from 'node:fs';
-import { FUSEAU_HORAIRE, jourBruxelles } from '@creno/server-kit';
-import { LIBELLES_NIVEAU, LIBELLES_PROFIL, type Niveau, type Profil } from '@creno/shared';
+import { jourBruxelles } from '@creno/server-kit';
+import { FUSEAU_HORAIRE, LIBELLES_NIVEAU, LIBELLES_PROFIL, type Niveau, type Profil } from '@creno/shared';
 import { TELEPHONE_RESPONSABLE } from '../config/settings.js';
 
 /** Le modèle des consignes, lu une fois au démarrage. La compilation le copie à côté de ce fichier. */

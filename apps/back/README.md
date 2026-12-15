@@ -21,7 +21,7 @@ Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne
 | `src/confirmation/empreinte.ts` | Empreinte HMAC-SHA256 d'une action : personne, conversation, outil, paramètres |
 | `src/confirmation/clic.ts` | Traite le clic : propriétaire, délai, empreinte, liste blanche, prise de l'action, appel avec l'origine « confirmation », texte affiché |
 | `src/confirmation/ecritures.ts` | Les six outils qui écrivent (`reserver`, `modifier_reservation`, `annuler_reservation`, `ajouter_creneau`, `modifier_creneau`, `annuler_creneau`) : lecture de leur résultat, paramètres que le bouton rejouera, texte d'un refus après le clic |
-| `src/agent/orchestrator.ts` | La boucle d'appel d'outils : limites, journal, historique, modèle, liste blanche, serveur d'outils, cartes des créneaux et des réservations |
+| `src/agent/orchestrator.ts` | La boucle d'appel d'outils : limites, journal, historique, modèle ; puis `executerOutil` (liste blanche, appel, journal), `recolter` (cartes, proposition) et `repondre` (réponse finale) |
 | `src/agent/client.ts` | Appel à Claude Haiku 5.5 : 30 s par appel, 3 appels au total, attente totale bornée |
 | `src/agent/consignes.ts` | Consignes du bot : `prompts/system.md`, complété par le code (prénom, profil, niveau, date, contact) |
 | `src/agent/contact.ts` | Contact de repli ajouté aux textes écrits par le code (limites, indisponibilité), pour un membre seulement : le responsable est lui-même ce contact |
@@ -35,7 +35,7 @@ Le back de Créno : l'API REST et l'agent (`SPEC.md`, « Architecture »). Il ne
 | `src/api/gardes.ts` | Gardes : origine vérifiée sur toute route qui écrit ; session exigée sur les routes réservées aux personnes connectées ; profil responsable exigé sur les routes de l'administration (403 pour un membre, sans appel au serveur d'outils) |
 | `src/api/commun.ts` | Commun aux routes : dépendances, lecture du cookie, journal, format des erreurs `{ erreur, message }` (schéma `erreurReponseSchema` de `@creno/shared`, que le front vérifie aussi), refus d'une demande mal formée (400, raison au journal) |
 | `src/auth/connexion.ts` | Vérification de l'e-mail et du mot de passe, compteur d'échecs et blocage |
-| `src/auth/sessions.ts` | Sessions : cookie tiré au hasard, empreinte SHA-256 en base, 8 h depuis la connexion, nouvelle conversation |
+| `src/auth/sessions.ts` | Sessions : cookie tiré au hasard, empreinte SHA-256 en base, 8 h depuis la connexion, nouvelle conversation. `identiteDe` : l'identité envoyée au serveur d'outils, toujours tirée de la session |
 | `src/auth/mot-de-passe.ts` | Hachage argon2id des mots de passe, et vérification |
 | `src/demo/comptes-demo.ts` | Ajoute les six comptes de démonstration, ou les remet à neuf à la relance |
 | `src/demo.ts` | Entrée du script des comptes de démonstration |

@@ -4,10 +4,10 @@
  * l'origine « confirmation ». Le texte affiché est écrit par le code, sans appel au modèle.
  */
 import type { CallToolResult } from '@modelcontextprotocol/client';
-import type { Journal } from '@creno/server-kit';
+import { type Journal, messageDErreur } from '@creno/server-kit';
 import type { ConfirmationDemande, ConfirmationReponse } from '@creno/shared';
 import type pg from 'pg';
-import type { Session } from '../auth/sessions.js';
+import { identiteDe, traceDe, type Session, type Trace } from '../auth/sessions.js';
 import { avecContact } from '../agent/contact.js';
 import { DUREE_ACTION_EN_ATTENTE_MINUTES } from '../config/settings.js';
 import * as requetes from '../db/requetes.js';
@@ -50,12 +50,6 @@ export const TEXTES_CLIC = {
     `${DUREE_ACTION_EN_ATTENTE_MINUTES} minutes.`,
 } as const;
 
-/** Ce qui accompagne chaque ligne du journal d'un clic. */
-interface Trace {
-  readonly conversationId: string;
-  readonly membreId: number;
-}
-
 /**
  * Traite un clic, dans cet ordre :
  *
@@ -78,7 +72,7 @@ export async function traiterClic(
   instant: Date,
 ): Promise<IssueClic> {
   const { db, journal } = dependances;
-  const trace: Trace = { conversationId: session.conversationId, membreId: session.membre.id };
+  const trace = traceDe(session);
   const action = await requetes.lireAction(db, demande.actionId);
   if (action === undefined || action.membreId !== session.membre.id || action.conversationId !== session.conversationId) {
     await journal.ecrire({
@@ -90,19 +84,32 @@ export async function traiterClic(
   }
 
   if (action.statut !== 'en_attente') {
-    const texte = action.statut === 'expiree' ? TEXTES_CLIC.expiree : action.statut === 'remplacee' ? TEXTES_CLIC.remplacee : TEXTES_CLIC.dejaTraitee;
-    return conclure(journal, trace, demande, 'refuse', action.statut, texte);
+    return conclure(journal, trace, demande, 'refuse', action.statut, texteActionClose(action.statut));
   }
   if (action.expireA <= instant) {
     await requetes.changerStatutAction(db, action.id, 'en_attente', 'expiree');
     return conclure(journal, trace, demande, 'refuse', 'expiree', TEXTES_CLIC.expiree);
   }
   if (demande.decision === 'annuler') {
-    return (await requetes.changerStatutAction(db, action.id, 'en_attente', 'abandonnee'))
-      ? conclure(journal, trace, demande, 'abandonne', 'abandonnee', TEXTES_CLIC.abandonnee)
-      : conclure(journal, trace, demande, 'refuse', 'deja_traitee', TEXTES_CLIC.dejaTraitee);
+    const abandonnee = await requetes.changerStatutAction(db, action.id, 'en_attente', 'abandonnee');
+    if (!abandonnee) {
+      // Un autre clic l'a prise entre-temps.
+      return conclure(journal, trace, demande, 'refuse', 'deja_traitee', TEXTES_CLIC.dejaTraitee);
+    }
+    return conclure(journal, trace, demande, 'abandonne', 'abandonnee', TEXTES_CLIC.abandonnee);
   }
   return confirmer(dependances, session, action, trace, demande);
+}
+
+/** Le texte d'un clic sur une action qui n'est plus en attente. */
+function texteActionClose(statut: string): string {
+  if (statut === 'expiree') {
+    return TEXTES_CLIC.expiree;
+  }
+  if (statut === 'remplacee') {
+    return TEXTES_CLIC.remplacee;
+  }
+  return TEXTES_CLIC.dejaTraitee;
 }
 
 /** Suite de « Confirmer », une fois l'action reconnue, en attente et dans son délai. */
@@ -135,15 +142,14 @@ async function confirmer(
     return conclure(journal, trace, demande, 'refuse', 'deja_traitee', TEXTES_CLIC.dejaTraitee);
   }
 
-  const identite = { membreId: session.membre.id, profil: session.membre.profil, origine: 'confirmation' } as const;
   let resultat: CallToolResult;
   try {
-    resultat = await dependances.outils.appeler(identite, action.outil, verdict.parametres);
+    resultat = await dependances.outils.appeler(identiteDe(session, 'confirmation'), action.outil, verdict.parametres);
   } catch (echec) {
     // Rien ne dit que l'écriture a échoué : l'action redevient en attente, et un nouveau clic la retente.
     // Si l'écriture avait eu lieu, le serveur d'outils refusera la seconde (« déjà réservé ») : jamais de doublon.
     await requetes.changerStatutAction(db, action.id, 'confirmee', 'en_attente');
-    const message = echec instanceof Error ? echec.message : String(echec);
+    const message = messageDErreur(echec);
     await journal.ecrire({ ...trace, type: 'erreur', contenu: { etape: 'outil', origine: 'confirmation', actionId: action.id, message } });
     await journal.ecrire({
       ...trace,

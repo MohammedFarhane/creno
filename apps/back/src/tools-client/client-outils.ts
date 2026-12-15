@@ -6,7 +6,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Client, StreamableHTTPClientTransport, type CallToolResult } from '@modelcontextprotocol/client';
 import { signerJeton, type Identite } from '@creno/server-kit';
-import { DUREE_JETON_SECONDES } from '../config/settings.js';
+import { DELAI_APPEL_OUTIL_SECONDES, DUREE_JETON_SECONDES } from '../config/settings.js';
 
 /** Ce que le reste du back sait faire avec le serveur d'outils. Les tests peuvent en fournir un faux. */
 export interface ClientOutils {
@@ -67,7 +67,7 @@ export function creerClientOutils(options: { url: URL; secret: string }): Client
       const jeton = await signerJeton(identite, options.secret, DUREE_JETON_SECONDES);
       return jetonDeLAppel.run(jeton, async () => {
         const client = await connecter();
-        return client.callTool({ name: outil, arguments: parametres });
+        return client.callTool({ name: outil, arguments: parametres }, { timeout: DELAI_APPEL_OUTIL_SECONDES * 1000 });
       });
     },
     async fermer() {

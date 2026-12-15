@@ -11,9 +11,7 @@ import { routesCouts } from './api/couts.js';
 import { routesMonEspace } from './api/mon-espace.js';
 import { journaliser, repondreErreur, type Dependances } from './api/commun.js';
 import { exigerOrigine } from './api/gardes.js';
-
-/** Taille maximale d'une requête : un message de 1 000 caractères y tient largement. */
-const TAILLE_MAX_REQUETE = '10kb';
+import { TAILLE_MAX_REQUETE } from './config/settings.js';
 
 /** Construit l'application : `/sante` pour Docker, puis les routes de l'API sous `/api`. */
 export function creerApplication(dependances: Dependances): Express {

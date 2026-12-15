@@ -1,5 +1,5 @@
 /**
- * Client MCP du back vers le serveur d'outils, pour le chat aujourd'hui et pour les pages plus tard.
+ * Client MCP du back vers le serveur d'outils, pour le chat, les pages et le clic sur « Confirmer ».
  * Une seule connexion, gardée ouverte ; un jeton signé neuf, propre à la personne, part avec chaque appel.
  * SPEC.md, « Architecture », points 7 et 10.
  */

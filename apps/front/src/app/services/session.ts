@@ -68,7 +68,7 @@ export const exigerConnexion: CanActivateFn = async () => {
 };
 
 /**
- * Garde de la page d'administration, réservée au responsable (SPEC.md, « Sur les pages »). Sans personne
+ * Garde des pages d'administration et « Coûts », réservées au responsable (SPEC.md, « Sur les pages »). Sans personne
  * connectée : la page de connexion ; un membre : le chat. Ici non plus, ce n'est pas une protection : le back
  * refuse chaque appel d'un membre (403).
  */

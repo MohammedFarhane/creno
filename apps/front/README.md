@@ -12,21 +12,22 @@ Front Angular de Créno. Il ne parle qu'au back, par l'API REST ; il n'appelle j
 | `pages/administration/` | Page d'administration, réservée au responsable : les créneaux d'une semaine du lundi au dimanche, à partir de la semaine en cours, statut compris, avec « Semaine précédente » et « Semaine suivante » (les séances déjà commencées n'apparaissent pas, et une phrase le dit), et « Voir les inscrits » sur chaque carte (nom et niveau) |
 | `pages/couts/` | Page « Coûts », réservée au responsable : « Aujourd'hui : X $ sur 2 $ » (conversations des membres seulement, comme le plafond), puis un tableau d'une semaine du lundi au dimanche (appels, tokens en entrée, tokens en sortie, coût) et son total, avec « Semaine précédente » et « Semaine suivante », jamais au-delà de la semaine en cours |
 | `pages/mon-espace/` | Page « Mes réservations », en lecture seule : le niveau, ou « Responsable », puis une carte par réservation dont la séance n'est pas terminée, sans rien sur l'annulation |
-| `pages/chat/` | Le fil de la conversation, la zone de saisie, « Nouvelle conversation ». Envoie les messages et les clics au back, affiche ses réponses, ses cartes et ses refus |
+| `pages/chat/` | Le fil de la conversation, la zone de saisie, « Nouvelle conversation ». Envoie les messages et les clics au back, affiche ses réponses, ses cartes et ses refus. Pour le responsable qui regarde les réservations d'un membre, le nom du membre précède les cartes |
 | `components/texte-progressif/` | Fait apparaître la réponse du bot lettre par lettre, en 1,5 s au plus |
 | `components/carte-creneau/` | Carte d'un créneau : titre, horaires, type, lieu, niveau requis, places restantes, météo en extérieur ; statut pour le responsable seulement |
-| `components/carte-reservation/` | Carte d'une réservation : titre, horaires, type, lieu, inscription d'office, puis, dans le chat seulement, « Annulable » ou la raison écrite par le serveur d'outils. Pour le responsable qui regarde celles d'un membre, le nom du membre précède les cartes |
+| `components/carte-reservation/` | Carte d'une réservation : titre, horaires, type, lieu, inscription d'office, puis, dans le chat seulement, « Annulable » ou la raison écrite par le serveur d'outils. |
 | `components/boutons-confirmation/` | Proposition à confirmer : résumé et avertissements écrits par le code, heure limite, « Confirmer » et « Annuler ». Un résumé sur plusieurs lignes (annulation multiple, modification) garde ses lignes |
 | `format.ts` | Dates, heures (toujours celles de Bruxelles), nombres et dollars, en français |
 | `jours.ts` | Aujourd'hui à Bruxelles, le calcul d'un jour plus tard, et le lundi d'une semaine. Seul endroit du front qui lit l'heure |
 | `app.ts`, `app.html` | En-tête commun : le nom « Créno », qui mène à l'accueil ; lien fixe « Mes réservations », liens « Administration » et « Coûts » pour le responsable seulement, prénom et nom de la personne connectée, bouton « Se déconnecter » |
 | `app.routes.ts` | `/connexion` ouverte à tous, `/chat` et `/mon-espace` réservées, `/administration` et `/couts` réservées au responsable. L'accueil (`/`) mène au chat tant que sa page n'est pas définie ; toute autre adresse aussi |
+| `app.config.ts` | Réglages d'Angular : écoute des erreurs du navigateur, routes, client HTTP |
 
-Hors de `src/app/` : `Dockerfile` compile Angular puis le fait servir par nginx, sans droits d'administrateur ; `nginx.conf` sert les pages sur le port 8080 et relaie `/api` vers le back.
+Hors de `src/app/` : `styles.css` donne les couleurs, la police, les champs, les boutons (y compris désactivés) et les messages d'erreur communs à toutes les pages ; `Dockerfile` compile Angular puis le fait servir par nginx, sans droits d'administrateur ; `nginx.conf` sert les pages sur le port 8080 et relaie `/api` vers le back.
 
 Fichiers des tests, hors de l'application : `src/test-setup.ts` (ce que le navigateur simulé ne connaît pas : préférence d'animation, défilement) et `src/donnees-de-test.ts` (créneaux, réservations, proposition et personnes de test).
 
-À venir : l'activation du compte, la page du membre (avec le lien fixe « Mes réservations » dans l'en-tête) et l'administration, aux étapes suivantes.
+Non construits (développement arrêté à l'étape 2, décision du 15 décembre 2026) : l'activation du compte, le changement de mot de passe, l'ajout de membres, une page d'accueil.
 
 ## Choix à retenir
 

@@ -17,18 +17,11 @@
   color: var(--accent);
 }
 
-.marque span {
-  margin-inline-start: 0.5rem;
-  font-weight: 400;
-  font-size: 0.9375rem;
-  color: var(--texte-doux);
-}
-
 .personne {
   margin: 0;
 }
 
-/* Liens « Mes réservations » et « Administration » ; soulignés quand leur page est ouverte. */
+/* Liens « Mes réservations », « Administration » et « Coûts » ; soulignés quand leur page est ouverte. */
 .lien {
   color: var(--accent);
 }

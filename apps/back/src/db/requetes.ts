@@ -41,7 +41,7 @@ export async function remettreMotDePasse(client: pg.PoolClient, id: number, motD
 
 // --- Connexion (SPEC.md, « Garde-fous retenus », Connexion) ---------------------
 
-/** Ce qu'il faut pour vérifier une connexion. L'empreinte reste vide tant que le compte n'est pas activé. */
+/** Ce qu'il faut pour vérifier une connexion. L'empreinte peut être vide : voir `verifierConnexion`. */
 export interface MembrePourConnexion {
   readonly id: number;
   readonly motDePasseHache: string | null;

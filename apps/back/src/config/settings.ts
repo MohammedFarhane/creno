@@ -30,7 +30,7 @@ export const MODELE = 'claude-haiku-5-5';
 
 /**
  * Effort de réflexion du modèle. « medium » est la valeur par défaut de Haiku 5.5 : la réflexion reste courte
- * et peu coûteuse, et le modèle suit mieux ses consignes qu'en « low ». À ajuster avec le jeu de tests de référence.
+ * et peu coûteuse, et le modèle suit mieux ses consignes qu'en « low ». Le jeu de tests de référence, qui aurait servi à l'ajuster, n'a pas été construit.
  */
 export const EFFORT_MODELE = 'medium';
 

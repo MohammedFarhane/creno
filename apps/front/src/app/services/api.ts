@@ -88,7 +88,7 @@ export class Api {
   /**
    * Commence une nouvelle conversation : le bot oublie la précédente, et la proposition qui y attendait
    * un clic devient caduque. Le front l'appelle aussi à l'ouverture de la page du chat : ce qui est affiché
-   * correspond ainsi toujours à ce que le bot sait (SPEC.md, « Gestion des erreurs et limites d'exécution »).
+   * correspond ainsi toujours à ce que le bot sait (SPEC.md, « Sorties », « Dans le chat »).
    */
   async nouvelleConversation(): Promise<void> {
     await this.appeler('POST', '/api/conversation');

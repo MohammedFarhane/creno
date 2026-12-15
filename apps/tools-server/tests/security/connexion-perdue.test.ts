@@ -1,7 +1,7 @@
 /**
  * Test de sécurité : une connexion coupée par la base ne fait ni tomber le serveur, ni afficher le mot de passe.
  * Sans gestionnaire d'erreur, pg remonte une erreur qui porte l'objet de connexion entier, mot de passe compris
- * (SPEC.md, « Règles à ne jamais enfreindre », n° 8 : aucun secret dans le journal ni la console).
+ * (CLAUDE.md, « Règles à ne jamais enfreindre », n° 8 : aucun secret dans le journal ni la console).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { lireEnvMigration } from '../../src/config/env.js';

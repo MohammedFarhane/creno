@@ -9,7 +9,7 @@ Ce paquet n'est jamais importé par le front : il dépend de Node.js.
 | Fichier | Rôle |
 |---|---|
 | `src/comptes-demo.ts` | Liste des six comptes de démonstration (noms, adresses en `.example`, profils, niveaux, figurants). Le back les ajoute ; le serveur d'outils y trouve les figurants. Aucun mot de passe |
-| `src/fuseau.ts` | Heure de Bruxelles : dates au format ISO avec décalage pour le modèle, minuit d'un jour local, instant d'une heure locale un jour donné et heure locale d'un instant, jour de la semaine, horaires en français pour les résumés. Juste aux changements d'heure |
+| `src/fuseau.ts` | Heure de Bruxelles : dates au format ISO avec décalage pour le modèle, minuit d'un jour local, instant d'une heure locale un jour donné et heure locale d'un instant, jour de la semaine, horaires en français pour les résumés. Juste aux changements d'heure ; jour de Bruxelles d'un instant, jour plus tard, nombre de jours entre deux dates. |
 | `src/horloge.ts` | Le seul endroit où le code serveur lit l'heure (`maintenant()`). Les tests la figent (`figerHorloge`) et l'avancent (`avancerHorloge`) |
 | `src/jeton.ts` | Jeton signé que le back joint à chaque appel du serveur d'outils : identité, profil, origine (`chat`, `page` ou `confirmation`), durée courte |
 | `src/journal.ts` | Ajout d'une ligne dans la table `journal`, par une requête paramétrée, après masquage des secrets |

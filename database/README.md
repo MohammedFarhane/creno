@@ -12,7 +12,9 @@ Ces fichiers ne s'exécutent pas à la main. Le programme de migration du serveu
 | `migrations/002_comptes_et_droits.sql` | Les comptes `creno_back` et `creno_tools`, et ce que chacun peut faire |
 | `migrations/003_lieux.sql` | Les sept lieux de démonstration, avec leurs coordonnées et leurs sources |
 
-La table `migrations_appliquees` est créée par le programme de migration lui-même. La table des morceaux de documents arrivera à l'étape 3, dans une nouvelle migration.
+La table `migrations_appliquees` est créée par le programme de migration lui-même. Il n'y a pas de table des morceaux de documents : l'étape 3 n'a pas été construite.
+
+**Prévu mais inutilisé.** Quelques éléments de `001_tables.sql` servaient aux étapes non construites. Ils restent, car une migration déjà appliquée ne se modifie pas : les colonnes `jeton_activation_hache` et `jeton_activation_expire_a` (activation, étape 5 ; les tests de droits s'en servent), le statut de créneau `annule_meteo`, le statut de réservation `annulee_meteo` et l'origine `office` (remplacement pour météo, étape 6). Aucun code de l'application ne les écrit. De même, le mot de passe peut être vide en base, pour cette activation : les comptes de démonstration en ont tous un.
 
 ## Choix à retenir
 

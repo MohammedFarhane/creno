@@ -2,7 +2,7 @@
   "name": "@creno/server-kit",
   "version": "0.1.0",
   "private": true,
-  "description": "Outillage commun au back et au serveur d'outils, sans règle métier : horloge, jeton signé, journal, envoi d'e-mails.",
+  "description": "Outillage commun au back et au serveur d'outils, sans règle métier : horloge, fuseau horaire, jeton signé, journal, envoi d'e-mails, comptes de démonstration.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

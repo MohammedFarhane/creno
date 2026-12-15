@@ -51,7 +51,7 @@ interface OutilConnu {
 const sansMembreVise = { membreViseId: true } as const;
 
 /**
- * Liste blanche des outils de l'étape 2 à ce jour. Toute autre demande du modèle est refusée.
+ * Liste blanche des 11 outils. Toute autre demande du modèle est refusée.
  * Les outils du responsable n'ont de paramètres que pour lui : le modèle d'un membre ne les voit pas.
  */
 const OUTILS: readonly OutilConnu[] = [

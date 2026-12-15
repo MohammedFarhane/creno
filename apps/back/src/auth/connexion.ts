@@ -27,7 +27,8 @@ function empreintePourAdresseInconnue(): Promise<string> {
 
 /**
  * Vérifie l'e-mail et le mot de passe, et tient le compteur d'échecs.
- * Un compte pas encore activé (sans mot de passe) est refusé comme une adresse inconnue.
+ * Un compte sans mot de passe est refusé comme une adresse inconnue. La base le permet pour l'activation des
+ * comptes (étape 5), qui n'a pas été construite : les comptes de démonstration ont tous un mot de passe.
  * Pendant un blocage, le mot de passe n'est même pas vérifié.
  */
 export async function verifierConnexion(db: pg.Pool, demande: ConnexionDemande, instant: Date): Promise<ResultatConnexion> {

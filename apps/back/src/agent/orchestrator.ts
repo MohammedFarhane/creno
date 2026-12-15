@@ -78,7 +78,7 @@ const TEXTE_OUTIL_INJOIGNABLE = 'Le serveur d’outils ne répond pas pour le mo
  *    Au-delà de 8 appels d'outils, ou si un plafond de coût est atteint entre deux appels, le bot s'arrête.
  * 4. Les cartes viennent des résultats d'outils, jamais du texte du modèle : les créneaux de `lister_creneaux`,
  *    les réservations du dernier appel à `mes_reservations`.
- * 5. Si une écriture (`reserver`, `modifier_reservation`, `annuler_reservation`) a été vérifiée à blanc, la dernière
+ * 5. Si une écriture (l'un des six outils de `confirmation/ecritures.ts`) a été vérifiée à blanc, la dernière
  *    vérification acceptée devient l'action en attente, affichée avec les boutons. Rien n'est écrit avant le clic.
  *    Pas d'action si le modèle n'a pas pu finir sa réponse.
  *

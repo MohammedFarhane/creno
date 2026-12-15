@@ -13,10 +13,10 @@ import { encadrerClic, encadrerMessage, encadrerResultat } from '../guardrails/i
  * Contenu d'un message reçu ou d'une réponse du bot dans le journal. L'origine « confirmation » marque
  * le texte affiché après un clic sur « Confirmer » ou « Annuler ».
  */
-export const contenuTexteSchema = z.object({ texte: z.string(), origine: z.literal('confirmation').optional() });
+const contenuTexteSchema = z.object({ texte: z.string(), origine: z.literal('confirmation').optional() });
 
 /** Contenu d'un appel d'outil dans le journal : de quoi rejouer l'appel et son résultat. */
-export const contenuAppelOutilSchema = z.object({
+const contenuAppelOutilSchema = z.object({
   outil: z.string(),
   appelId: z.string(),
   parametres: z.record(z.string(), z.unknown()),

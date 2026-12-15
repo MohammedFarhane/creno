@@ -1,7 +1,7 @@
 /**
  * Hachage des mots de passe avec argon2id (SPEC.md, « Garde-fous retenus », Connexion).
  * La base ne garde que l'empreinte, jamais le mot de passe. Les mêmes fonctions servent
- * aux comptes de démonstration et, à la sous-étape 1.8, à la connexion.
+ * aux comptes de démonstration et à la connexion.
  */
 import argon2 from 'argon2';
 

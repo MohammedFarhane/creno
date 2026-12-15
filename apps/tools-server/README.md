@@ -126,7 +126,7 @@ docker compose --profile test run --rm --build tests
 
 ## Tests
 
-361 tests, sans appel au modèle ni à Internet (348 dans le conteneur Linux, où `docker.test.ts` ne tourne pas). **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes les conteneurs de la base de test et du Mailpit de test.
+365 tests, sans appel au modèle ni à Internet (352 dans le conteneur Linux, où `docker.test.ts` ne tourne pas). **Docker Desktop doit être lancé** : les tests démarrent eux-mêmes les conteneurs de la base de test et du Mailpit de test.
 
 Pour vérifier que les tests de droits servent vraiment, cinq droits interdits ont été ajoutés un par un à `002_comptes_et_droits.sql` (lire toute la table des membres, supprimer des réservations, accès du back aux réservations, modification du journal, création de bases). À chaque fois, au moins un test a échoué.
 
@@ -151,6 +151,8 @@ Pour le conteneur des tests (SPEC 1.24), sept erreurs introduites une par une : 
 Pour les données de démonstration, sept protections retirées une par une : gestionnaire de connexion perdue, séance de dernière minute à 18:00 le lendemain, séances passées gardées, falaise unique, relance sans contrôle de doublon, figurants sans clic, décalage horaire d'hiver figé. À chaque fois, au moins un test a échoué.
 
 Pour les corrections du 15 décembre (SPEC 1.35), quatre erreurs introduites une par une : responsable tenu par les 24 h, séances commencées gardées dans « toutes », ancienne séance comptée comme un chevauchement dans une modification, refus d'une fin passée qui parle d'une date de début absente. Les décisions d'annulation et de modification vivent maintenant dans `src/rules`, testées sans base. Deux tests renforcés ensuite (SPEC 1.36) : l'horizon des prévisions du jeu fixe est comparé à `settings.ts`, et le test de l'horloge échoue sur un dossier mal nommé au lieu de l'ignorer ; une erreur introduite dans chacun a été repérée.
+
+Pour la relecture du 15 décembre (SPEC 1.37), onze erreurs introduites une par une : une seule séance listée comme plusieurs, retour à la ligne inversé dans le résumé d'une annulation, personne du jeton non relue par `reserver`, réservations actives oubliées par `modifier_reservation`, modification d'un créneau manquée sans erreur, heure de 30 minutes, minute de 6 secondes, variables d'environnement invalides acceptées, météo jamais gardée, destinataire d'un e-mail remplacé (dans l'outil, puis dans `courrier.ts`). À chaque fois, au moins un test a échoué. Le test de `src/config/env.ts` a été écrit à cette occasion : avant, rien ne vérifiait les variables du serveur d'outils.
 
 Limite : les tests des clics simultanés dépendent de l'ordre réel des requêtes. Sans le verrou du membre, la série a échoué à chacun des trois essais ; un test de concurrence qui passe ne prouve pourtant pas l'absence de toute course.
 

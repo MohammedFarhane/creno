@@ -41,7 +41,7 @@ La durée (60 secondes selon la SPEC) n'est pas écrite ici : chaque serveur la 
 
 ## Tests
 
-51 tests. Ceux du jeton jouent le rôle d'un attaquant : chaque jeton falsifié doit être refusé. Ceux de l'envoi d'e-mail vérifient le nombre d'essais, la pause et le code d'erreur gardé sans le message ; l'envoi réussi vers Mailpit est vérifié par les tests du serveur d'outils.
+53 tests. Ceux du jeton jouent le rôle d'un attaquant : chaque jeton falsifié doit être refusé. Ceux de l'envoi d'e-mail vérifient le nombre d'essais, la pause et le code d'erreur gardé sans le message ; l'envoi réussi vers Mailpit est vérifié par les tests du serveur d'outils.
 
 Pour vérifier que ces tests servent vraiment, chaque protection a été retirée une fois du code ; à chaque fois, au moins un test a échoué. La vérification contre la vraie table `journal` se trouve dans les tests du serveur d'outils (`tests/security/droits-base.test.ts`).
 

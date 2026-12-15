@@ -149,7 +149,8 @@ Pour vérifier que les tests servent vraiment, des protections ont été retiré
 - page « Mes réservations » (2) : origine « chat » au lieu de « page », paramètres de l'adresse transmis au serveur d'outils ;
 - page d'administration (5) : garde du responsable qui laisse passer un membre, origine « chat » au lieu de « page », paramètre en trop transmis, refus du serveur d'outils rendu comme une panne, numéro de créneau lu sans vérifier qu'il ne contient que des chiffres ;
 - page « Coûts » (9) : toutes les lignes du journal comptées au lieu des seuls appels au modèle, jours rangés en UTC, limite de la période décalée de un, période à l'envers acceptée, coût du jour qui compte le responsable, garde du responsable retirée, jours vides absents, tokens en sortie oubliés dans le total, plafond écrit en dur.
-- réglages (1) : délai d'un appel au serveur d'outils plus court que le pire envoi d'un e-mail.
+- réglages (1) : délai d'un appel au serveur d'outils plus court que le pire envoi d'un e-mail ;
+- relecture du 15 décembre, SPEC 1.37 (16) : origine « page » dans le chat, origine « chat » au clic, écriture faite lue comme à confirmer, refus d'un créneau (« refuse ») mal lu, phrase « rien n'a été fait » oubliée, membre visé perdu, texte d'une réservation déjà annulée perdu, proposition tirée d'une écriture déjà faite, écritures jamais lues, proposition gardée quand le modèle n'a pas pu finir, cartes des créneaux oubliées, texte d'une action expirée, abandon déjà pris par un autre clic, membre absent du journal, raison d'un clic invalide absente du journal, coût arrondi à trois décimales.
 
 Le test « le modèle est celui de la SPEC » est sauté quand `SPEC.md` manque : sur une copie neuve du dépôt et dans le conteneur des tests, car la SPEC reste sur le poste de l'auteur, hors de Git.
 

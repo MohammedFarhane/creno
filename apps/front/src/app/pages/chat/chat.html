@@ -65,17 +65,21 @@
 
   <form #formulaire class="saisie" (submit)="envoyer($event)">
     <label for="message">Ton message</label>
-    <textarea
-      #zone
-      id="message"
-      name="message"
-      rows="3"
-      [maxLength]="maxCaracteres"
-      [value]="brouillon()"
-      (input)="brouillon.set(zone.value)"
-      (keydown.enter)="toucheEntree($event, formulaire)"
-      aria-describedby="aide compteur"
-    ></textarea>
+    <!-- Le cadre entoure la zone et l'avertissement : un placeholder disparaîtrait dès la première lettre tapée. -->
+    <div class="cadre">
+      <textarea
+        #zone
+        id="message"
+        name="message"
+        rows="3"
+        [maxLength]="maxCaracteres"
+        [value]="brouillon()"
+        (input)="brouillon.set(zone.value)"
+        (keydown.enter)="toucheEntree($event, formulaire)"
+        aria-describedby="confidentialite aide compteur"
+      ></textarea>
+      <p id="confidentialite">Ne communique jamais de données confidentielles dans le chat.</p>
+    </div>
     <div class="pied">
       <span id="aide">Entrée pour envoyer, Maj+Entrée pour aller à la ligne.</span>
       <span id="compteur">{{ brouillon().length }} / {{ maxCaracteres }} caractères</span>

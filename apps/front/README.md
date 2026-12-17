@@ -51,6 +51,7 @@ Non construits (développement arrêté à l'étape 2, décision du 15 décembre
 - **Les refus du back s'affichent dans le fil**, avec son texte : message en cours (409), limite atteinte (429), service indisponible (503), proposition inconnue (404). Une session finie (401) ramène à la page de connexion.
 - **Le front n'a que deux textes d'erreur à lui** : back injoignable, réponse hors format. Une réponse hors format est refusée, même avec une seule clé en trop.
 - **Entrée envoie, Maj+Entrée va à la ligne.** La saisie est limitée à 1 000 caractères (`MESSAGE_MAX_CARACTERES` du paquet partagé), avec un compteur.
+- **Un avertissement reste affiché dans le cadre de saisie** : ne jamais communiquer de données confidentielles. Il reste visible pendant la frappe. C'est un rappel seulement : le code ne détecte pas et ne bloque pas ces données.
 
 ### Accessibilité
 

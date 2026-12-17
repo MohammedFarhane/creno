@@ -130,6 +130,17 @@ describe('Page du chat', () => {
     expect(page.querySelector('#compteur')!.textContent).toBe('3 / 1000 caractères');
   });
 
+  it('l’avertissement sur les données confidentielles reste affiché pendant la frappe', async () => {
+    await ouvrir();
+    const zone = page.querySelector('textarea')!;
+    zone.value = 'Bonjour';
+    zone.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(page.querySelector('#confidentialite')!.textContent).toBe('Ne communique jamais de données confidentielles dans le chat.');
+    // Le lecteur d'écran lit l'avertissement en arrivant dans la zone.
+    expect(zone.getAttribute('aria-describedby')).toContain('confidentialite');
+  });
+
   it('aucun HTML n’est interprété, ni dans la réponse du bot ni dans le message envoyé', async () => {
     await ouvrir();
     const piege = '<img src="x" onerror="alert(1)">';
